@@ -151,19 +151,18 @@ fun VpnDialog(car: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("A VPN is blocking the car") },
+        title = { Text(stringResource(R.string.vpn_title)) },
         text = {
             Text(
-                "Gearslip joined $car's Wi-Fi, but a VPN on this phone won't let it reach the car. " +
-                    "Turn the VPN off, or exclude Gearslip in the VPN app's settings, then try again.",
+                stringResource(R.string.vpn_body, car),
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
                 runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
-            }) { Text("VPN settings") }
+            }) { Text(stringResource(R.string.vpn_settings)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.overlay_ok)) } },
     )
 }

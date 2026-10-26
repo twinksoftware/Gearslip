@@ -840,4 +840,11 @@
         <item quantity="one">%1$d meter</item>
         <item quantity="other">%1$d meters</item>
     </plurals>
+
+    <!-- VPN warning -->
+    <string name="vpn_title">A VPN is blocking the car</string>
+    <string name="vpn_settings">VPN settings</string>
+
+    <!--  -->
+    <string name="vpn_body">Gearslip joined %1$s\'s Wi-Fi, but a VPN on this phone won\'t let it reach the car. Turn the VPN off, or exclude Gearslip in the VPN app\'s settings, then try again.</string>
 </resources>
