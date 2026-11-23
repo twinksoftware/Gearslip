@@ -36,7 +36,7 @@ object CarAudio {
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
-    /** Set by the activity: shows the permission and consent dialogs, which only it can. */
+    /** Set by [app.seb3thehacker.gearslip.CarSession]: opens the permission and consent dialogs, which only an activity can show. */
     var onConsentRequested: (() -> Unit)? = null
 
     /** Whether the driver has asked for the car to be fed at all; see CarSettings.pipeAudio. */
@@ -113,7 +113,7 @@ object CarAudio {
         }
     }
 
-    /** Set by the activity, like [onConsentRequested]: what [ShellAudio] needs to start. */
+    /** Set by [app.seb3thehacker.gearslip.CarSession], like [onConsentRequested]: what [ShellAudio] needs to start. */
     var appContext: android.content.Context? = null
 
     private fun ask() {
