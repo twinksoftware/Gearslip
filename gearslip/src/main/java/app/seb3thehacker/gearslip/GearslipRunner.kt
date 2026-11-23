@@ -1839,6 +1839,11 @@ class GearslipRunner(
                     ackWaitMs = 0
                     val keys = keyframesInWindow
                     keyframesInWindow = 0
+                    // A wireless drive stays noted as running, for a restart after a crash.
+                    if (wireless && System.currentTimeMillis() - liveNotedAt >= LIVE_NOTE_MS) {
+                        liveNotedAt = System.currentTimeMillis()
+                        app.seb3thehacker.gearslip.wireless.WirelessAuto.driveStillRunning()
+                    }
                     SessionReport.stream("${"%.1f".format(fps)} fps, sent=$sent acked=$acksSeen")
                     log.i(
                         "video: ${"%.1f".format(fps)} fps over 5s | sent=$sent waited=${waited}ms " +
@@ -1916,9 +1921,14 @@ class GearslipRunner(
         }
     }
 
+    private var liveNotedAt = 0L
+
     internal companion object {
         /** Light video quality's share of the usual bitrate: still sharp for text, far less work. */
         const val LIGHT_BIT_RATE_SHARE = 0.6f
+
+        /** How often a running wireless drive is noted as still running. */
+        const val LIVE_NOTE_MS = 60_000L
 
         /** The stats window adaptive bitrate reads, matching the watchdog's sleep. */
         const val ADAPT_WINDOW_MS = 5_000L
