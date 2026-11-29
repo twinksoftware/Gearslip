@@ -39,6 +39,7 @@ and some don't say.
 |---|---|---|
 | Honda | 2016 | The connection drops before Gearslip reaches the screen. |
 | Honda | 2019 | The connection drops before Gearslip reaches the screen. |
+| Kia e-Niro | 2020 | Head unit rejected the certificate. | 
 | Mitsubishi Attrage | 2020 | The connection drops before Gearslip reaches the screen. |
 
 Some cars reject Gearslip's certificate before they say what they are, so they can't appear
