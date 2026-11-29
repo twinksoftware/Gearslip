@@ -336,8 +336,8 @@ object VoiceReply {
     }
 
     private fun begin(state: State): Int {
-        CarAssistant.stopListening()
-        CarAssistant.stopSpeaking()
+        // A remote conversation may still be thinking; cancel it before message read/dictation.
+        CarAssistant.cancel()
         main.removeCallbacksAndMessages(null)
         _state.value = state
         return ++run

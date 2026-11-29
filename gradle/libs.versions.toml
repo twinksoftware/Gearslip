@@ -23,6 +23,9 @@ shizuku = "13.1.5"
 lottie = "6.7.1"
 
 [libraries]
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+json-test = { group = "org.json", name = "json", version = "20240303" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.7.0" }
 maplibre-android = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

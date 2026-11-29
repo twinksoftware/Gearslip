@@ -204,3 +204,8 @@ any of these companies. All other names belong to their owners.
 Gearslip belongs to Twink Software LLC and is licensed under AGPL-3.0; see [LICENSE](LICENSE).
 The LLC also sells a separate commercial license for private use outside the AGPL's terms; see
 [NOTICE.md](NOTICE.md).
+
+## Home Assistant voice assistant
+
+Use your existing Home Assistant conversation agent and custom TTS voice through Gearslip.
+See [setup, modes, privacy, and build instructions](docs/HOME_ASSISTANT.md).
