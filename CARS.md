@@ -45,16 +45,6 @@ and some don't say.
 Some cars reject Gearslip's certificate before they say what they are, so they can't appear
 here by name. Most of these are from around 2020 or later.
 
-## Certificate updating
-
-```sh
-wget https://raw.githubusercontent.com/iscle/android-auto-certificates/refs/heads/main/android-auto/latest/certificate.pem
-wget https://raw.githubusercontent.com/iscle/android-auto-certificates/refs/heads/main/android-auto/latest/private-key.pem
-openssl pkcs12 -export -passout pass:"abcd123456789" -out key_and_certificate-abcd123456789.p12 -inkey private-key.pem -in certificate.pem
-openssl pkcs12 -in key_and_certificate-abcd123456789.p12 -nodes -passin pass:"abcd123456789" | openssl x509 -noout -subject
-```
-Import the `key_and_certificate-abcd123456789.p12` in the app with password `abcd123456789`, instructions from #15.
-
 ## Add your car
 
 Turn on usage notes in Gearslip's setup or Settings, and drive once. If your car is missing
