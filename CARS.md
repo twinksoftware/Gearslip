@@ -9,8 +9,8 @@ and some don't say.
 
 ## Works
 
-| Car | Year | Head unit |
-|---|---|---|
+| Car | Year | Head unit | What happens |
+|---|---|---|---|
 | Audi | | MIB2+ (Alpine) |
 | Audi | | Harman |
 | Chevrolet, with myChevrolet | 2019, 2020, 2021 | myChevrolet |
@@ -21,6 +21,7 @@ and some don't say.
 | Ford Fiesta | 2019 | SYNC 3.2 (Panasonic) |
 | Ford Fusion | 2018 | SYNC 3.1 (Panasonic) |
 | Jeep Cherokee | 2019 | Uconnect 8.4 (Delphi) |
+| Kia e-Niro | 2020 |  Gen 5W | Head unit rejected the aasdk certificate works with updated certificate. | 
 | MG | 2019 | Desay SV |
 | Ram 1500 | 2018 | Uconnect 8.4 (Panasonic) |
 | Renault Clio V | 2019-2024 | Easy Link |
@@ -39,11 +40,20 @@ and some don't say.
 |---|---|---|
 | Honda | 2016 | The connection drops before Gearslip reaches the screen. |
 | Honda | 2019 | The connection drops before Gearslip reaches the screen. |
-| Kia e-Niro | 2020 | Head unit rejected the certificate. | 
 | Mitsubishi Attrage | 2020 | The connection drops before Gearslip reaches the screen. |
 
 Some cars reject Gearslip's certificate before they say what they are, so they can't appear
 here by name. Most of these are from around 2020 or later.
+
+## Certificate updating
+
+```sh
+wget https://raw.githubusercontent.com/iscle/android-auto-certificates/refs/heads/main/android-auto/latest/certificate.pem
+wget https://raw.githubusercontent.com/iscle/android-auto-certificates/refs/heads/main/android-auto/latest/private-key.pem
+openssl pkcs12 -export -passout pass:"abcd123456789" -out key_and_certificate-abcd123456789.p12 -inkey private-key.pem -in certificate.pem
+openssl pkcs12 -in key_and_certificate-abcd123456789.p12 -nodes -passin pass:"abcd123456789" | openssl x509 -noout -subject
+```
+Import the `key_and_certificate-abcd123456789.p12` in the app with password `abcd123456789`, instructions from #15.
 
 ## Add your car
 
