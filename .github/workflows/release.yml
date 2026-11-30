@@ -8,6 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The signing key lives only in this environment's secrets. The environment takes only v*
+    # tags, which only an admin can push, and waits for Seb's approval on GitHub before the job
+    # runs, so a pushed tag alone can't ship a signed build.
+    environment: release
     permissions:
       contents: write
     steps:
