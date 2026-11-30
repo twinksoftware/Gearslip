@@ -121,6 +121,7 @@ object CarEnvironment {
             batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED,
         )
         sticky?.let(::readBattery)
+        PhoneSignal.start(context)
         handler.post(tick)
     }
 
@@ -129,6 +130,7 @@ object CarEnvironment {
         running = false
         handler.removeCallbacks(tick)
         runCatching { appContext?.unregisterReceiver(batteryReceiver) }
+        PhoneSignal.stop()
     }
 
     fun refresh() {

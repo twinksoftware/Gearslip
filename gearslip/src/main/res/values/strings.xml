@@ -787,6 +787,9 @@
     <string name="navbar_mute">Mute</string>
     <string name="navbar_close_panel">Close the side panel</string>
     <string name="navbar_dock_player">Move the player beside the map</string>
+    <string name="navbar_signal_wifi">Wi-Fi, signal %1$d of 4</string>
+    <string name="navbar_signal_cell">Mobile network, signal %1$d of 4</string>
+    <string name="navbar_signal_none">No internet</string>
 
     <!-- Browser -->
     <string name="web_search">Search or type an address</string>
