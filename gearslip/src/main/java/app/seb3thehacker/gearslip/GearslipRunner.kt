@@ -433,7 +433,12 @@ class GearslipRunner(
     }
 
     private fun onVersionRequest(body: ByteArray) {
-        if (state != State.WAIT_VERSION) return
+        // Android Auto answers every version request that comes before TLS. Open Headunit asks
+        // for 6.1, then again for 1.6 when it gets 1.7 back, and both sides waited while
+        // Gearslip ignored the second one (issue #163).
+        val again = state == State.TLS_HANDSHAKE && !tlsBytesSeen
+        if (state != State.WAIT_VERSION && !again) return
+        if (again) log.i("another VersionRequest before TLS - answering it too")
         if (body.size < 4) {
             log.w("VersionRequest too short (${body.size} bytes)")
             return
@@ -458,8 +463,12 @@ class GearslipRunner(
         log.i("awaiting ClientHello - the head unit is the TLS client, we are the server")
     }
 
+    /** The car has started TLS, so a VersionRequest now would be out of turn. */
+    @Volatile private var tlsBytesSeen = false
+
     private fun onHandshake(body: ByteArray) {
         if (state != State.TLS_HANDSHAKE && state != State.WAIT_AUTH) return
+        tlsBytesSeen = true
         log.i("<- EncapsulatedSSL (${body.size} bytes)")
         val replies = try {
             val preparedTls = tls
@@ -811,12 +820,12 @@ class GearslipRunner(
         openChannel(channel)
     }
 
-    /** The turn card on the instrument cluster, for a car with a cluster screen: experimental, off by default. */
+    /** The turn card on the instrument cluster, for a car with a cluster screen: off by default. */
     private fun startClusterVideo(serviceDiscoveryResponse: ByteArray) {
         val sink = ServiceDiscovery.findClusterVideoService(serviceDiscoveryResponse) ?: return
         log.i("cluster video sink: channel=${sink.serviceId} display=${sink.displayId} type=${sink.displayType}")
-        if (!CarSettings.experimentalFeaturesEnabled.value || !CarSettings.clusterVideoEnabled.value) {
-            log.i("cluster screen is off in the car's Settings (experimental) - leaving that sink alone")
+        if (!CarSettings.clusterVideoEnabled.value) {
+            log.i("cluster screen is off in the car's Settings - leaving that sink alone")
             return
         }
         val context = app.seb3thehacker.gearslip.car.CarEnvironment.appContext ?: return
@@ -1100,8 +1109,16 @@ class GearslipRunner(
         }
         // Time the next frame against this tap: see [reportTouchLatency].
         if (action == ACTION_DOWN || action == ACTION_UP) touchAtUs = System.nanoTime() / 1000
-        projection?.onTouch(action, actionIndex, points)
+        val before = touchSequence.fixed
+        val sent = touchSequence.next(InputProtocol.Touch(action, actionIndex, points))
+        if (touchSequence.fixed > before && touchSequence.fixed <= 3) {
+            log.i("touch: the car's gesture had no press, sent as ${sent.joinToString { it.action.toString() }}")
+        }
+        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points) }
     }
+
+    /** Repairs gestures from cars that never send a press (issue #81). */
+    private val touchSequence = app.seb3thehacker.gearslip.protocol.TouchSequence()
 
     /** This drive's taps came in past the edge of the picture, so the car reports in its panel's size. */
     @Volatile private var touchPanelCoordinates = false
