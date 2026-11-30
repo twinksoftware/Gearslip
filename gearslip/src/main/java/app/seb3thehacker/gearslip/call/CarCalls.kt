@@ -39,6 +39,9 @@ sealed interface CallUiState {
  */
 object CarCalls {
 
+    /** How long a ringing call waits for the screening service before the car rings anyway. */
+    private const val SCREENING_WAIT_MS = 700L
+
     private val _state = MutableStateFlow<CallUiState>(CallUiState.None)
     val state: StateFlow<CallUiState> = _state.asStateFlow()
 
@@ -46,6 +49,11 @@ object CarCalls {
     private var watcher: TelephonyCallback? = null
     private var pendingRespond: ((allow: Boolean) -> Unit)? = null
     private var ringingCaller: Caller? = null
+    private var appContext: Context? = null
+    private var phoneState = TelephonyManager.CALL_STATE_IDLE
+    /** The ringing number from Android's phone-state broadcast, for when the screening service never runs. */
+    private var broadcastNumber: String? = null
+    private var stateReceiver: android.content.BroadcastReceiver? = null
 
     private val _muted = MutableStateFlow(false)
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
@@ -62,13 +70,52 @@ object CarCalls {
         runCatching { manager.registerTelephonyCallback(context.mainExecutor, callback) }
             .onSuccess { telephony = manager; watcher = callback }
             .onFailure { GearslipLog.w("calls: could not watch call state: ${it.message}") }
+        appContext = context.applicationContext
+        // Another app may hold the call-screening role, and then GearslipCallScreening never
+        // hears of a call. The phone-state broadcast still carries the number (it needs
+        // READ_CALL_LOG), so the car can ring without the role.
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                if (intent?.getStringExtra(TelephonyManager.EXTRA_STATE) != TelephonyManager.EXTRA_STATE_RINGING) return
+                @Suppress("DEPRECATION")
+                val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER) ?: return
+                broadcastNumber = number
+                if (ringingCaller == null && phoneState == TelephonyManager.CALL_STATE_RINGING) ringWithoutScreening()
+            }
+        }
+        runCatching {
+            context.applicationContext.registerReceiver(
+                receiver,
+                android.content.IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED),
+                Context.RECEIVER_EXPORTED,
+            )
+        }.onSuccess { stateReceiver = receiver }
+            .onFailure { GearslipLog.w("calls: could not watch phone-state broadcasts: ${it.message}") }
     }
+
+    /** The phone rings but the screening service said nothing: ring on the car anyway. */
+    private fun ringWithoutScreening() {
+        if (ringingCaller != null || phoneState != TelephonyManager.CALL_STATE_RINGING) return
+        val context = appContext ?: return
+        val number = broadcastNumber.orEmpty()
+        val caller = Caller(number, number.takeIf { it.isNotBlank() }?.let { lookUpName(context, it) })
+        ringingCaller = caller
+        GearslipLog.i("calls: ringing without the screening service")
+        _state.value = CallUiState.Ringing(caller, canDecline = canEnd(context))
+    }
+
+    private fun canEnd(context: Context) =
+        context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
 
     fun stop() {
         val callback = watcher ?: return
         runCatching { telephony?.unregisterTelephonyCallback(callback) }
         telephony = null
         watcher = null
+        stateReceiver?.let { r -> runCatching { appContext?.unregisterReceiver(r) } }
+        stateReceiver = null
+        broadcastNumber = null
+        phoneState = TelephonyManager.CALL_STATE_IDLE
         pendingRespond = null
         ringingCaller = null
         unmute()
@@ -76,10 +123,12 @@ object CarCalls {
     }
 
     private fun onPhoneState(state: Int) {
+        phoneState = state
         when (state) {
             TelephonyManager.CALL_STATE_IDLE -> {
                 pendingRespond = null
                 ringingCaller = null
+                broadcastNumber = null
                 // A mute left on would silence the microphone for everything after the call.
                 unmute()
                 _state.value = CallUiState.None
@@ -94,6 +143,8 @@ object CarCalls {
                 // The number itself only ever arrives through the screening service; if this
                 // fires first, the ringing card appears once incomingCall() catches up.
                 ringingCaller?.let { _state.value = CallUiState.Ringing(it, pendingRespond != null) }
+                // Give the screening service a moment; if it never speaks, ring without it.
+                    ?: mainThreadDelay(SCREENING_WAIT_MS) { ringWithoutScreening() }
             }
         }
     }
@@ -110,11 +161,18 @@ object CarCalls {
     fun screeningExpired() {
         pendingRespond = null
         val caller = ringingCaller ?: return
-        if (_state.value is CallUiState.Ringing) _state.value = CallUiState.Ringing(caller, canDecline = false)
+        val canEnd = appContext?.let(::canEnd) == true
+        if (_state.value is CallUiState.Ringing) _state.value = CallUiState.Ringing(caller, canDecline = canEnd)
     }
 
     fun decline() {
-        val respond = pendingRespond ?: return
+        val respond = pendingRespond
+        if (respond == null) {
+            // No screening response to give (another app screens calls, or the window closed):
+            // ending a ringing call turns it down.
+            if (_state.value is CallUiState.Ringing) appContext?.let(::end)
+            return
+        }
         pendingRespond = null
         runCatching { respond(false) }.onFailure { GearslipLog.w("calls: decline failed: ${it.message}") }
     }
