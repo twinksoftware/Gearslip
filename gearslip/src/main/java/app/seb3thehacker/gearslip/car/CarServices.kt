@@ -360,6 +360,8 @@ object CarServices {
         runCatching { nav.disconnect() }
         runCatching { media.disconnect() }
         runCatching { browse.disconnect() }
+        // After the map apps let go, so a hold one of them left behind can't keep the GPS on.
+        context?.let { app.seb3thehacker.gearslip.host.LocationKeepAlive.releaseAll(it) }
         CarAssistant.cancel()
         // About 900 MB that nothing needs once the car's gone.
         app.seb3thehacker.gearslip.speech.SpeechEngine.unload()
