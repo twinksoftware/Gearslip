@@ -76,6 +76,8 @@ class GearslipRunner(
     @Volatile private var plainDiscovery = false
     private var authenticationFailed = false
     private var drainWriterOnExit = false
+    /** The car ended the session with a ByeBye; see [Projection.onCarLeft]. */
+    private var saidGoodbye = false
     @Volatile private var stopped = false
 
     @Volatile private var state = State.WAIT_VERSION
@@ -210,6 +212,7 @@ class GearslipRunner(
             writer.shutdown()
             if (drainWriterOnExit) writer.awaitTermination(2, TimeUnit.SECONDS)
             writer.shutdownNow()
+            if (saidGoodbye && !stopped) projection?.onCarLeft()
             log.flush()
         }
     }
@@ -428,6 +431,7 @@ class GearslipRunner(
         send(MSG_BYEBYE_RESPONSE, ByteArray(0), encrypted = state == State.WAIT_SDR || state == State.DONE)
         log.i("-> ByeByeResponse")
         drainWriterOnExit = true
+        saidGoodbye = true
         running = false
         SessionStatus.disconnected()
         // The car said goodbye, so it isn't coming back in a moment: see CarAudio.carLeft.

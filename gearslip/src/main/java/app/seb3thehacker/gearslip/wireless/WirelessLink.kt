@@ -79,13 +79,13 @@ object WirelessLink {
     private const val START_RETRIES = 3
     private const val RETRY_PAUSE_MS = 2_000L
 
-    /** Set by the activity: starts a session on the car's socket. */
+    /** Set by [app.seb3thehacker.gearslip.CarSession]: starts a session on the car's socket. */
     @Volatile var onConnected: ((Socket) -> Unit)? = null
 
-    /** Set by the activity: a start-up ended without reaching the car, so the cable can have a go. */
+    /** Set by [app.seb3thehacker.gearslip.CarSession]: a start-up ended without reaching the car, so the cable can have a go. */
     @Volatile var onGaveUp: (() -> Unit)? = null
 
-    /** Set by the activity: whether the session on the socket still waits for the car's first message. */
+    /** Set by [app.seb3thehacker.gearslip.CarSession]: whether the session on the socket still waits for the car's first message. */
     @Volatile var sessionWaiting: (() -> Boolean)? = null
 
     @Volatile private var rfcomm: BluetoothSocket? = null
