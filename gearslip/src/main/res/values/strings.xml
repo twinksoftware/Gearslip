@@ -433,7 +433,7 @@
         <item quantity="one">%1$d song · %2$s. Cleared lyrics download again when you open them.</item>
         <item quantity="other">%1$d songs · %2$s. Cleared lyrics download again when you open them.</item>
     </plurals>
-    <string name="storage_voice_detail">%1$s. Voice commands need them; download them again in Settings.</string>
+    <string name="storage_voice_detail">%1$s. Voice commands need them; download them again under Sound and voice on Home.</string>
     <string name="storage_logs_detail">%1$s. Logs from earlier launches; this launch\'s log stays.</string>
     <string name="storage_other_detail">%1$s. Downloaded updates and other files Gearslip can make again.</string>
     <string name="storage_delete_armed">Tap Delete again to erase settings, certificates, voice models and logs. Gearslip closes, and starts from setup next time.</string>
@@ -522,7 +522,7 @@
     <string name="audio_open_settings">Open app settings</string>
 
     <!--  -->
-    <string name="audio_bt_body">Android treats the music Gearslip sends to the car like sharing your screen, so it asks every drive, over a cable or wireless. Over Bluetooth it never asks. You can change this later in Settings.</string>
+    <string name="audio_bt_body">Android treats the music Gearslip sends to the car like sharing your screen, so it asks every drive, over a cable or wireless. Over Bluetooth it never asks. You can change this later under Sound and voice on Home.</string>
     <string name="audio_keep_usb">Or keep the sound going through Gearslip and stop the question for good: plug the phone into a computer with USB debugging on, and run this once.</string>
     <string name="audio_mic_body">Android lets an app send other apps\' sound to the car only if it has the microphone permission. It\'s turned off for Gearslip, so music plays on the phone. Turn it on under Permissions, then Microphone.</string>
 
@@ -998,7 +998,7 @@
     </plurals>
 
     <!--  -->
-    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own in Settings, under Certificate.</string>
+    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under General, then Certificate.</string>
 
     <!--  -->
     <string name="cert_downloaded_footer">Car won\'t connect? Some cars from around 2020 on reject the aasdk certificate, so import your own instead. Changes take effect on the next connection.</string>
@@ -1141,7 +1141,7 @@
     <string name="setup_basics_action">Allow calls, map and music</string>
     <string name="setup_allowed">Allowed.</string>
     <string name="setup_done">Done.</string>
-    <string name="setup_answered">Answered. Change it any time in Settings.</string>
+    <string name="setup_answered">Answered. Change it any time under General.</string>
     <string name="setup_ready">You\'re ready to connect.</string>
     <string name="setup_finish_later">Finish later</string>
     <plurals name="setup_steps_left">

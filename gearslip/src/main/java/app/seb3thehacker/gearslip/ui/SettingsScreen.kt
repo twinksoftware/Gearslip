@@ -148,10 +148,6 @@ fun SettingsScreen(
                 )
                 LanguageRow()
             }
-            SettingsSection(
-                stringResource(R.string.settings_support),
-                footer = stringResource(R.string.settings_support_footer),
-            ) { DonateRows() }
             if (ready(2)) ShizukuSection()
             if (SHOW_RECOMMENDED_APPS && ready(6)) AppsSection(onOpenRecommendedApps)
             if (ready(7)) SettingsSection(

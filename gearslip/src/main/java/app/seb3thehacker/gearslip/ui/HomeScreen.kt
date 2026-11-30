@@ -137,6 +137,11 @@ fun HomeScreen(
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
                     Spacer(Modifier.height(24.dp))
+                    SettingsSection(
+                        stringResource(R.string.settings_support),
+                        footer = stringResource(R.string.settings_support_footer),
+                    ) { DonateRows() }
+                    Spacer(Modifier.height(24.dp))
                     // Everything that was behind the gear: Gearslip's own settings, help and logs.
                     SettingsCard {
                         SettingsRow(
