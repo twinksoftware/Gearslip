@@ -353,7 +353,16 @@ private fun NextTurn(next: Step, modifier: Modifier) {
         modifier.background(scheme.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CarGlyph(next.maneuver?.icon, Modifier.size(40.dp))
+        // On a square of the turn's own colour, so the next arrow reads at a glance: on the grey
+        // strip alone, the app's thin arrow was easy to miss.
+        Box(
+            Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(scheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides scheme.onPrimaryContainer,
+            ) { CarGlyph(next.maneuver?.icon, Modifier.size(44.dp)) }
+        }
         Spacer(Modifier.width(14.dp))
         Column {
             Text(
