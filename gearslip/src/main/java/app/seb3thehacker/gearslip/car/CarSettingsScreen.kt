@@ -242,12 +242,15 @@ fun CarSettingsScreen() {
                     item { Group(stringResource(R.string.car_group_more)) }
                     item { WebPageSetting() }
                     item {
+                        SwitchRow(stringResource(R.string.car_cluster_video), stringResource(R.string.car_cluster_video_note), clusterVideo) { CarSettings.setClusterVideoEnabled(it) }
+                    }
+                    item {
                         SwitchRow(stringResource(R.string.car_experimental), stringResource(R.string.car_experimental_note), experimentalFeatures) { CarSettings.setExperimentalFeaturesEnabled(it) }
                     }
                     if (experimentalFeatures) item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SubGroup(stringResource(R.string.carset_experimental_heading))
-                            ExperimentalFeaturesList(carSensors, adaptiveVideo, clusterVideo)
+                            ExperimentalFeaturesList(carSensors, adaptiveVideo)
                         }
                     }
                     item {
@@ -402,7 +405,7 @@ private fun <T> ChoiceButtons(options: List<Pair<T, String>>, selected: T, onSel
  * so the list reads fine whether there's one entry or several.
  */
 @Composable
-private fun ExperimentalFeaturesList(carSensors: Boolean, adaptiveVideo: Boolean, clusterVideo: Boolean) {
+private fun ExperimentalFeaturesList(carSensors: Boolean, adaptiveVideo: Boolean) {
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -417,11 +420,6 @@ private fun ExperimentalFeaturesList(carSensors: Boolean, adaptiveVideo: Boolean
             description = stringResource(R.string.carset_adaptive_note),
             checked = adaptiveVideo,
         ) { CarSettings.setAdaptiveVideoEnabled(it) }
-        SwitchRow(
-            title = stringResource(R.string.car_cluster_video),
-            description = stringResource(R.string.car_cluster_video_note),
-            checked = clusterVideo,
-        ) { CarSettings.setClusterVideoEnabled(it) }
     }
 }
 

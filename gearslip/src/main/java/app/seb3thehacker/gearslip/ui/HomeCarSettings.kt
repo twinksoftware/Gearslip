@@ -487,6 +487,13 @@ private fun GroupRows(group: CarGroup) {
         }
         CarGroup.BROWSER -> BrowserSettingsRows { WebPageRow() }
         CarGroup.MORE -> {
+            Toggle(
+                stringResource(R.string.car_cluster_video),
+                clusterVideo,
+                CarSettings::setClusterVideoEnabled,
+                note = stringResource(R.string.car_cluster_video_note),
+            )
+            SettingsDivider()
             Toggle(stringResource(R.string.car_experimental), experimental, CarSettings::setExperimentalFeaturesEnabled, note = stringResource(R.string.car_experimental_note))
             if (experimental) {
                 SettingsDivider()
@@ -502,13 +509,6 @@ private fun GroupRows(group: CarGroup) {
                     adaptiveVideo,
                     CarSettings::setAdaptiveVideoEnabled,
                     note = stringResource(R.string.car_adaptive_video_note),
-                )
-                SettingsDivider()
-                Toggle(
-                    stringResource(R.string.car_cluster_video),
-                    clusterVideo,
-                    CarSettings::setClusterVideoEnabled,
-                    note = stringResource(R.string.car_cluster_video_note),
                 )
             }
         }
