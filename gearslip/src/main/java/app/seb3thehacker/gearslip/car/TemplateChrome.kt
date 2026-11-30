@@ -226,19 +226,20 @@ private fun NavigationBars(
                 // The turn at the top and the trip in a card of its own at the bottom, with the
                 // map showing between them. The trip is measured first, so the turn card shrinks
                 // (dropping parts, see NavigationCard) rather than run into it on a short screen.
-                // Each card is as wide as its own words, up to the column's width, instead of
-                // both stretching to it: a short street name left half the turn card empty, and
-                // the map now gets that space back.
+                // The column is as wide as the wider card's words need, between two thirds of the
+                // usual width and all of it, and both cards share that width so their edges line
+                // up. A short street name left half the turn card empty; the map gets it back.
                 Column(
-                    Modifier.widthIn(max = column).fillMaxHeight().covers("nav-cards", cardEdge).padding(12.dp),
+                    Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                        .widthIn(min = column * 2 / 3, max = column)
+                        .fillMaxHeight().covers("nav-cards", cardEdge).padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = if (atEnd) Alignment.End else Alignment.Start,
                 ) {
                     if (routing != null) {
-                        NavigationCard(routing, Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).weight(1f, fill = false))
+                        NavigationCard(routing, Modifier.fillMaxWidth().weight(1f, fill = false))
                     }
                     estimate?.let {
-                        ChromeSurface(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(top = if (routing != null) 12.dp else 0.dp)) {
+                        ChromeSurface(Modifier.fillMaxWidth().padding(top = if (routing != null) 12.dp else 0.dp)) {
                             TripRow(it, showStop = !template.actionStrip.hasStop(), Modifier.fillMaxWidth())
                         }
                     }
