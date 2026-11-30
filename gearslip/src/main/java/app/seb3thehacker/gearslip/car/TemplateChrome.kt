@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -271,8 +273,20 @@ private fun NavigationBars(
 @Composable
 private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
     val step = info.currentStep?.takeUnless { info.isLoading }
-    ChromeSurface(modifier) {
-        FitColumn {
+    // The card and the next turn's tab under it are one shape: the tab only as wide as its words,
+    // so it reads as part of this turn without widening the card or hiding more of the map.
+    val outline = androidx.compose.runtime.remember { CardOutline() }
+    val fill = MaterialTheme.colorScheme.surfaceContainer
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    Box(
+        modifier
+            .graphicsLayer {
+                shape = TabbedCardShape(outline.body.intValue, outline.tab.intValue, radius)
+                clip = true
+            }
+            .drawBehind { drawRect(fill) },
+    ) {
+        FitColumn(tabId = NEXT_TURN_ID, outline = outline) {
             if (info.isLoading) {
                 Text(
                     stringResource(R.string.nav_finding_route),
@@ -287,9 +301,42 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
                     LaneBand(it, Modifier.layoutId(2).fillMaxWidth())
                     LaneHintLine(it, Modifier.layoutId(4).fillMaxWidth())
                 }
-                info.nextStep?.let { NextTurn(it, Modifier.layoutId(3).fillMaxWidth()) }
+                info.nextStep?.let { NextTurn(it, Modifier.layoutId(NEXT_TURN_ID)) }
             }
         }
+    }
+}
+
+private const val NEXT_TURN_ID = 3
+
+/** Where the card ends and how wide the tab under it is, written by [FitColumn] as it lays out. */
+private class CardOutline {
+    val body = androidx.compose.runtime.mutableIntStateOf(0)
+    val tab = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/** A rounded card with a narrower rounded tab hanging from its start edge. */
+private data class TabbedCardShape(val body: Int, val tab: Int, val radius: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val r = androidx.compose.ui.geometry.CornerRadius(radius)
+        val bodyBottom = if (body in 1 until size.height.toInt()) body.toFloat() else size.height
+        val path = androidx.compose.ui.graphics.Path()
+        path.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, bodyBottom, r))
+        if (tab > 0 && bodyBottom < size.height) {
+            // Square at the top, overlapping the card's rounded corner, so the two join cleanly.
+            path.addRoundRect(
+                androidx.compose.ui.geometry.RoundRect(
+                    ComposeRect(0f, bodyBottom - radius, tab.toFloat().coerceAtMost(size.width), size.height),
+                    bottomLeft = r,
+                    bottomRight = r,
+                ),
+            )
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
     }
 }
 
@@ -348,22 +395,13 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
 @Composable
 private fun NextTurn(next: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    // A shade apart from the trip below, so the two never read as one block of text.
     Row(
-        modifier.background(scheme.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // On a square of the turn's own colour, so the next arrow reads at a glance: on the grey
-        // strip alone, the app's thin arrow was easy to miss.
-        Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(scheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides scheme.onPrimaryContainer,
-            ) { CarGlyph(next.maneuver?.icon, Modifier.size(44.dp)) }
-        }
-        Spacer(Modifier.width(14.dp))
+        // Large enough to read at a glance; the app's arrow at its old size was easy to miss.
+        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
             Text(
                 stringResource(R.string.nav_then).uppercase(java.util.Locale.getDefault()),
@@ -389,11 +427,22 @@ private fun NextTurn(next: Step, modifier: Modifier) {
  * next one if there's still room for it. What's kept stays in its written order.
  */
 @Composable
-private fun FitColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun FitColumn(
+    modifier: Modifier = Modifier,
+    tabId: Int? = null,
+    outline: CardOutline? = null,
+    content: @Composable () -> Unit,
+) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
-        val parts = measurables.map { it.measure(loose) }
         val ranks = measurables.map { it.layoutId as? Int ?: 0 }
+        // The tab is only as wide as it needs, and never as wide as the card, so it reads as a tab.
+        // Unbounded while the column asks how wide its words want to be; 80% of that overflows.
+        val bounded = constraints.hasBoundedWidth
+        val tabMax = if (bounded) (constraints.maxWidth * 0.8f).toInt() else constraints.maxWidth
+        val parts = measurables.mapIndexed { i, m ->
+            m.measure(if (ranks[i] == tabId) loose.copy(minWidth = 0, maxWidth = tabMax) else loose)
+        }
         val kept = BooleanArray(parts.size)
         var room = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         parts.indices.sortedBy { ranks[it] }.forEachIndexed { order, i ->
@@ -404,6 +453,11 @@ private fun FitColumn(modifier: Modifier = Modifier, content: @Composable () -> 
         }
         val width = (parts.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
         val height = parts.indices.filter { kept[it] }.sumOf { parts[it].height }
+        if (outline != null && bounded) {
+            val tab = parts.indices.firstOrNull { kept[it] && ranks[it] == tabId }
+            outline.tab.intValue = tab?.let { parts[it].width } ?: 0
+            outline.body.intValue = height - (tab?.let { parts[it].height } ?: 0)
+        }
         layout(width, height.coerceAtLeast(constraints.minHeight)) {
             var y = 0
             parts.forEachIndexed { i, part ->
@@ -517,16 +571,12 @@ private fun TripFigure(value: String, label: String?, color: Color, style: andro
 }
 
 /**
- * Whether the app's own buttons include one that ends the drive: a red primary button, as
- * Vela's is, or one named for it. Actions carry no flag that says so, so this is the best sign.
+ * Whether the app shows buttons of its own over the drive. A nav app is expected to put its stop
+ * among them, and actions carry nothing that says which one it is: an icon-only stop, as Vela's
+ * is, looked like any other button, and the car showed two. Gearslip's own stop is for an app
+ * that shows none.
  */
-private fun androidx.car.app.model.ActionStrip?.hasStop(): Boolean = this?.actions.orEmpty().any { action ->
-    val red = action.flags and androidx.car.app.model.Action.FLAG_PRIMARY != 0 &&
-        action.backgroundColor?.type == androidx.car.app.model.CarColor.TYPE_RED
-    red || action.title?.toString()?.let { STOP_WORDS.containsMatchIn(it) } == true
-}
-
-private val STOP_WORDS = Regex("\\b(stop|end|exit|quit|cancel)\\b", RegexOption.IGNORE_CASE)
+private fun androidx.car.app.model.ActionStrip?.hasStop(): Boolean = this?.actions.orEmpty().isNotEmpty()
 
 // --- map with a side pane ----------------------------------------------------------------------
 
