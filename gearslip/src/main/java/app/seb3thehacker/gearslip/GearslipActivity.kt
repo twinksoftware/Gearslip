@@ -406,14 +406,17 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("accessory attached, but the cable is switched off - not connecting")
             return
         }
-        GearslipLog.i("accessory attached by the system - permission is implicit on this path")
+        GearslipLog.i("accessory attached by the system")
         if (AppSettings.connectionOrder(this) == AppSettings.ConnectionOrder.WIRELESS_FIRST && wirelessActive()) {
             GearslipLog.i("wireless comes first and is on it - holding the cable back")
             deferredAccessory = accessory
             return
         }
         stepAsideOnVideo = !shownOnPhone
-        start(accessory)
+        // The attach intent usually carries the permission with it, but not always: on some
+        // phones (a Samsung on Android 17, #169) a re-attach delivered to the running activity
+        // comes without it, so ask Android then instead of assuming.
+        openCable(accessory)
     }
 
     /** A wireless session, or its start-up, is under way. */
@@ -538,7 +541,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         describe(accessory)
 
         val manager = getSystemService(UsbManager::class.java)
-        val pfd = manager.openAccessory(accessory)
+        val pfd = try {
+            manager.openAccessory(accessory)
+        } catch (e: SecurityException) {
+            GearslipLog.e("openAccessory refused - Android hasn't given Gearslip the car's USB connection", e)
+            SessionStatus.failed("USB permission missing", "Android didn't let Gearslip open the car's USB connection. Unplug the cable and plug it in again, then allow Gearslip when asked.")
+            return
+        }
         if (pfd == null) {
             GearslipLog.e("openAccessory returned null - the session was claimed by someone else")
             SessionStatus.failed("Accessory unavailable", "Another app claimed the USB accessory before Gearslip could open it.")
