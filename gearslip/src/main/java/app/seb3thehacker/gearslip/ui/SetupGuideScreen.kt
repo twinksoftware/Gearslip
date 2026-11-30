@@ -405,18 +405,26 @@ private fun VoiceDownloadStatus() {
 @Composable
 private fun AudioChoice() {
     val usb by CarSettings.pipeAudio.collectAsState()
+    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
+    val route = CarSettings.audioRoute(usb, shizukuAudio)
     LaunchedEffect(Unit) { if (!CarSettings.pipeAudioChosen) CarSettings.setPipeAudio(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AudioCard(
             stringResource(R.string.guide_audio_bluetooth), stringResource(R.string.guide_recommended),
             stringResource(R.string.guide_audio_bluetooth_body),
-            selected = !usb,
-        ) { CarSettings.setPipeAudio(false) }
+            selected = route == CarSettings.AudioRoute.BLUETOOTH,
+        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.BLUETOOTH) }
         AudioCard(
             stringResource(R.string.guide_audio_usb), null,
             stringResource(R.string.guide_audio_usb_body),
-            selected = usb,
-        ) { CarSettings.setPipeAudio(true) }
+            selected = route == CarSettings.AudioRoute.GEARSLIP,
+        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.GEARSLIP) }
+        AudioCard(
+            stringResource(R.string.audio_shizuku), null,
+            stringResource(R.string.audio_shizuku_sub),
+            selected = route == CarSettings.AudioRoute.SHIZUKU,
+        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU) }
+        if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton()
     }
 }
 

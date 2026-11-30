@@ -270,6 +270,23 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         AppSettings.putString(app, KEY_SHIZUKU_AUDIO, on.toString())
     }
 
+    /**
+     * How music reaches the car, as the driver sees it: one choice of three, kept as the two
+     * switches underneath ([pipeAudio] and [shizukuAudio]) so nothing that reads them changes.
+     */
+    enum class AudioRoute { BLUETOOTH, GEARSLIP, SHIZUKU }
+
+    fun audioRoute(pipe: Boolean, shizuku: Boolean) = when {
+        !pipe -> AudioRoute.BLUETOOTH
+        shizuku -> AudioRoute.SHIZUKU
+        else -> AudioRoute.GEARSLIP
+    }
+
+    fun setAudioRoute(route: AudioRoute) {
+        setShizukuAudio(route == AudioRoute.SHIZUKU)
+        setPipeAudio(route != AudioRoute.BLUETOOTH)
+    }
+
     private val navBarFlow = MutableStateFlow(NavBarMode.SHOW)
     val navBarMode: StateFlow<NavBarMode> = navBarFlow
 

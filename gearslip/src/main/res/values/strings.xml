@@ -190,6 +190,13 @@
     <string name="summary_player_right">Player on the right</string>
     <string name="summary_usb_audio">Audio through Gearslip</string>
     <string name="summary_bluetooth_audio">Bluetooth audio</string>
+    <string name="summary_shizuku_audio">Audio through Shizuku</string>
+    <string name="summary_cable_first">Cable first</string>
+    <string name="summary_wireless_first">Wireless first</string>
+    <string name="summary_cable_only">Cable only</string>
+    <string name="summary_wireless_only">Wireless only</string>
+    <string name="summary_no_link">Cable and wireless off</string>
+    <string name="summary_gearslip_off">Gearslip off</string>
     <string name="summary_directions_on">Directions on</string>
     <string name="summary_directions_off">Directions off</string>
     <string name="summary_bluetooth_on">Bluetooth on</string>
@@ -241,8 +248,10 @@
     <string name="choice_touch_auto">Automatic</string>
     <string name="choice_touch_as_sent">As the car sends them</string>
     <string name="choice_touch_scaled">Scaled to the screen</string>
-    <string name="car_shizuku_audio">Record music through Shizuku</string>
-    <string name="car_shizuku_audio_note">Sends everything the phone plays, with no screen sharing prompt, Spotify included. Your map app\'s own voice comes through too, so you may want Spoken directions off.</string>
+    <!-- The third car audio choice: music recorded through the Shizuku app instead of Android's screen-sharing capture. -->
+    <string name="audio_shizuku">Through Gearslip with Shizuku</string>
+    <string name="audio_shizuku_sub">No prompt each drive, and every app reaches the car, Spotify included. Your map app\'s voice comes through too. Needs the free Shizuku app running</string>
+    <string name="audio_shizuku_missing">Install the free Shizuku app and start it first. Until then, Gearslip asks to share the screen as usual.</string>
     <string name="car_speech_server">Your own speech server</string>
     <string name="car_speech_server_note">Hears your voice on a server you run, such as whisper.cpp or faster-whisper, so the phone loads no speech model.</string>
     <string name="car_ai_server">Your own AI server</string>

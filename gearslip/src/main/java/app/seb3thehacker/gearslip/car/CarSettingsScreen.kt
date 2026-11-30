@@ -62,6 +62,7 @@ fun CarSettingsScreen() {
     val screenFit by CarSettings.screenFit.collectAsState()
     val whatsNew by CarSettings.whatsNewAfterUpdates.collectAsState()
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
+    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
     val directionsOverMusic by CarSettings.directionsOverMusic.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
@@ -214,9 +215,13 @@ fun CarSettingsScreen() {
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_audio),
-                            listOf(false to stringResource(R.string.guide_audio_bluetooth), true to stringResource(R.string.guide_audio_usb)),
-                            pipeAudio,
-                        ) { CarSettings.setPipeAudio(it) }
+                            listOf(
+                                CarSettings.AudioRoute.BLUETOOTH to stringResource(R.string.guide_audio_bluetooth),
+                                CarSettings.AudioRoute.GEARSLIP to stringResource(R.string.guide_audio_usb),
+                                CarSettings.AudioRoute.SHIZUKU to stringResource(R.string.audio_shizuku),
+                            ),
+                            CarSettings.audioRoute(pipeAudio, shizukuAudio),
+                        ) { CarSettings.setAudioRoute(it) }
                     }
                     item { Note(stringResource(R.string.carset_audio_note)) }
                     item {

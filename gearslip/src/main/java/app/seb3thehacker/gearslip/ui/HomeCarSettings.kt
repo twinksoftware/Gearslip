@@ -73,6 +73,7 @@ enum class CarGroup(@param:StringRes val title: Int) {
     SCREEN(R.string.car_group_screen),
     NAV_BAR(R.string.car_group_nav_bar),
     SOUND(R.string.car_group_sound),
+    CONNECTION(R.string.settings_connection),
     PLACES(R.string.places_title),
     BROWSER(R.string.app_browser),
     WARNINGS(R.string.car_group_warnings),
@@ -243,6 +244,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val open by CarSettings.openOnConnect.collectAsState()
     val navBar by CarSettings.navBarMode.collectAsState()
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
+    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
     val locationWarning by CarSettings.locationWarning.collectAsState()
@@ -265,9 +267,16 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
         CarGroup.SCREEN -> listOf(opens.label(open), sizes.label(scale), themes.label(theme))
         CarGroup.NAV_BAR -> listOf(navBars.label(navBar), str(if (playerLeft) R.string.summary_player_left else R.string.summary_player_right))
         CarGroup.SOUND -> listOf(
-            str(if (pipeAudio) R.string.summary_usb_audio else R.string.summary_bluetooth_audio),
+            str(
+                when (CarSettings.audioRoute(pipeAudio, shizukuAudio)) {
+                    CarSettings.AudioRoute.BLUETOOTH -> R.string.summary_bluetooth_audio
+                    CarSettings.AudioRoute.GEARSLIP -> R.string.summary_usb_audio
+                    CarSettings.AudioRoute.SHIZUKU -> R.string.summary_shizuku_audio
+                },
+            ),
             str(if (speakDirections) R.string.summary_directions_on else R.string.summary_directions_off),
         )
+        CarGroup.CONNECTION -> connectionSummary(context)
         CarGroup.PLACES -> places.mapIndexedNotNull { i, place ->
             when {
                 place.address.isBlank() -> null
@@ -311,6 +320,21 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     }
 }
 
+/** Which link Gearslip tries first, and any that are switched off. */
+private fun connectionSummary(context: android.content.Context): List<String> {
+    val cable = app.seb3thehacker.gearslip.AppSettings.cableEnabled(context)
+    val wireless = app.seb3thehacker.gearslip.AppSettings.wirelessAutoConnect(context)
+    val cableFirst = app.seb3thehacker.gearslip.AppSettings.connectionOrder(context) ==
+        app.seb3thehacker.gearslip.AppSettings.ConnectionOrder.CABLE_FIRST
+    return when {
+        !app.seb3thehacker.gearslip.AppSettings.gearslipEnabled(context) -> listOf(context.getString(R.string.summary_gearslip_off))
+        cable && wireless -> listOf(context.getString(if (cableFirst) R.string.summary_cable_first else R.string.summary_wireless_first))
+        cable -> listOf(context.getString(R.string.summary_cable_only))
+        wireless -> listOf(context.getString(R.string.summary_wireless_only))
+        else -> listOf(context.getString(R.string.summary_no_link))
+    }
+}
+
 /** One group of the car's settings, on a screen of its own. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -344,8 +368,8 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit) {
                 }
                 else -> Unit
             }
-            // The car's own Settings has no list of apps.
-            if (group != CarGroup.APPS) Text(
+            // The car's own Settings has no list of apps, and connecting is set up on the phone.
+            if (group != CarGroup.APPS && group != CarGroup.CONNECTION) Text(
                 stringResource(R.string.car_group_same),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -386,8 +410,6 @@ private fun GroupRows(group: CarGroup) {
     val speechServer by CarSettings.speechServer.collectAsState()
     val aiServer by CarSettings.aiServer.collectAsState()
     val appCommands by CarSettings.appCommands.collectAsState()
-    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
-    val shizuku by app.seb3thehacker.gearslip.shizuku.ShizukuSetup.state.collectAsState()
 
     when (group) {
         CarGroup.APPS -> AppRows()
@@ -472,11 +494,8 @@ private fun GroupRows(group: CarGroup) {
             ServerRow(stringResource(R.string.car_ai_server), stringResource(R.string.car_ai_server_note), stringResource(R.string.ai_server_hint), "http://192.168.1.20:11434", aiServer, CarSettings::setAiServer)
             SettingsDivider()
             Toggle(stringResource(R.string.car_app_commands), appCommands, CarSettings::setAppCommands, note = stringResource(R.string.car_app_commands_note))
-            if (shizuku != app.seb3thehacker.gearslip.shizuku.ShizukuSetup.State.MISSING) {
-                SettingsDivider()
-                Toggle(stringResource(R.string.car_shizuku_audio), shizukuAudio, CarSettings::setShizukuAudio, note = stringResource(R.string.car_shizuku_audio_note))
-            }
         }
+        CarGroup.CONNECTION -> ConnectionRows()
         CarGroup.PLACES -> Unit
         CarGroup.WARNINGS -> {
             if (!pipeAudio) {
@@ -732,27 +751,55 @@ private fun WebPageRow() {
     }
 }
 
-/** How music reaches the car: by Bluetooth as usual, or through Gearslip over USB. Same choice as setup. */
+/**
+ * How music reaches the car, one choice of three: Bluetooth as usual, through Gearslip with
+ * Android's capture (a prompt each drive), or through Gearslip recorded by Shizuku (no prompt,
+ * every app). The same choice as setup and the car's own Settings.
+ */
 @Composable
 internal fun CarAudioSection() {
-    val usb by CarSettings.pipeAudio.collectAsState()
+    val pipe by CarSettings.pipeAudio.collectAsState()
+    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
+    val shizuku by app.seb3thehacker.gearslip.shizuku.ShizukuSetup.state.collectAsState()
+    val route = CarSettings.audioRoute(pipe, shizukuAudio)
+    LaunchedEffect(Unit) { app.seb3thehacker.gearslip.shizuku.ShizukuSetup.refresh() }
     SettingsSection(
         stringResource(R.string.car_audio),
-        footer = stringResource(if (usb) R.string.car_audio_usb_footer else R.string.car_audio_bt_footer),
+        footer = stringResource(
+            when (route) {
+                CarSettings.AudioRoute.BLUETOOTH -> R.string.car_audio_bt_footer
+                CarSettings.AudioRoute.GEARSLIP -> R.string.car_audio_usb_footer
+                CarSettings.AudioRoute.SHIZUKU -> R.string.car_audio_bt_footer
+            },
+        ),
     ) {
-        SettingsRow(
-            stringResource(R.string.car_audio_bt),
-            Modifier.selectable(!usb, role = androidx.compose.ui.semantics.Role.RadioButton) { CarSettings.setPipeAudio(false) },
-            subtitle = stringResource(R.string.car_audio_bt_sub),
-            trailing = { androidx.compose.material3.RadioButton(selected = !usb, onClick = null) },
-        )
-        SettingsDivider()
-        SettingsRow(
-            stringResource(R.string.guide_audio_usb),
-            Modifier.selectable(usb, role = androidx.compose.ui.semantics.Role.RadioButton) { CarSettings.setPipeAudio(true) },
-            subtitle = stringResource(R.string.car_audio_usb_sub),
-            trailing = { androidx.compose.material3.RadioButton(selected = usb, onClick = null) },
-        )
+        listOf(
+            Triple(CarSettings.AudioRoute.BLUETOOTH, R.string.car_audio_bt, R.string.car_audio_bt_sub),
+            Triple(CarSettings.AudioRoute.GEARSLIP, R.string.guide_audio_usb, R.string.car_audio_usb_sub),
+            Triple(CarSettings.AudioRoute.SHIZUKU, R.string.audio_shizuku, R.string.audio_shizuku_sub),
+        ).forEachIndexed { i, (value, title, sub) ->
+            if (i > 0) SettingsDivider()
+            val chosen = route == value
+            SettingsRow(
+                stringResource(title),
+                Modifier.selectable(chosen, role = androidx.compose.ui.semantics.Role.RadioButton) { CarSettings.setAudioRoute(value) },
+                subtitle = stringResource(sub),
+                trailing = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
+            )
+        }
+        // Shizuku chosen: what it still needs, right under it.
+        if (route == CarSettings.AudioRoute.SHIZUKU) {
+            if (shizuku == app.seb3thehacker.gearslip.shizuku.ShizukuSetup.State.MISSING) {
+                Text(
+                    stringResource(R.string.audio_shizuku_missing),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            } else {
+                ShizukuGrantButton(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+        }
     }
 }
 
