@@ -26,6 +26,8 @@ import androidx.compose.material3.Checkbox
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,6 +74,7 @@ import kotlinx.coroutines.withContext
 /** The car's setting groups, each opening its own screen from the phone's home screen. */
 enum class CarGroup(@param:StringRes val title: Int) {
     APPS(R.string.crumb_apps),
+    FAVOURITES(R.string.favourites_title),
     SCREEN(R.string.car_group_screen),
     NAV_BAR(R.string.car_group_nav_bar),
     SOUND(R.string.car_group_sound),
@@ -86,6 +89,7 @@ enum class CarGroup(@param:StringRes val title: Int) {
 private val CarGroup.icon: androidx.compose.ui.graphics.vector.ImageVector
     get() = when (this) {
         CarGroup.APPS -> HomeIcons.Apps
+        CarGroup.FAVOURITES -> androidx.compose.material.icons.Icons.Filled.Favorite
         CarGroup.SCREEN -> HomeIcons.Screen
         CarGroup.NAV_BAR -> HomeIcons.Dock
         CarGroup.SOUND -> HomeIcons.Sound
@@ -278,8 +282,12 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     fun str(id: Int) = context.getString(id)
     // Read again each time Home shows, so a place saved a moment ago is listed.
     val places = androidx.compose.runtime.remember { app.seb3thehacker.gearslip.car.SavedPlaces.all(context) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
+    val favourites by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
     fun summary(group: CarGroup) = when (group) {
         CarGroup.APPS -> listOf(str(R.string.car_apps_sub))
+        CarGroup.FAVOURITES -> favourites.map { it.name.substringBefore(' ').ifBlank { it.number } }
+            .ifEmpty { listOf(str(R.string.favourites_sub)) }
         CarGroup.SCREEN -> listOf(opens.label(open), sizes.label(scale), themes.label(theme))
         CarGroup.NAV_BAR -> listOf(navBars.label(navBar), str(if (playerLeft) R.string.summary_player_left else R.string.summary_player_right))
         CarGroup.SOUND -> listOf(
@@ -386,13 +394,60 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit) {
                 else -> Unit
             }
             // The car's own Settings has no list of apps, and connecting is set up on the phone.
-            if (group != CarGroup.APPS && group != CarGroup.CONNECTION) Text(
+            if (group != CarGroup.APPS && group != CarGroup.CONNECTION && group != CarGroup.FAVOURITES) Text(
                 stringResource(R.string.car_group_same),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+    }
+}
+
+/**
+ * Who's at the top of the car's Phone app. Added through Android's contact picker, which hands
+ * over just the one number chosen, so no contacts permission is needed to add someone.
+ */
+@Composable
+private fun FavouriteRows() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
+    val people by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        app.seb3thehacker.gearslip.call.Favourites.addFromPicker(context, uri)
+    }
+    people.forEachIndexed { i, person ->
+        if (i > 0) SettingsDivider()
+        SettingsRow(
+            person.name.ifBlank { person.number },
+            subtitle = person.number,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (i > 0) androidx.compose.material3.IconButton({ app.seb3thehacker.gearslip.call.Favourites.moveUp(context, person) }) {
+                        Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, stringResource(R.string.favourites_move_up, person.name))
+                    }
+                    androidx.compose.material3.IconButton({ app.seb3thehacker.gearslip.call.Favourites.remove(context, person) }) {
+                        Icon(androidx.compose.material.icons.Icons.Filled.Delete, stringResource(R.string.favourites_remove, person.name))
+                    }
+                }
+            },
+        )
+    }
+    if (people.size < app.seb3thehacker.gearslip.call.Favourites.MAX) {
+        if (people.isNotEmpty()) SettingsDivider()
+        SettingsRow(
+            stringResource(R.string.favourites_add),
+            Modifier.clickable {
+                runCatching {
+                    pick.launch(android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                }
+            },
+            subtitle = stringResource(R.string.favourites_add_note, app.seb3thehacker.gearslip.call.Favourites.MAX - people.size),
+            icon = androidx.compose.material.icons.Icons.Filled.Add,
+        )
     }
 }
 
@@ -430,6 +485,7 @@ private fun GroupRows(group: CarGroup) {
 
     when (group) {
         CarGroup.APPS -> AppRows()
+        CarGroup.FAVOURITES -> FavouriteRows()
         CarGroup.SCREEN -> {
             Choice(stringResource(R.string.car_open_on_connect), openChoices(), open, CarSettings::setOpenOnConnect)
             SettingsDivider()

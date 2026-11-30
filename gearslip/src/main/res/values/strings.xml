@@ -1148,4 +1148,11 @@
         <item quantity="one">%1$d step left before your first drive.</item>
         <item quantity="other">%1$d steps left before your first drive.</item>
     </plurals>
+    <!-- Favourites at the top of the car's Phone app -->
+    <string name="favourites_title">Favourites</string>
+    <string name="favourites_sub">People to call in one tap from the car</string>
+    <string name="favourites_add">Add someone</string>
+    <string name="favourites_add_note">Pick a number from your contacts. Room for %1$d more.</string>
+    <string name="favourites_remove">Remove %1$s</string>
+    <string name="favourites_move_up">Move %1$s earlier</string>
 </resources>
