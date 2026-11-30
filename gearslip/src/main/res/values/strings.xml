@@ -495,6 +495,12 @@
     <string name="home_help">Help</string>
     <string name="home_preview">Preview</string>
     <string name="home_logs">Logs</string>
+    <string name="home_preview_title">Car preview</string>
+    <string name="home_preview_sub">See the car screen on your phone</string>
+    <string name="home_general">General</string>
+    <string name="home_general_sub">Language, updates, certificate, usage notes, about</string>
+    <string name="home_help_sub">How to connect, and which cars work</string>
+    <string name="home_logs_sub">See what happened, and send a log with a bug report</string>
     <string name="home_disconnect">Disconnect</string>
     <string name="home_bt_title">Bluetooth isn\'t connected</string>
 

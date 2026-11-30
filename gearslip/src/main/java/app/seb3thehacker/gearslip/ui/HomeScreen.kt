@@ -96,7 +96,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-            HomeHeader(onOpenSettings)
+            HomeHeader()
             Column(
                 Modifier
                     .weight(1f)
@@ -121,24 +121,54 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
+                    // The preview draws the car screen on the phone, so it waits until no car is using it.
+                    if (!live) {
+                        Spacer(Modifier.height(24.dp))
+                        SettingsCard {
+                            SettingsRow(
+                                stringResource(R.string.home_preview_title),
+                                Modifier.clickable(onClick = onOpenCarPreview),
+                                subtitle = stringResource(R.string.home_preview_sub),
+                                icon = Icons.Filled.PlayArrow,
+                                trailing = { Arrow() },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
+                    Spacer(Modifier.height(24.dp))
+                    // Everything that was behind the gear: Gearslip's own settings, help and logs.
+                    SettingsCard {
+                        SettingsRow(
+                            stringResource(R.string.home_general),
+                            Modifier.clickable(onClick = onOpenSettings),
+                            subtitle = stringResource(R.string.home_general_sub),
+                            icon = Icons.Filled.Settings,
+                            trailing = { Arrow() },
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            stringResource(R.string.home_help),
+                            Modifier.clickable(onClick = onOpenHelp),
+                            subtitle = stringResource(R.string.home_help_sub),
+                            icon = Icons.Filled.Info,
+                            trailing = { Arrow() },
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            stringResource(R.string.home_logs),
+                            Modifier.clickable(onClick = onOpenLogs),
+                            subtitle = stringResource(R.string.home_logs_sub),
+                            icon = Icons.AutoMirrored.Filled.List,
+                            trailing = { Arrow() },
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                 }
 
-                // Sits at the bottom, where a thumb reaches it.
-                Column(Modifier.padding(vertical = 16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeShortcut(Icons.Filled.Info, stringResource(R.string.home_help), onOpenHelp, Modifier.weight(1f))
-                        // The preview draws the car screen on the phone, so it waits until no car is using it.
-                        if (!live) HomeShortcut(Icons.Filled.PlayArrow, stringResource(R.string.home_preview), onOpenCarPreview, Modifier.weight(1f))
-                        HomeShortcut(Icons.AutoMirrored.Filled.List, stringResource(R.string.home_logs), onOpenLogs, Modifier.weight(1f))
-                    }
-                    if (live) {
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                            Text(stringResource(R.string.home_disconnect))
-                        }
+                if (live) {
+                    Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(56.dp)) {
+                        Text(stringResource(R.string.home_disconnect))
                     }
                 }
             }
@@ -155,9 +185,9 @@ fun HomeScreen(
 internal val DebugYellow = Color(0xFFF5C518)
 internal val OnDebugYellow = Color(0xFF2A2200)
 
-/** The app's name, version and Settings, fixed above Home's scrolling cards. */
+/** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
 @Composable
-private fun HomeHeader(onOpenSettings: () -> Unit) {
+private fun HomeHeader() {
     val debug = BuildConfig.DEBUG
     val content = if (debug) OnDebugYellow else MaterialTheme.colorScheme.onBackground
     Surface(color = if (debug) DebugYellow else Color.Transparent, contentColor = content) {
@@ -167,11 +197,8 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                     "Gearslip",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                 )
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title), modifier = Modifier.size(32.dp))
-                }
             }
             val version = "v${LocalContext.current.appVersionName()}"
             Text(
@@ -179,27 +206,6 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = if (debug) content else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-/** One of Home's shortcuts at the bottom: an icon over a one-word label, small enough that all fit in a row. */
-@Composable
-private fun HomeShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 64.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Column(
-            Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }

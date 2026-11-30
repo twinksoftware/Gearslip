@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
@@ -79,6 +81,20 @@ enum class CarGroup(@param:StringRes val title: Int) {
     WARNINGS(R.string.car_group_warnings),
     MORE(R.string.car_group_more),
 }
+
+/** The icon beside each group on Home. */
+private val CarGroup.icon: androidx.compose.ui.graphics.vector.ImageVector
+    get() = when (this) {
+        CarGroup.APPS -> HomeIcons.Apps
+        CarGroup.SCREEN -> HomeIcons.Screen
+        CarGroup.NAV_BAR -> HomeIcons.Dock
+        CarGroup.SOUND -> HomeIcons.Sound
+        CarGroup.CONNECTION -> HomeIcons.Car
+        CarGroup.PLACES -> androidx.compose.material.icons.Icons.Filled.Place
+        CarGroup.BROWSER -> HomeIcons.Web
+        CarGroup.WARNINGS -> androidx.compose.material.icons.Icons.Filled.Warning
+        CarGroup.MORE -> HomeIcons.Tune
+    }
 
 @Composable
 private fun sizeChoices() = listOf(0.65f to stringResource(R.string.choice_size_xsmall), 0.8f to stringResource(R.string.choice_size_small), 1f to stringResource(R.string.choice_size_normal), 1.25f to stringResource(R.string.choice_size_large), 1.5f to stringResource(R.string.choice_size_xlarge))
@@ -313,6 +329,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                     stringResource(group.title),
                     Modifier.clickable { onOpen(group) },
                     subtitle = summary(group),
+                    icon = group.icon,
                     trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 )
             }
