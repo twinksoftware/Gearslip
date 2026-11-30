@@ -29,6 +29,12 @@ class GearslipAppInfo(val component: ComponentName, val label: String, val icon:
 /** Finds the services that declare the Gearslip app action and a version Gearslip speaks. */
 object GearslipAppCatalog {
     const val ACTION = "app.seb3thehacker.gearslip.APP"
+
+    /**
+     * The permission a Gearslip app's service must require. Only apps signed with Gearslip's key
+     * hold it, so nothing else on the phone can bind the service and read the app's screens.
+     */
+    const val BIND_PERMISSION = "app.seb3thehacker.gearslip.permission.BIND_APP"
     private const val META_VERSION = "app.seb3thehacker.gearslip.version"
     private const val META_LABEL = "app.seb3thehacker.gearslip.label"
     private const val META_ICON = "app.seb3thehacker.gearslip.icon"
@@ -41,6 +47,11 @@ object GearslipAppCatalog {
         return found.mapNotNull { info ->
             val service = info.serviceInfo ?: return@mapNotNull null
             if (!service.exported || service.packageName == context.packageName) return@mapNotNull null
+            // A service any app could bind isn't offered: the driver's screens would be open to it.
+            if (service.permission != BIND_PERMISSION) {
+                Log.w("GearslipApp", "${service.packageName} skipped: its service doesn't require $BIND_PERMISSION")
+                return@mapNotNull null
+            }
             val meta = service.metaData
             // android:value="1" arrives as an Int; a string "1" is taken too.
             val version = meta?.get(META_VERSION)?.toString()?.toIntOrNull() ?: return@mapNotNull null

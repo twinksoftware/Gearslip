@@ -97,6 +97,15 @@
         android:protectionLevel="normal" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
+    <!--
+      A Gearslip app's service requires this, so only an app signed with Gearslip's own key can
+      bind it and read what it shows (docs/BUILDING_APPS.md, "Gearslip apps").
+    -->
+    <permission
+        android:name="app.seb3thehacker.gearslip.permission.BIND_APP"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="app.seb3thehacker.gearslip.permission.BIND_APP" />
+
     <uses-feature android:name="android.hardware.usb.accessory" android:required="true" />
 
     <queries>
