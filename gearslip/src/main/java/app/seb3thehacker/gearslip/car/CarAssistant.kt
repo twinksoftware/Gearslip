@@ -237,7 +237,12 @@ object CarAssistant {
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
     ) {
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
+        // The phone's on-device recognizer when it has one, so the voice stays on the phone.
+        val r = if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = onListening()

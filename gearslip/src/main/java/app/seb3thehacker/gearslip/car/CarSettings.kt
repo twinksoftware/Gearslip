@@ -560,7 +560,13 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         hiddenAppsFlow.value = AppSettings.getString(app, KEY_HIDDEN_APPS, "")
             .split(",").filter { it.isNotEmpty() }.toSet()
         experimentalFeaturesFlow.value = AppSettings.getString(app, KEY_EXPERIMENTAL_FEATURES, "false") == "true"
-        systemSpeechFlow.value = AppSettings.getString(app, KEY_SYSTEM_SPEECH, "false") == "true"
+        // Unset: on when the phone recognizes speech on the phone itself, so nothing leaves it and
+        // Gearslip's own models (about 270 MB in memory) never load. Otherwise Gearslip's models.
+        systemSpeechFlow.value = when (AppSettings.getString(app, KEY_SYSTEM_SPEECH, "")) {
+            "true" -> true
+            "false" -> false
+            else -> runCatching { android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(app) }.getOrDefault(false)
+        }
         carSensorsFlow.value = AppSettings.getString(app, KEY_CAR_SENSORS, "false") == "true"
         adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "false") == "true"
         clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "false") == "true"

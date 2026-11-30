@@ -239,7 +239,7 @@
     <string name="car_spoken_directions">Spoken directions</string>
     <string name="car_spoken_directions_note">Turn it off if your map app\'s own voice already plays in the car.</string>
     <string name="car_phone_speech">Use the phone\'s speech recognition</string>
-    <string name="car_phone_speech_note">On most phones that\'s Google\'s, which may send your voice to Google.</string>
+    <string name="car_phone_speech_note">On by default when the phone understands speech on its own, so your voice stays on it and Gearslip doesn\'t load its own voice models. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
     <string name="car_video_quality">Video quality</string>
     <string name="car_video_quality_note">Light is easier on a phone that runs hot or closes apps. Applies on the next connection.</string>
     <string name="choice_video_light">Light (720p)</string>
@@ -564,7 +564,7 @@
     <string name="car_directions_over_music">Directions over the music channel</string>
     <string name="car_directions_over_music_note">For a car that drops the connection or restarts after a spoken turn. Gearslip mixes each turn into the music instead of using the car\'s directions channel.</string>
     <string name="carset_directions_note">Gearslip reads each turn aloud through the car\'s speakers, and the music dips while it speaks. Turn it off if your map app\'s own voice already plays in the car.</string>
-    <string name="carset_phone_speech_note">Listens through the phone\'s own speech service instead of Gearslip\'s. On most phones that\'s Google\'s, which may send your voice to Google. GrapheneOS has none, so Gearslip keeps using its own.</string>
+    <string name="carset_phone_speech_note">On by default when the phone understands speech on its own, so your voice stays on it. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
     <string name="carset_vehicle_data_note">Adds a Vehicle data tile: a live, raw dump of the head unit\'s sensor channel. Field labels (speed, RPM, fuel...) are carried over from other reverse-engineering projects and unverified against this car - treat them as a guess, not a fact, until you\'ve watched one change for yourself.</string>
     <string name="carset_adaptive_note">Lowers the picture\'s quality when the car, or its Wi-Fi, can\'t keep up, and raises it again once it can. Takes effect on the next connection.</string>
     <string name="carset_usable_height">Usable height %1$dpx of 480</string>

@@ -147,7 +147,17 @@ fun WebApp(content: String) {
     Column(Modifier.fillMaxSize()) {
         // Back steps through the page's history first (the interceptor above), then leaves.
         if (!fullscreen) {
-            ScreenHeader(pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            // While the car keyboard is up for an address or a search, the header is where the
+            // typing shows: the keyboard draws no field of its own, so the words were invisible
+            // until Enter loaded the search.
+            val typing = address ?: newBookmark
+            val heading = when {
+                // The end of what's typed, where the next letter goes, not the start.
+                typing != null -> typing.ifEmpty { stringResource(R.string.web_search) }
+                    .let { if (it.length > 40) "…" + it.takeLast(39) else it } + "|"
+                else -> pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }
+            }
+            ScreenHeader(heading, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 val url = pageUrl
                 if (!atStart && url != null && url.startsWith("http")) {
                     val saved = remember(bookmarks, url) { BrowserSettings.isBookmarked(url) }

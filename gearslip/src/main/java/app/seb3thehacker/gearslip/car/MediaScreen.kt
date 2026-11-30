@@ -713,7 +713,7 @@ private fun StageControls(now: NowPlaying, media: CarMedia, modifier: Modifier) 
                 Text(
                     now.title.ifEmpty { stringResource(R.string.media_nothing_playing) },
                     style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(
                         minFontSize = if (compact) 20.sp else 22.sp,
                         maxFontSize = MaterialTheme.typography.displaySmall.fontSize,
@@ -768,7 +768,7 @@ private fun NowPlayingControls(now: NowPlaying, media: CarMedia, modifier: Modif
                 Text(
                     now.title.ifEmpty { stringResource(R.string.media_nothing_playing) },
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     listOf(now.artist, now.album).filter { it.isNotEmpty() }.joinToString(" - "),
@@ -802,7 +802,7 @@ private fun ShortControls(now: NowPlaying, media: CarMedia, modifier: Modifier) 
             Text(
                 now.title.ifEmpty { stringResource(R.string.media_nothing_playing) },
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 listOf(now.artist, now.album).filter { it.isNotEmpty() }.joinToString(" · "),
@@ -845,7 +845,7 @@ private fun CompactPlayer(now: NowPlaying, media: CarMedia, art: android.graphic
                     Text(
                         now.artist,
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
