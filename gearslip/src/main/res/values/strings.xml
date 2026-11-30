@@ -986,6 +986,8 @@
     <!--  -->
     <string name="cert_downloaded_footer">Car won\'t connect? Some cars from around 2020 on reject the aasdk certificate, so import your own instead. Changes take effect on the next connection.</string>
 
+    <!-- Shown on the car screen once a drive, when the phone gets hot and Gearslip lowers the picture's quality to cool it. -->
+    <string name="hot_phone_toast">The phone is hot, so the picture is lighter until it cools</string>
     <!-- Cluster screen -->
     <string name="car_cluster_video">Turn card on the cluster screen</string>
     <string name="car_cluster_video_note">For a car with a second screen in the instrument cluster: Gearslip shows the next turn there. Applies on the next connection.</string>

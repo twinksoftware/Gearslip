@@ -232,6 +232,8 @@ class GearslipRunner(
         CarFocus.request = null
         CarFocus.set(true)
         synchronized(ackLock) { ackLock.notifyAll() } // free an encoder waiting on an ack
+        hotPhone?.stop()
+        if (hotPhone?.ranHot == true) log.i("phone heat: this drive ran hot - Video quality Light would spare the phone")
         videoSource?.stop()
         videoSource = null
         stretcher?.release()
@@ -1463,7 +1465,16 @@ class GearslipRunner(
                 }
             }.onFailure { e -> log.e("encoder start failed", e) }
         }
+        if (hotPhone == null) {
+            hotPhone = app.seb3thehacker.gearslip.car.CarEnvironment.appContext
+                ?.let { HotPhone(it) { videoSource } }
+                ?.also { it.start() }
+        }
+        hotPhone?.apply()
     }
+
+    /** Lowers the bitrate while the phone is hot: see [HotPhone]. */
+    @Volatile private var hotPhone: HotPhone? = null
 
     /**
      * Flow control: the head unit allows max_unacked frames in flight (LIVI allows one). When
@@ -1892,7 +1903,7 @@ class GearslipRunner(
                     log.i("video: car falling behind - bitrate ${before / 1000} -> ${source.bitRate / 1000} kbps")
                 }
             }
-            easy && source.bitRate < source.fullBitRate -> {
+            easy && source.bitRate < minOf(source.fullBitRate, hotPhone?.cap ?: Int.MAX_VALUE) -> {
                 lastCut = null
                 if (++smoothWindows >= 2) {
                     smoothWindows = 0
