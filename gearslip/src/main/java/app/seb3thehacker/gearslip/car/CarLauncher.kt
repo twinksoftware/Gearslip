@@ -99,15 +99,19 @@ internal class Entry(
     val media: MediaApp? = null,
     val builtIn: BuiltInApp? = null,
     val messaging: MessagingApp? = null,
+    /** An app that speaks the Gearslip app protocol rather than Android Auto's. */
+    val gearslip: app.seb3thehacker.gearslip.host.GearslipAppInfo? = null,
 ) {
     /** What a pin or a nav-bar shortcut remembers this entry as; null for nothing pinnable. */
     val componentId: String?
         get() = builtIn?.let { BUILT_IN_PREFIX + it.id }
             ?: messaging?.let { MESSAGING_PREFIX + it.packageName }
+            ?: gearslip?.let { GEARSLIP_APP_PREFIX + it.component.flattenToString() }
             ?: (template?.component ?: media?.component)?.flattenToString()
 
     val packageName: String?
         get() = template?.component?.packageName ?: media?.component?.packageName ?: messaging?.packageName
+            ?: gearslip?.component?.packageName
 }
 
 /** A messaging app has no component of its own to open, so its pin carries the package instead. */
@@ -150,11 +154,16 @@ internal object LauncherCache {
                 }
             }
         }
+        // Apps written for Gearslip itself: one tile per service, under the name it chose.
+        val gearslipApps = app.seb3thehacker.gearslip.host.GearslipAppCatalog.installed(context).map { app ->
+            val icon = app.icon?.let { runCatching { it.toBitmap(128, 128).asImageBitmap() }.getOrNull() }
+            Entry(app.label, icon, gearslip = app)
+        }
         CarSettings.hideOnFirstSight(tiles.mapNotNull { entry ->
             val pkg = (entry.template?.component ?: entry.media?.component)?.packageName ?: entry.messaging?.packageName
             entry.componentId?.takeIf { pkg != null && KnownApps.startsHidden(context, pkg, entry.messaging != null) }
         })
-        return tiles.sortedBy { it.label.lowercase() }.also { flow.value = it }
+        return (tiles + gearslipApps).sortedBy { it.label.lowercase() }.also { flow.value = it }
     }
 }
 
@@ -284,6 +293,7 @@ internal fun launchEntry(entry: Entry, navigator: CarNavigator, frame: CarEnviro
     }
     entry.media?.let { CarServices.openMedia(it); navigator.media() }
     entry.messaging?.let { navigator.messages(it.packageName, it.label) }
+    entry.componentId?.takeIf { entry.gearslip != null }?.let { navigator.open(it) }
 }
 
 /** The app launcher: every app as an icon grid, grouped Phone, Maps, Music, Messaging, Web, Screen sharing, Settings. */

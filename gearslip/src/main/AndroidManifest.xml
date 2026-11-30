@@ -108,6 +108,10 @@
          them away (UsageStats.osName). -->
     <package android:name="app.grapheneos.setupwizard" />
     <package android:name="foundation.e.apps" />
+    <!-- Apps written for Gearslip's own app protocol (docs/BUILDING_APPS.md, "Gearslip apps"). -->
+    <intent>
+        <action android:name="app.seb3thehacker.gearslip.APP" />
+    </intent>
     <intent>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

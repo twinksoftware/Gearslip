@@ -1112,4 +1112,10 @@
     <string name="cert_link_again">Download again</string>
     <string name="cert_link_done">Downloaded and converted. It\'s used from the next connection.</string>
     <string name="cert_link_failed">Couldn\'t use it. %1$s</string>
+    <!-- An app written for Gearslip's own app protocol couldn't be shown. %1$s is the app's name. -->
+    <string name="gsapp_no_service">%1$s didn\'t start.</string>
+    <string name="gsapp_newer">%1$s needs a newer Gearslip.</string>
+    <string name="gsapp_crashed">%1$s stopped.</string>
+    <string name="gsapp_not_answering">%1$s isn\'t answering.</string>
+    <string name="gsapp_bad_screen">%1$s sent a screen Gearslip can\'t show.</string>
 </resources>
