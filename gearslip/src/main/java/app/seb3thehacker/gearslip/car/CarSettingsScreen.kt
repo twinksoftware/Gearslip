@@ -260,6 +260,18 @@ fun CarSettingsScreen() {
                     }
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SwitchRow(
+                                stringResource(R.string.carset_whats_new_after),
+                                stringResource(R.string.carset_whats_new_after_sub),
+                                whatsNew,
+                            ) { CarSettings.setWhatsNewAfterUpdates(it) }
+                            GsButton(onClick = CarSettings::openWhatsNew, tone = GsTone.Tonal, modifier = Modifier.height(56.dp)) {
+                                Text(stringResource(R.string.settings_whats_new), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SubGroup(stringResource(R.string.settings_connection))
                             // The certificate is managed on the phone, which shows it in full.
                             val none = stringResource(R.string.status_idle)
@@ -273,18 +285,12 @@ fun CarSettingsScreen() {
                             SubGroup(stringResource(R.string.settings_about))
                             Info(stringResource(R.string.carset_version), app.seb3thehacker.gearslip.BuildConfig.VERSION_NAME)
                             Info(stringResource(R.string.carset_build), app.seb3thehacker.gearslip.BuildConfig.VERSION_CODE.toString())
-                            SwitchRow(
-                                stringResource(R.string.carset_whats_new_after),
-                                stringResource(R.string.carset_whats_new_after_sub),
-                                whatsNew,
-                            ) { CarSettings.setWhatsNewAfterUpdates(it) }
-                            GsButton(onClick = CarSettings::openWhatsNew, tone = GsTone.Tonal, modifier = Modifier.height(56.dp)) {
-                                Text(stringResource(R.string.settings_whats_new), style = MaterialTheme.typography.titleMedium)
-                            }
                         }
                     }
                 }
             }
+            // The phone app has more: connection, which apps show, the browser, the certificate.
+            item { Note(stringResource(R.string.carset_more_on_phone)) }
         }
     }
 }
