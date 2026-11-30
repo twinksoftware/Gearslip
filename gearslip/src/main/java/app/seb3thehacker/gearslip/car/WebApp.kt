@@ -146,11 +146,11 @@ fun WebApp(content: String) {
 
     Column(Modifier.fillMaxSize()) {
         // Back steps through the page's history first (the interceptor above), then leaves.
-        if (!fullscreen) {
-            // While the car keyboard is up for an address or a search, the header is where the
-            // typing shows: the keyboard draws no field of its own, so the words were invisible
-            // until Enter loaded the search.
-            val typing = address ?: newBookmark
+        // While the car keyboard is up for an address or a search, the header is where the
+        // typing shows, fullscreen or not: the keyboard draws no field of its own, so the words
+        // were invisible until Enter loaded the search.
+        val typing = address ?: newBookmark
+        if (!fullscreen || typing != null) {
             val heading = when {
                 // The end of what's typed, where the next letter goes, not the start.
                 typing != null -> typing.ifEmpty { stringResource(R.string.web_search) }
@@ -261,6 +261,7 @@ fun WebApp(content: String) {
                         address = ""
                     },
                     onAdd = { newBookmark = "https://" },
+                    typing = address,
                 )
             }
         }

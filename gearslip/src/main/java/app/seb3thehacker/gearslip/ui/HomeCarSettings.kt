@@ -814,10 +814,13 @@ private fun WallpaperRows() {
         listOf(
             app.seb3thehacker.gearslip.car.CarWallpaper.Mode.OFF to stringResource(R.string.choice_wallpaper_off),
             app.seb3thehacker.gearslip.car.CarWallpaper.Mode.PHOTO to stringResource(R.string.choice_wallpaper_photo),
-            app.seb3thehacker.gearslip.car.CarWallpaper.Mode.WEATHER to stringResource(R.string.choice_wallpaper_weather),
         ) + if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) {
-            // Not translated: debug builds only, for checking every scene.
-            listOf(app.seb3thehacker.gearslip.car.CarWallpaper.Mode.DEMO to "Weather demo")
+            // The live weather isn't finished, so only debug builds offer it for now. The demo
+            // isn't translated: it's for checking every scene.
+            listOf(
+                app.seb3thehacker.gearslip.car.CarWallpaper.Mode.WEATHER to stringResource(R.string.choice_wallpaper_weather),
+                app.seb3thehacker.gearslip.car.CarWallpaper.Mode.DEMO to "Weather demo",
+            )
         } else emptyList(),
         mode,
         { app.seb3thehacker.gearslip.car.CarWallpaper.setMode(context, it) },

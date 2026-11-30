@@ -310,8 +310,10 @@ private fun Note(text: String) {
 @Composable
 private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     // On a wide screen the name sits beside its choices, which halves how far there is to scroll.
+    // Every row the same way, five choices too: Size alone dropped below its name, out of line
+    // with the rows around it.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 720.dp && options.size <= 4) {
+        if (maxWidth >= 720.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(0.3f))
                 Box(Modifier.weight(0.7f)) { ChoiceButtons(options, selected, onSelect) }
