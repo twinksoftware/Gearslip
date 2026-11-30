@@ -164,6 +164,13 @@ open-source head unit software. I watch the phone's temperature too, so a new fe
 cook it. Then I beg my friends to try it in their cars, so it works in as many makes, models,
 and years as possible. If something breaks, that's on me, so please open an issue.
 
+Automated checks run on every push and pull request, and again each week.
+[CodeQL](https://codeql.github.com/) reads the Kotlin and the GitHub workflows for security
+bugs. [Trivy](https://trivy.dev/) looks for leaked secrets, libraries with known holes, and
+risky build settings. GitHub's secret scanning watches every commit, and Dependabot opens a
+fix as soon as a library Gearslip uses has a security update. I clear what they find before
+each release.
+
 ## Building
 
 ```
