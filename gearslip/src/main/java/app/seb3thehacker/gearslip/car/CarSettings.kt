@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.car.theme.DarkStyle
 import android.content.Context
 import app.seb3thehacker.gearslip.AppSettings
@@ -73,6 +74,7 @@ object CarSettings {
     private const val KEY_NIGHT = "car_night_mode"
     private const val KEY_PIPE_AUDIO = "car_pipe_audio"
     private const val KEY_AUDIO_CARS = "car_audio_through_gearslip_cars"
+    private const val KEY_CAR_ROUTES = "car_audio_route_per_car"
 private const val KEY_SPEAK_DIRECTIONS = "car_speak_directions"
 private const val KEY_DIRECTIONS_OVER_MUSIC = "car_directions_over_music"
 private const val KEY_BLUETOOTH_WARNING = "car_bluetooth_warning"
@@ -283,9 +285,28 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     }
 
     fun setAudioRoute(route: AudioRoute) {
+        applyRoute(route)
+        // Chosen with a car connected: that car keeps this choice for next time.
+        currentCar?.let { key ->
+            val routes = carRoutes() + (key to route.name)
+            AppSettings.putString(app, KEY_CAR_ROUTES, routes.entries.joinToString(",") { "${it.key}=${it.value}" })
+        }
+    }
+
+    private fun applyRoute(route: AudioRoute) {
         setShizukuAudio(route == AudioRoute.SHIZUKU)
         setPipeAudio(route != AudioRoute.BLUETOOTH)
     }
+
+    /** The hashed key of the car connected now, for its remembered sound choice. Null with none, or no address. */
+    private var currentCar: String? = null
+
+    /** Each car's own sound choice, by [carKey]. */
+    private fun carRoutes(): Map<String, String> =
+        AppSettings.getString(app, KEY_CAR_ROUTES, "").split(",").mapNotNull {
+            val (k, v) = it.split("=").takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+            k to v
+        }.toMap()
 
     private val navBarFlow = MutableStateFlow(NavBarMode.SHOW)
     val navBarMode: StateFlow<NavBarMode> = navBarFlow
@@ -428,10 +449,21 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** A car connected: whether it's one that needs music through Gearslip. Null for none known. */
     fun carConnected(carAddress: String?) {
         thisCarPipesFlow.value = carAddress != null && carKey(carAddress) in audioCars()
+        currentCar = carAddress?.let(::carKey)
+        // A car with its own sound choice gets it back; any other keeps the current one.
+        currentCar?.let { carRoutes()[it] }
+            ?.let { saved -> runCatching { AudioRoute.valueOf(saved) }.getOrNull() }
+            ?.let { route ->
+                if (route != audioRoute(pipeAudioFlow.value, shizukuAudioFlow.value)) {
+                    GearslipLog.i("audio: this car's own choice, ${route.name.lowercase()}")
+                    applyRoute(route)
+                }
+            }
     }
 
     fun carDisconnected() {
         thisCarPipesFlow.value = false
+        currentCar = null
     }
 
     /** This car turned Bluetooth music off: from now on its music goes through Gearslip. */
