@@ -82,7 +82,7 @@ class CarDensityTest {
 
     @Test
     fun aSavedDensityGearslipDoesNotOfferFallsBackToTheCar() {
-        for (saved in listOf("201", "-1", "broken", "")) {
+        for (saved in listOf("481", "-1", "broken", "")) {
             context.stored["car_density"] = saved
             CarSettings.init(context)
             assertEquals(CarSettings.DENSITY_FROM_CAR, CarSettings.carDensity.value)
