@@ -2,6 +2,8 @@ package app.seb3thehacker.gearslip.car
 
 import app.seb3thehacker.gearslip.car.theme.DarkStyle
 import android.content.Context
+import app.seb3thehacker.gearslip.assistant.AssistantSettings
+import app.seb3thehacker.gearslip.assistant.AssistantSession
 import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.theme.GsTheme
@@ -414,6 +416,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     }
 
     fun carDisconnected() {
+        CarAssistant.cancel()
+        AssistantSession.reset()
         thisCarPipesFlow.value = false
     }
 
@@ -509,6 +513,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
 
     fun init(context: Context) {
         app = context.applicationContext
+        AssistantSettings.init(app)
         scaleFlow.value = AppSettings.getString(app, KEY_SCALE, "1.0").toFloatOrNull() ?: 1f
         carDensityFlow.value = AppSettings.getString(app, KEY_DENSITY, "").toIntOrNull()?.takeIf { it in DENSITIES || it in CUSTOM_DENSITIES } ?: DENSITY_FROM_CAR
         mapSizeFlow.value = AppSettings.getString(app, KEY_MAP_SIZE, "").toIntOrNull()?.takeIf { it in MAP_SIZES } ?: MAP_SIZE_AUTO

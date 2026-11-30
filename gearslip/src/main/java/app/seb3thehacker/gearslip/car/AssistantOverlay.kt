@@ -10,6 +10,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawBehind
@@ -94,7 +97,7 @@ fun AssistantOverlay(modifier: Modifier = Modifier) {
                     (state.phase == CarAssistant.Phase.LISTENING || state.phase == CarAssistant.Phase.THINKING)
                 val (small, big) = when (state.phase) {
                     CarAssistant.Phase.LISTENING -> "" to state.heard.ifBlank { if (state.ready) listeningText else momentText }
-                    CarAssistant.Phase.THINKING -> "" to state.heard.ifBlank { "…" }
+                    CarAssistant.Phase.THINKING -> state.heard to stringResource(R.string.ha_thinking)
                     else -> state.heard to state.reply
                 }
                 if (small.isNotBlank()) {
@@ -106,7 +109,8 @@ fun AssistantOverlay(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    modifier = if (state.phase == CarAssistant.Phase.RESPONSE) Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()) else Modifier,
+                    maxLines = if (state.phase == CarAssistant.Phase.RESPONSE) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 // What to say, until the driver starts saying it.

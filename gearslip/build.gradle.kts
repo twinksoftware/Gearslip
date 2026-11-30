@@ -66,6 +66,7 @@ android {
 
     defaultConfig {
         applicationId = "app.seb3thehacker.gearslip"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 31
         targetSdk = 37
         versionCode = gitVersion.code
@@ -112,7 +113,7 @@ android {
             if (!project.hasProperty("noR8")) {
                 isMinifyEnabled = true
                 isShrinkResources = true
-                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-debug.pro")
             }
         }
     }
@@ -176,7 +177,10 @@ tasks.register("renameApk") {
             .filter { it.extension == "apk" }
             .toList()
             .forEach { apk ->
-                val renamed = File(rootBuildDir, "Gearslip-${apk.parentFile.name}.apk")
+                // Instrumentation APKs also live in a folder named debug. Keep them from
+                // overwriting the installable application after assembleDebugAndroidTest.
+                val kind = if (apk.name.endsWith("-androidTest.apk")) "${apk.parentFile.name}-androidTest" else apk.parentFile.name
+                val renamed = File(rootBuildDir, "Gearslip-$kind.apk")
                 apk.copyTo(renamed, overwrite = true)
             }
     }
@@ -207,6 +211,11 @@ dependencies {
     implementation(libs.shizuku.provider)
     // Lottie, Apache 2.0: plays the animated Meteocons weather icons in assets/meteocons (MIT).
     implementation(libs.lottie.compose)
+    implementation(libs.okhttp)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.json.test)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.junit)
 }
 

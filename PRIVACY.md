@@ -3,12 +3,12 @@
 Gearslip belongs to Twink Software LLC ("we"). This policy says what Gearslip sends off your
 phone, to whom, and why. Most of what Gearslip does stays on the phone.
 
-Last updated: November 11, 2026
+Last updated: November 29, 2026
 
 ## What stays on your phone
 
-- **Your voice.** Speech turns into text on the phone. Gearslip never records or sends what
-  you say.
+- **Your voice.** The built-in recognizer turns speech into text on the phone. Optional
+  speech and conversation servers receive data only when you configure them, as described below.
 - **Messages, calls, and contacts.** Gearslip reads them to show and speak them in the car,
   and it never sends them anywhere.
 - **The certificate.** It stays on your phone. Gearslip never uploads, backs up, or logs it.
@@ -19,6 +19,20 @@ Last updated: November 11, 2026
   It sends the location nowhere except to the weather service listed below.
 - **What your car reports.** Speed, fuel, location, and the like go only to the apps on
   your phone that ask for them.
+
+## Optional Home Assistant assistant
+
+Home Assistant and Hybrid modes send assistant transcription text to the Home Assistant server
+you configure. Home Assistant controls which conversation provider receives it, its history,
+and its tools. This integration never sends microphone audio to Home Assistant. Message
+reply dictation stays on its separate local path and is not sent to the conversation agent.
+
+Home Assistant TTS sends the same text through your selected Assist pipeline and downloads
+the resulting speech from your configured server. Conversation IDs stay in memory until
+reset, expiration, cancellation, disconnection, or app exit. Clearing Gearslip's context does
+not delete Home Assistant's own history. Credentials use Android Keystore encryption in
+private preferences and are not logged, exported, backed up, or sent to usage reporting.
+Plain HTTP exposes text and credentials to the network; use trusted HTTPS or a trusted VPN.
 
 ## Usage notes
 

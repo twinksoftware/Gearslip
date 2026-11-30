@@ -444,6 +444,8 @@ private fun GroupRows(group: CarGroup) {
             Toggle(stringResource(R.string.car_autoplay), autoplay, CarSettings::setAutoplay, note = stringResource(R.string.car_autoplay_note))
         }
         CarGroup.SOUND -> {
+            HomeAssistantSettingsRow()
+            SettingsDivider()
             Toggle(
                 stringResource(R.string.car_spoken_directions),
                 speakDirections,

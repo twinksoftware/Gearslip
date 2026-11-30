@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -168,15 +169,31 @@ fun CarUi() {
     LaunchedEffect(navigator) {
         CarAssistant.carScreens++
         try {
-            CarAssistant.pendingCommand.collect { pending ->
-                if (pending != null) {
-                    val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, pending.text, pending.fromApp)
-                    CarAssistant.reply(reply)
+            CarAssistant.pendingCommand.collectLatest { pending ->
+                if (pending != null && CarAssistant.claim(pending)) {
+                    val revision = app.seb3thehacker.gearslip.assistant.AssistantSettings.revision
+                    try {
+                        val result = app.seb3thehacker.gearslip.assistant.AssistantRouter.process(
+                            appContext, navigator, frameForAssistant, pending.text, pending.fromApp,
+                        )
+                        if (CarAssistant.pendingCommand.value === pending && revision == app.seb3thehacker.gearslip.assistant.AssistantSettings.revision) {
+                            CarAssistant.reply(result)
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                    } catch (e: app.seb3thehacker.gearslip.assistant.AssistantFailure) {
+                        if (CarAssistant.pendingCommand.value === pending) CarAssistant.fail(e.message.orEmpty())
+                    } catch (_: Exception) {
+                        if (CarAssistant.pendingCommand.value === pending) CarAssistant.fail("The assistant could not complete that request.")
+                    }
                 }
             }
         } finally {
             CarAssistant.carScreens--
         }
+    }
+
+    LaunchedEffect(Unit) {
+        CarCalls.state.collect { call -> if (call is CallUiState.Active || call is CallUiState.Ringing) CarAssistant.cancel() }
     }
 
     // The car's own back, home, map, media and phone keys.

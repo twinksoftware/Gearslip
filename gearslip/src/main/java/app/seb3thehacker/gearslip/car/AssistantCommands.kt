@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.car
 
 import android.content.Context
+import app.seb3thehacker.gearslip.assistant.HybridRouting
 import app.seb3thehacker.gearslip.media.CarMedia
 import app.seb3thehacker.gearslip.speech.VoiceFocus
 import java.text.DateFormat
@@ -40,24 +41,10 @@ object AssistantCommands {
         fromApp: Boolean,
         askServer: Boolean,
     ): String {
-        val heard = natural(heardRaw)
-        VoiceHelp.hide()
-        if (heard in HELP_WORDS || heard.startsWith("what can i say") || heard.startsWith("what can you do")) {
-            VoiceHelp.show()
-            return "Here's what you can say."
+        when (val local = handleLocal(context, navigator, frame, heardRaw, fromApp)) {
+            is LocalResult.Handled -> return local.text
+            LocalResult.Unrecognized -> Unit
         }
-        if (heard.matches(Regex("(fuck|f\\*+) (you|off)( too)?"))) return "Fuck you too."
-
-        navigateCommand(context, navigator, frame, heard)?.let { return it }
-        playSearchCommand(context, navigator, heard)?.let { return it }
-        mediaCommand(heard)?.let { return it }
-        navCommand(navigator, heard)?.let { return it }
-        infoCommand(heard)?.let { return it }
-        if (fromApp && (after(heard, CALL_TRIGGERS) != null || GIVE_A_CALL.matches(heard))) {
-            return "Calls can't be started from another app."
-        }
-        callCommand(context, heard)?.let { return it }
-        openAppCommand(context, navigator, frame, heard)?.let { return it }
 
         // Not one of ours: the driver's own AI server, when there is one, gets a go. A command it
         // hands back runs once, and isn't sent back to it, so the two can't bounce forever.
@@ -72,6 +59,41 @@ object AssistantCommands {
             }
         }
         return "I don't know how to do that yet."
+    }
+
+    sealed interface LocalResult {
+        data class Handled(val text: String) : LocalResult
+        data object Unrecognized : LocalResult
+    }
+
+    suspend fun handleLocal(
+        context: Context,
+        navigator: CarNavigator,
+        frame: CarEnvironment.Frame,
+        heardRaw: String,
+        fromApp: Boolean = false,
+        strict: Boolean = false,
+    ): LocalResult {
+        val heard = natural(heardRaw)
+        VoiceHelp.hide()
+        if (heard in HELP_WORDS || heard.startsWith("what can i say") || heard.startsWith("what can you do")) {
+            VoiceHelp.show()
+            return LocalResult.Handled("Here's what you can say.")
+        }
+        if (heard.matches(Regex("(fuck|f\\*+) (you|off)( too)?"))) return LocalResult.Handled("Fuck you too.")
+
+        navigateCommand(context, navigator, frame, heard)?.let { return LocalResult.Handled(it) }
+        playSearchCommand(context, navigator, heard)?.let { return LocalResult.Handled(it) }
+        (if (!strict || heard in HybridRouting.media) mediaCommand(heard) else null)?.let { return LocalResult.Handled(it) }
+        (if (!strict || heard in HybridRouting.screens) navCommand(navigator, heard) else null)?.let { return LocalResult.Handled(it) }
+        (if (!strict || heard in HybridRouting.info) infoCommand(heard) else null)?.let { return LocalResult.Handled(it) }
+        if (fromApp && (after(heard, CALL_TRIGGERS) != null || GIVE_A_CALL.matches(heard))) {
+            return LocalResult.Handled("Calls can't be started from another app.")
+        }
+        callCommand(context, heard)?.let { return LocalResult.Handled(it) }
+        openAppCommand(context, navigator, frame, heard, strict)?.let { return LocalResult.Handled(it) }
+
+        return LocalResult.Unrecognized
     }
 
     /**
@@ -370,6 +392,7 @@ object AssistantCommands {
         navigator: CarNavigator,
         frame: CarEnvironment.Frame,
         heard: String,
+        strict: Boolean = false,
     ): String? {
         val name = (after(heard, OPEN_TRIGGERS) ?: return null)
             .removePrefix("the ").removePrefix("my ").removeSuffix(" app").trim()
@@ -378,7 +401,7 @@ object AssistantCommands {
 
         // Gearslip's own apps come first in the list, so "phone" opens its dialer, not the phone's.
         val match = bestMatch(allEntries(context), wanted) { it.label }
-            ?: return "I couldn't find an app called $name."
+            ?: return if (strict) null else "I couldn't find an app called $name."
 
         launchEntry(match, navigator, frame)
         return "Opening ${match.label}."
