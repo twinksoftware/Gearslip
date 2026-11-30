@@ -4,6 +4,10 @@
 
 An Android Auto alternative built for everyone.
 
+**Why "Gearslip"?** The Android Auto app's package name is
+`com.google.android.projection.gearhead`. Gearslip keeps the gear and adds slip, for slipping
+into a spot only Google's own app was meant to fill.
+
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/twinksoftware/gearslip)
 
 ![Vela Maps navigating on the car screen, with the music player beside the map](docs/screenshots/navigation.png)
@@ -60,7 +64,17 @@ Questions, ideas? [Join the discussion on Matrix](https://matrix.to/#/!mf0_mgBd5
 - **Messages and notifications.** Only messages, missed calls, alarms, and reminders
   interrupt you. The rest wait on the dashboard. Music pauses while Gearslip speaks or
   listens.
+- **Sound in the car.** Music plays over the car's Bluetooth, or through Gearslip for clearer
+  sound. With the free [Shizuku](https://shizuku.rikka.app/) app, every app's sound reaches the
+  car, and Android stops asking to share the screen each drive.
 - **Voice.** Tap the mic or press the talk button on the wheel. Say "help" for the full list.
+  Gearslip listens with the phone's own speech recognition when it works offline, or with its
+  own models, or with a speech server you run yourself.
+- **Commands from other apps.** Tasker, Home Assistant, or another assistant can tell Gearslip
+  what to do, as if you'd said it. Turn on Commands from other apps in Sound and voice.
+  [docs/BUILDING_APPS.md](docs/BUILDING_APPS.md#sending-commands-to-gearslip) shows how.
+- **A cooler phone.** Choose Light video quality for a phone that runs hot. If the phone gets
+  hot anyway, Gearslip lowers the picture's quality until it cools.
 - **The web.** A browser with an address bar, back and forward, and its own keyboard.
 - **Weather and the day ahead.** A dashboard shows the week's calendar beside the weather.
 - **Your apps, your order.** Apps group by kind. Press and hold one to move it, and hide

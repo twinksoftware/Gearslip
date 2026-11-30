@@ -469,6 +469,29 @@ home-screen pane comes later. Anything that needs its own rendering belongs in a
 
 ---
 
+## Sending commands to Gearslip
+
+Any app can hand Gearslip's assistant a command, which runs as if the driver said it and is
+answered aloud in the car. Use it from Tasker, a home automation app, or another voice
+assistant. Commands reach Gearslip only while a car is connected, and only after the driver
+turns on Commands from other apps in Sound and voice. Phone calls are never taken this way, so
+no app can dial out through Gearslip.
+
+Send a broadcast, which suits automation apps:
+
+```
+am broadcast -a app.seb3thehacker.gearslip.action.COMMAND -e text "play jazz"
+```
+
+Or open a link, which suits assistants:
+
+```
+gearslip://command?text=navigate%20to%20work
+```
+
+The text is what the driver would say, up to 300 characters. Say "help" in the car for the
+full list of commands.
+
 ## Works with Gearslip
 
 Once your app runs well on Gearslip, say so in two places: your manifest and your README.
