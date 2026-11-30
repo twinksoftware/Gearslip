@@ -56,8 +56,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     // Where launch goes: setup until it's done, then Home.
     val start = remember {
         when {
-            needsCertSetup -> Screen.CERT_SETUP
-            needsSetupGuide -> Screen.SETUP_GUIDE
+            // One setup page; its certificate step opens the certificate screen and comes back.
+            needsCertSetup || needsSetupGuide -> Screen.SETUP_GUIDE
             // Set up before usage notes existed: ask once, on the setup guide's own page.
             !UsageStats.asked(context) -> Screen.USAGE_NOTES
             else -> Screen.HOME
@@ -75,6 +75,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
             Screen.RECOMMENDED_APPS -> Screen.SETTINGS
             // The same place their own back arrows go: Home or Settings, whichever opened them.
             Screen.HELP, Screen.WHATS_NEW, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
+            Screen.CERT_SETUP -> if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
             else -> Screen.HOME
         }
     }
@@ -157,7 +158,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                         screen = if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
                     },
                 )
-                Screen.SETUP_GUIDE -> SetupGuideScreen(
+                Screen.SETUP_GUIDE -> SetupChecklistScreen(
+                    onOpenCertSetup = { screen = Screen.CERT_SETUP },
                     onRequestCallScreening = onRequestCallScreening,
                     onDone = { screen = Screen.HOME },
                 )
