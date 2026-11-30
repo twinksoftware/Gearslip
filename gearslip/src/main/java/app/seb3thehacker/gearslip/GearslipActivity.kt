@@ -329,7 +329,15 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     private fun askAudioCapture() {
         val manager = getSystemService(MediaProjectionManager::class.java)
-        runCatching { audioConsent.launch(manager.createScreenCaptureIntent()) }
+        // The whole screen, so the dialog offers no app to pick: sharing one app brings that app
+        // in front, and the capture service then starts from the background, where Android won't
+        // let it claim the microphone for voice replies.
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            manager.createScreenCaptureIntent()
+        }
+        runCatching { audioConsent.launch(intent) }
             .onFailure {
                 GearslipLog.e("could not ask for audio capture", it)
                 CarAudio.denied()
