@@ -208,7 +208,7 @@
     <string name="summary_experimental_hidden">Experimental features hidden</string>
     <string name="home_car">Car</string>
     <!-- At the bottom of every page of Settings on the car screen. -->
-    <string name="carset_more_on_phone">More settings, such as connection, which apps show and the browser, are in the Gearslip app on your phone.</string>
+    <string name="carset_more_on_phone">The Gearslip app on your phone has more settings, such as connection, the apps shown, and the browser.</string>
     <string name="car_group_same">These are the same settings as Settings in the car. A change here shows there too.</string>
     <string name="car_open_on_connect">Open on connect</string>
     <string name="car_size">Size</string>
@@ -239,7 +239,7 @@
     <string name="car_spoken_directions">Spoken directions</string>
     <string name="car_spoken_directions_note">Turn it off if your map app\'s own voice already plays in the car.</string>
     <string name="car_phone_speech">Use the phone\'s speech recognition</string>
-    <string name="car_phone_speech_note">On by default when the phone understands speech on its own, so your voice stays on it and Gearslip doesn\'t load its own voice models. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
+    <string name="car_phone_speech_note">Gearslip turns this on when the phone understands speech offline, so your voice stays on the phone and Gearslip\'s own voice models never load. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
     <string name="car_video_quality">Video quality</string>
     <string name="car_video_quality_note">Light is easier on a phone that runs hot or closes apps. Applies on the next connection.</string>
     <string name="choice_video_light">Light (720p)</string>
@@ -252,7 +252,7 @@
     <string name="choice_touch_scaled">Scaled to the screen</string>
     <!-- The third car audio choice: music recorded through the Shizuku app instead of Android's screen-sharing capture. -->
     <string name="audio_shizuku">Through Gearslip with Shizuku</string>
-    <string name="audio_shizuku_sub">No prompt each drive, and every app reaches the car, Spotify included. Your map app\'s voice comes through too. Needs the free Shizuku app running</string>
+    <string name="audio_shizuku_sub">Every app reaches the car, Spotify included, with no prompt each drive. Your map app\'s voice comes through too. The free Shizuku app has to be running</string>
     <string name="audio_shizuku_missing">Install the free Shizuku app and start it first. Until then, Gearslip asks to share the screen as usual.</string>
     <string name="car_speech_server">Your own speech server</string>
     <string name="car_speech_server_note">Hears your voice on a server you run, such as whisper.cpp or faster-whisper, so the phone loads no speech model.</string>
@@ -564,7 +564,7 @@
     <string name="car_directions_over_music">Directions over the music channel</string>
     <string name="car_directions_over_music_note">For a car that drops the connection or restarts after a spoken turn. Gearslip mixes each turn into the music instead of using the car\'s directions channel.</string>
     <string name="carset_directions_note">Gearslip reads each turn aloud through the car\'s speakers, and the music dips while it speaks. Turn it off if your map app\'s own voice already plays in the car.</string>
-    <string name="carset_phone_speech_note">On by default when the phone understands speech on its own, so your voice stays on it. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
+    <string name="carset_phone_speech_note">Gearslip turns this on when the phone understands speech offline, so your voice stays on the phone. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
     <string name="carset_vehicle_data_note">Adds a Vehicle data tile: a live, raw dump of the head unit\'s sensor channel. Field labels (speed, RPM, fuel...) are carried over from other reverse-engineering projects and unverified against this car - treat them as a guess, not a fact, until you\'ve watched one change for yourself.</string>
     <string name="carset_adaptive_note">Lowers the picture\'s quality when the car, or its Wi-Fi, can\'t keep up, and raises it again once it can. Takes effect on the next connection.</string>
     <string name="carset_usable_height">Usable height %1$dpx of 480</string>

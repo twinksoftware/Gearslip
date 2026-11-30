@@ -471,11 +471,11 @@ home-screen pane comes later. Anything that needs its own rendering belongs in a
 
 ## Sending commands to Gearslip
 
-Any app can hand Gearslip's assistant a command, which runs as if the driver said it and is
-answered aloud in the car. Use it from Tasker, a home automation app, or another voice
+Any app can hand Gearslip's assistant a command. Gearslip runs it as if the driver had said it
+and answers aloud in the car. Use it from Tasker, a home automation app, or another voice
 assistant. Commands reach Gearslip only while a car is connected, and only after the driver
-turns on Commands from other apps in Sound and voice. Phone calls are never taken this way, so
-no app can dial out through Gearslip.
+turns on Commands from other apps in Sound and voice. Gearslip never places a phone call this
+way, so no app can dial out through it.
 
 Send a broadcast, which suits automation apps:
 
