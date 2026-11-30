@@ -200,8 +200,20 @@ keystore. Without them, the debug build still works.
 
 ## Writing apps for Gearslip
 
-[docs/BUILDING_APPS.md](docs/BUILDING_APPS.md) specifies how to write apps that Gearslip
-can render: templated apps, media apps, and the Gearslip app protocol.
+Gearslip shows three kinds of app on the car screen:
+
+- **Android Auto apps.** An app built with the Car App Library works unchanged, once it lets
+  Gearslip in.
+- **Media and messaging apps.** Any app that already works with Android Auto's player or
+  messages.
+- **Gearslip apps.** Write these with the
+  **[Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)**. Your app describes each
+  screen as a list, a grid, a pane, or a message, and Gearslip draws it in the car's own style.
+  The SDK is licensed under Apache-2.0, so apps of any license can use it, and its sample app
+  shows every part.
+
+[docs/BUILDING_APPS.md](docs/BUILDING_APPS.md) specifies all three, including how an app checks
+that it's talking to the real Gearslip.
 
 ## How Gearslip talks to cars
 
