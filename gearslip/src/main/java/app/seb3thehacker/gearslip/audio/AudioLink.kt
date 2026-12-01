@@ -475,9 +475,32 @@ class AudioLink(
         GearslipLog.i("$tag: -> Start(session=$sessionId, config=$configIndex) - streaming ${sampleRate}Hz x$channels")
     }
 
+    /**
+     * True while the stream is stopped through a stretch of silence (music paused). Sending the
+     * car silence kept the link, the encoder and the car's decoder busy for nothing; Android Auto
+     * stops the stream too. The speakers stay ours, so the music picks up without asking again.
+     */
+    @Volatile var silenced = false
+        private set
+
+    fun pauseForSilence() = synchronized(startLock) {
+        if (!started) return@synchronized
+        stopLocked(release = false)
+        silenced = true
+        GearslipLog.i("$tag: only silence for a while - stream stopped, speakers kept")
+    }
+
+    fun resumeAfterSilence() {
+        if (!silenced) return
+        silenced = false
+        GearslipLog.i("$tag: sound again - streaming")
+        startStream()
+    }
+
     override fun stop() {
         // A held start is dropped too: the capture stopped before the screen came.
         waitingForScreen = false
+        silenced = false
         synchronized(startLock) { stopLocked() }
     }
 

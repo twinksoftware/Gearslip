@@ -179,10 +179,12 @@ class AudioCaptureService : Service() {
                         GearslipLog.e("audio: AudioRecord.read returned $n - capture has stopped")
                         break
                     }
+                    var chunkPeak = 0
                     for (i in 0 until n - 1 step 2) {
                         val sample = (buffer[i].toInt() and 0xFF) or (buffer[i + 1].toInt() shl 8)
-                        peak = maxOf(peak, abs(sample.toShort().toInt()))
+                        chunkPeak = maxOf(chunkPeak, abs(sample.toShort().toInt()))
                     }
+                    peak = maxOf(peak, chunkPeak)
                     if (peak > 0) everHeard = true
                     val now = System.currentTimeMillis()
                     // A stretch of silence: CarAudio says why on the car if a blocking app is playing.
@@ -209,7 +211,7 @@ class AudioCaptureService : Service() {
                                 "to be captured.",
                         )
                     }
-                    CarAudio.deliver(buffer, n, level)
+                    CarAudio.deliver(buffer, n, level, sound = chunkPeak > 0)
                 }
             } catch (t: Throwable) {
                 GearslipLog.e("audio: capture loop ended", t)

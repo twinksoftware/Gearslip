@@ -72,12 +72,14 @@ internal object ShellAudio {
                         if (n < 0) break
                         if (n == 0) continue
                         var i = 0
+                        var chunkPeak = 0
                         while (i + 1 < n) {
                             val sample = (buffer[i].toInt() and 0xFF) or (buffer[i + 1].toInt() shl 8)
-                            peak = maxOf(peak, abs(sample.toShort().toInt()))
+                            chunkPeak = maxOf(chunkPeak, abs(sample.toShort().toInt()))
                             i += 2
                         }
-                        CarAudio.deliver(buffer, n, peak / 32768f)
+                        peak = maxOf(peak, chunkPeak)
+                        CarAudio.deliver(buffer, n, peak / 32768f, sound = chunkPeak > 0)
                         val now = System.currentTimeMillis()
                         if (now - loggedAt >= LEVEL_LOG_MS) {
                             log.i("peak %.3f".format(peak / 32768f))

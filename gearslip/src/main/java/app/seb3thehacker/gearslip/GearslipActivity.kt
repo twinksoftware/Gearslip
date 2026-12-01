@@ -658,6 +658,7 @@ class GearslipActivity : ComponentActivity(), Projection {
             frameHeight = height
             frameDensity = densityDpi
             this.frameRate = frameRate
+            CarEnvironment.frameRate = frameRate
             CarEnvironment.setDisplay(width, height, densityDpi)
             CarEnvironment.start(this)
             showCarUi()

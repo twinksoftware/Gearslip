@@ -144,8 +144,13 @@ internal fun rememberCarProjector(width: Int, height: Int, density: Int, name: S
         // No surface yet: the SurfaceView in CarFrame hands its own over once it exists, and the
         // display draws straight into it. Copying each frame into a Bitmap instead cost two
         // full-size allocations per frame on the main thread, and taps lagged with the size.
-        projector.start(null, width, height, density, name = name) { latestContent() }
-        onDispose { projector.stop() }
+        // Drawn like a 30 fps car, the rate most cars ask for, so the preview costs what a drive does.
+        CarEnvironment.frameRate = PREVIEW_FPS
+        projector.start(null, width, height, density, frameRate = PREVIEW_FPS, name = name) { latestContent() }
+        onDispose {
+            projector.stop()
+            CarEnvironment.frameRate = 0
+        }
     }
     return projector
 }
@@ -311,3 +316,5 @@ private fun previewFrame(
         }
     }
 }
+
+private const val PREVIEW_FPS = 30

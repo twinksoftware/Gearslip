@@ -207,6 +207,7 @@ object CarAudio {
 
     internal fun captureStarted() {
         _capture.value = Capture.ON
+        quietSince = android.os.SystemClock.elapsedRealtime()
         link?.start()
     }
 
@@ -216,11 +217,26 @@ object CarAudio {
         if (_capture.value == Capture.ON) _capture.value = Capture.OFF
     }
 
-    internal fun deliver(pcm: ByteArray, size: Int, peak: Float) {
+    internal fun deliver(pcm: ByteArray, size: Int, peak: Float, sound: Boolean) {
         _level.value = peak
         val voice = synchronized(voiceLock) { spoken }
+        (link as? AudioLink)?.let { stream ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (sound || voice != null) {
+                quietSince = now
+                stream.resumeAfterSilence()
+            } else if (now - quietSince >= SILENCE_STOP_MS) {
+                stream.pauseForSilence()
+            }
+        }
         if (voice == null) link?.write(pcm, size) else link?.write(mixVoice(pcm, size), size)
     }
+
+    /** When the capture last carried sound, for stopping the stream through a pause. */
+    @Volatile private var quietSince = android.os.SystemClock.elapsedRealtime()
+
+    /** Digital silence this long stops the stream. Short gaps between songs keep it running. */
+    private const val SILENCE_STOP_MS = 5_000L
 
     private val voiceLock = Any()
     private var spoken: ByteArray? = null
@@ -233,7 +249,9 @@ object CarAudio {
      * False when no music is flowing to carry it, so the caller sends it some other way.
      */
     fun speakOverMusic(pcm: ByteArray): Boolean {
-        if (_capture.value != Capture.ON || (link as? AudioLink)?.streaming != true) return false
+        val stream = link as? AudioLink
+        // A stream stopped for silence counts: the next chunk carrying the voice restarts it.
+        if (_capture.value != Capture.ON || stream == null || !(stream.streaming || stream.silenced)) return false
         val done = java.util.concurrent.CountDownLatch(1)
         synchronized(voiceLock) {
             spokenDone?.countDown()

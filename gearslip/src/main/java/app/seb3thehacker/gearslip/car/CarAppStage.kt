@@ -245,6 +245,14 @@ private fun SurfaceHost(
                     ) {
                         GearslipLog.i("stage: surface ready at ${width}x$height")
                         onSize(width to height)
+                        // The encoder sends the car only its own frame rate; a map app drawing at the
+                        // phone's 90 or 120 Hz spends the rest for nothing. Android passes this on to
+                        // the app's drawing as a hint, so an app may still ignore it.
+                        val fps = CarEnvironment.frameRate
+                        if (fps > 0) {
+                            runCatching { holder.surface.setFrameRate(fps.toFloat(), android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
+                                .onFailure { GearslipLog.w("stage: couldn't hold the map app to $fps fps: ${it.message}") }
+                        }
                         connection.attachSurface(holder.surface, width, height, CarSettings.mapAppDensity(frame.densityDpi, height))
                     }
 

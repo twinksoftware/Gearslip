@@ -100,6 +100,9 @@ class CarAppConnection(private val context: Context, private val session: Sessio
 
     /** Last visible and stable areas the UI reported, kept for the next surface. */
     private var areas: Pair<Rect, Rect>? = null
+
+    /** The areas last sent, and to which callback, so the same ones aren't sent again. */
+    private var sentAreas: Triple<Any, Rect, Rect>? = null
     private var lent: Lent? = null
 
     private var binding: ServiceConnection? = null
@@ -591,7 +594,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
         // reports again when they change; until then the whole surface is fair game.
         val whole = Rect(0, 0, surface.width, surface.height)
         val last = areas?.takeIf { (visible, stable) -> whole.contains(visible) && whole.contains(stable) }
-        reportAreas(last?.first ?: whole, last?.second ?: whole)
+        reportAreas(last?.first ?: whole, last?.second ?: whole, force = true)
 
         GearslipLog.i(
             "host: lent the app a ${surface.width}x${surface.height} @${surface.dpi}dpi surface"
@@ -611,9 +614,14 @@ class CarAppConnection(private val context: Context, private val session: Sessio
     }
 
     /** Tells the app which part of its surface the driver can actually see. */
-    fun reportAreas(visible: Rect, stable: Rect) {
+    fun reportAreas(visible: Rect, stable: Rect, force: Boolean = false) {
         areas = visible to stable
         val callback = surfaceCallback ?: return
+        // Each new template re-measures the screen, about once a second while a map app navigates.
+        // The same areas sent again can make the app re-fit and redraw its map, so only a change goes.
+        val sending = Triple(callback, Rect(visible), Rect(stable))
+        if (!force && sending == sentAreas) return
+        sentAreas = sending
         GearslipLog.i("host: areas for $appPackage: visible=${visible.toShortString()} stable=${stable.toShortString()}")
         runCatching { callback.onStableAreaChanged(stable, noop("onStableAreaChanged")) }
         runCatching { callback.onVisibleAreaChanged(visible, noop("onVisibleAreaChanged")) }
