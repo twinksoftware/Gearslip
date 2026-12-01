@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,6 +80,7 @@ import app.seb3thehacker.gearslip.host.color
 import app.seb3thehacker.gearslip.host.image
 import app.seb3thehacker.gearslip.host.isDrawable
 import app.seb3thehacker.gearslip.host.standardType
+import app.seb3thehacker.gearslip.host.splitDistance
 import app.seb3thehacker.gearslip.host.text
 
 // Lists, grids, panes and rows of templated apps. Split out of TemplateParts.kt.
@@ -111,10 +113,50 @@ internal fun ItemListColumn(
     // A list the app made selectable is a single-choice list: one option chosen, shown as a radio.
     val onSelected = single?.onSelectedDelegate
     val chosen = single?.selectedIndex ?: -1
+    // Picking a place can take the app a while to answer, and a list that just sits there reads
+    // as a tap that never landed. The whole list gives way to a "looking" state until the app
+    // sends its next screen (which replaces these rows), or a while passes with no answer.
+    var tapped by remember(rows) { mutableStateOf<String?>(null) }
+    var looking by remember(rows) { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(tapped) {
+        val name = tapped ?: return@LaunchedEffect
+        // An app that answers at once (a menu opening) never shows it; only a slow one does.
+        kotlinx.coroutines.delay(LOOKING_DELAY_MS)
+        looking = name
+        kotlinx.coroutines.delay(LOOKING_TIMEOUT_MS)
+        looking = null
+        tapped = null
+    }
+    looking?.let { LookingState(it, modifier); return }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 8.dp)) {
         itemsIndexed(rows) { index, row ->
-            RowItem(row, onSelected?.let { RowSelection(index == chosen) { it.selected(index) } })
+            RowItem(
+                row,
+                onSelected?.let { RowSelection(index == chosen) { it.selected(index) } },
+                onActivated = { tapped = row.title.text().ifBlank { "…" } },
+            )
         }
+    }
+}
+
+private const val LOOKING_DELAY_MS = 350L
+private const val LOOKING_TIMEOUT_MS = 12_000L
+
+/** Shown in place of a list once a row has been tapped and the app hasn't answered yet. */
+@Composable
+internal fun LookingState(name: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 4.dp)
+        Text(
+            stringResource(R.string.template_looking_for, name),
+            style = ChromeType.title,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -125,14 +167,29 @@ internal fun ItemListColumn(
 internal fun GridItems(list: ItemList?, modifier: Modifier = Modifier) {
     val items = list?.items?.filterIsInstance<GridItem>().orEmpty()
     if (items.isEmpty()) return
+    // A handful of home-screen actions (Organic Maps' Search, Categories, Bookmarks, Settings)
+    // read best as a 2x2 block of big tiles; a longer menu wraps into as many small ones as fit.
+    val block = items.size in 2..4
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(84.dp),
+        columns = if (block) GridCells.Fixed(2) else GridCells.Adaptive(84.dp),
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (block) 10.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (block) 10.dp else 6.dp),
     ) {
-        items(items) { item -> GridTile(item, iconSize = 36.dp) }
+        items(items) { item ->
+            if (block) {
+                GridTile(
+                    item,
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    iconSize = 44.dp,
+                )
+            } else {
+                GridTile(item, iconSize = 36.dp)
+            }
+        }
     }
 }
 
@@ -337,7 +394,12 @@ private fun String.isPhoneNumber(): Boolean {
 }
 
 @Composable
-internal fun RowItem(row: CarRow, selection: RowSelection? = null, large: Boolean = false) {
+internal fun RowItem(
+    row: CarRow,
+    selection: RowSelection? = null,
+    large: Boolean = false,
+    onActivated: (() -> Unit)? = null,
+) {
     val toggle = row.toggle
     // Shown at once and corrected when the app answers with its own template, so the switch
     // never lags a tap; keyed on what the app last said so its answer wins.
@@ -354,11 +416,15 @@ internal fun RowItem(row: CarRow, selection: RowSelection? = null, large: Boolea
                             toggle.onCheckedChangeDelegate.checkedChanged(checked)
                         }
                         selection != null -> selection.onPick()
-                        else -> row.onClickDelegate.click("row")
+                        else -> {
+                            onActivated?.invoke()
+                            row.onClickDelegate.click("row")
+                        }
                     }
                 }
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 58.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selection != null) {
@@ -372,6 +438,7 @@ internal fun RowItem(row: CarRow, selection: RowSelection? = null, large: Boolea
         // large only changes how much room a row gets (more lines, a bigger icon above) - the
         // type itself is the same scale as every other row, so a pane's one row and a plain
         // list's tenth row read as the same kind of text.
+        val lines = row.texts.orEmpty().take(if (large) 3 else 2).map { it.splitDistance() }
         Column(Modifier.weight(1f)) {
             Text(
                 row.title.text(),
@@ -379,15 +446,31 @@ internal fun RowItem(row: CarRow, selection: RowSelection? = null, large: Boolea
                 maxLines = if (large) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            row.texts.orEmpty().take(if (large) 3 else 2).forEach { line ->
+            lines.forEach { (line, _) ->
+                if (line.isBlank()) return@forEach
                 Text(
-                    line.text(),
+                    line,
                     style = ChromeType.body,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (large) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
+        }
+        // A place's distance sits at the row's end as a chip, so the nearest result stands out.
+        lines.firstNotNullOfOrNull { it.second }?.let { distance ->
+            Spacer(Modifier.width(10.dp))
+            Text(
+                distance,
+                style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
         }
         ActionRow(row.actions.orEmpty())
         if (toggle != null) {

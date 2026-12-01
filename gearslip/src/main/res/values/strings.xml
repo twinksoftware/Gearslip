@@ -877,6 +877,11 @@
 
     <!--  -->
     <string name="template_search">Search</string>
+<string name="template_looking_for">Looking for %1$s…</string>
+<plurals name="template_results_for">
+    <item quantity="one">%1$d result for “%2$s”</item>
+    <item quantity="other">%1$d results for “%2$s”</item>
+</plurals>
 
     <!-- Car app screens, more -->
     <string name="template_start">Start</string>

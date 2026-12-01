@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -407,8 +408,10 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
                 if (hasGlyph) CarGlyph(action.icon, Modifier.size(ICON_BUTTON_GLYPH), standardFor(action))
             }
         } else {
+            // As tall as the round icon buttons beside it, so a "Search" pill in a row of them
+            // doesn't sit a few pixels short.
             Row(
-                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.heightIn(min = ICON_BUTTON_SIZE).padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasGlyph) CarGlyph(action.icon, Modifier.size(24.dp), standardFor(action))

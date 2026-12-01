@@ -37,6 +37,24 @@ fun CarText?.text(): String {
 }
 
 /**
+ * A place result's text with its distance taken out, and that distance on its own: a search
+ * row shows it as a chip at the row's end, where a driver scanning for the nearest one looks.
+ * The distance is null when the text has none.
+ */
+fun CarText?.splitDistance(): Pair<String, String?> {
+    val chars = this?.takeIf { !it.isEmpty }?.toCharSequence() ?: return "" to null
+    if (chars !is android.text.Spanned) return chars.toString() to null
+    val span = chars.getSpans(0, chars.length, androidx.car.app.model.DistanceSpan::class.java)
+        .minByOrNull { chars.getSpanStart(it) } ?: return text() to null
+    val start = chars.getSpanStart(span)
+    val end = chars.getSpanEnd(span)
+    if (start < 0 || end > chars.length) return text() to null
+    val rest = (chars.subSequence(0, start).toString() + chars.subSequence(end, chars.length))
+        .replace("\u0000", "").trim().trim('·', '-', '–', '•', ' ').trim()
+    return rest to span.distance.display()
+}
+
+/**
  * Apps write a route's time and length as spans over placeholder characters ("\u0000 · \u0000"
  * with a DurationSpan and a DistanceSpan), leaving the host to format them. Plain toString()
  * keeps only the placeholders, which is how a route option ended up reading "·".

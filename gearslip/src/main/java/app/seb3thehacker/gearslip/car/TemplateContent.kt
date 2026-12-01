@@ -268,7 +268,25 @@ private fun SearchContent(template: SearchTemplate, modifier: Modifier) {
 
         Box(Modifier.weight(1f)) {
             if (template.isLoading) Loading()
-            else ItemListColumn(template.itemList, modifier = Modifier.fillMaxSize())
+            else {
+                val count = template.itemList?.items?.count { it is androidx.car.app.model.Row }
+                    ?: 0
+                Column {
+                    // Says the search finished: without it a short list could be mistaken for
+                    // one still filling in.
+                    if (count > 0 && query.isNotBlank()) {
+                        Text(
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.template_results_for, count, count, query.trim()),
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = ChromeType.body,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    ItemListColumn(template.itemList, modifier = Modifier.weight(1f))
+                }
+            }
         }
 
         if (typing) {
@@ -648,7 +666,12 @@ private typealias ColumnScopeAlias = androidx.compose.foundation.layout.ColumnSc
 
 @Composable
 private fun Loading() {
-    Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(36.dp), strokeWidth = 4.dp)
         Text(stringResource(R.string.media_loading), style = ChromeType.title)
     }
 }
