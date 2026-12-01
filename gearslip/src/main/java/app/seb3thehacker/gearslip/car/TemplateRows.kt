@@ -80,7 +80,8 @@ import app.seb3thehacker.gearslip.host.color
 import app.seb3thehacker.gearslip.host.image
 import app.seb3thehacker.gearslip.host.isDrawable
 import app.seb3thehacker.gearslip.host.standardType
-import app.seb3thehacker.gearslip.host.splitDistance
+import app.seb3thehacker.gearslip.host.splitRow
+import app.seb3thehacker.gearslip.host.PlaceStatusMemory
 import app.seb3thehacker.gearslip.host.text
 
 // Lists, grids, panes and rows of templated apps. Split out of TemplateParts.kt.
@@ -113,6 +114,9 @@ internal fun ItemListColumn(
     // A list the app made selectable is a single-choice list: one option chosen, shown as a radio.
     val onSelected = single?.onSelectedDelegate
     val chosen = single?.selectedIndex ?: -1
+    // Shown at once, then corrected by the app's own answer: Vela changes the route without
+    // sending a new list, so waiting for one left the old row marked.
+    var picked by remember(rows, chosen) { mutableStateOf(chosen) }
     // Picking a place can take the app a while to answer, and a list that just sits there reads
     // as a tap that never landed. The whole list gives way to a "looking" state until the app
     // sends its next screen (which replaces these rows), or a while passes with no answer.
@@ -132,7 +136,7 @@ internal fun ItemListColumn(
         itemsIndexed(rows) { index, row ->
             RowItem(
                 row,
-                onSelected?.let { RowSelection(index == chosen) { it.selected(index) } },
+                onSelected?.let { RowSelection(index == picked) { picked = index; it.selected(index) } },
                 onActivated = { tapped = row.title.text().ifBlank { "…" } },
             )
         }
@@ -251,26 +255,106 @@ internal fun PaneRows(pane: Pane?, modifier: Modifier = Modifier, autoStart: Boo
     val rows = pane?.rows.orEmpty().filterNot { it.isBlank() }
     val actions = pane?.actions.orEmpty().filter { it.isDrawable() }
     val card = PlaceCard.of(rows)
+    // A place page with a drive time in it (Organic Maps') reads top to bottom: how long it
+    // takes, what the place is, its hours, then the buttons.
+    val timeRow = if (card.heading == null && card.buttons.isEmpty()) {
+        card.details.firstOrNull { it.title.splitRow().hadDuration }
+    } else null
     Column(modifier) {
+        if (timeRow != null) {
+            PlaceTripHeadline(timeRow)
+            val rest = card.details - timeRow
+            val name = rest.firstOrNull()?.title?.text().orEmpty()
+            rest.forEachIndexed { i, row ->
+                if (i == 0 && row.onClickDelegate == null) PlaceNameRow(row) else PlaceHoursRow(row, name)
+            }
+            PaneActions(actions, autoStart, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            return@Column
+        }
         card.heading?.let { PlaceHeading(it) }
         if (card.buttons.isNotEmpty()) RowButtons(card.buttons, Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        val lead = if (autoStart) autoStartLead(actions) else null
-        if (lead != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AutoStartButton(lead, Modifier.weight(1f))
-                actions.filter { it !== lead }.forEach { ActionButton(it, large = true, modifier = Modifier.weight(1f)) }
-            }
-        } else {
-            ActionRow(actions, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), large = true)
-        }
+        PaneActions(actions, autoStart, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
         if (card.heading == null && card.buttons.isEmpty()) {
             card.details.forEach { RowItem(it, large = true) }
         } else {
             card.details.forEach { DetailRow(it, card.heading?.title?.text().orEmpty()) }
+        }
+    }
+}
+
+@Composable
+private fun PaneActions(actions: List<Action>, autoStart: Boolean, modifier: Modifier) {
+    if (actions.isEmpty()) return
+    val lead = if (autoStart) autoStartLead(actions) else null
+    if (lead != null) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AutoStartButton(lead, Modifier.weight(1f))
+            actions.filter { it !== lead }.forEach { ActionButton(it, large = true, modifier = Modifier.weight(1f)) }
+        }
+    } else {
+        // An icon-only action (a phone) stays a round button; the worded one takes the rest.
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            actions.forEach {
+                if (it.title.text().isEmpty()) ActionButton(it)
+                else ActionButton(it, large = true, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The drive time as the card's headline, with the distance as a tag beside it. */
+@Composable
+private fun PlaceTripHeadline(row: CarRow) {
+    val time = row.title.splitRow().text
+    val distance = row.texts.orEmpty().firstNotNullOfOrNull { it.splitRow().distance }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(time, style = ChromeType.headline)
+        distance?.let {
+            Text(
+                it,
+                style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+    }
+}
+
+/** The place's name with its address under it; the kind of place is left out, the name says it. */
+@Composable
+private fun PlaceNameRow(row: CarRow) {
+    val lines = row.texts.orEmpty().map { it.text() }.filter { it.isNotBlank() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(row.title.text(), style = ChromeType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        lines.lastOrNull()?.let {
+            Text(it, style = ChromeType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A row of facts (hours, say), with the open/closed tag seen on this place's search result. */
+@Composable
+private fun PlaceHoursRow(row: CarRow, placeName: String) {
+    val status = PlaceStatusMemory.recall(placeName)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        row.image?.let {
+            CarGlyph(it, Modifier.size(26.dp))
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(row.title.text(), style = ChromeType.body, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (status != null) {
+            Spacer(Modifier.width(10.dp))
+            StatusTag(status.text, status.colorType)
         }
     }
 }
@@ -438,7 +522,19 @@ internal fun RowItem(
         // large only changes how much room a row gets (more lines, a bigger icon above) - the
         // type itself is the same scale as every other row, so a pane's one row and a plain
         // list's tenth row read as the same kind of text.
-        val lines = row.texts.orEmpty().take(if (large) 3 else 2).map { it.splitDistance() }
+        val parsed = row.texts.orEmpty().take(if (large) 3 else 2).map { it.splitRow() }
+        val status = parsed.firstOrNull { it.status != null }
+        status?.let { PlaceStatusMemory.remember(row.title.text(), it.status.orEmpty(), it.statusColor) }
+        val distance = parsed.firstNotNullOfOrNull { it.distance }
+        // With the open/closed state and distance given their own tags, what is left of a place's
+        // description is the kind of place ("Cafe"), which the name already says. A route's
+        // duration and an address stay.
+        fun chipsOnly(r: app.seb3thehacker.gearslip.host.RowText) = r.text.isEmpty() && (r.status != null || r.distance != null)
+        val dropFirst = parsed.size >= 2 && parsed[0].status == null && parsed[0].distance == null &&
+            !parsed[0].hadDuration && chipsOnly(parsed[1])
+        val lines = parsed.filterIndexed { i, r ->
+            r.text.isNotEmpty() && !(i == 0 && dropFirst) && !(r.status != null && !r.hadDuration)
+        }.map { it.text }
         Column(Modifier.weight(1f)) {
             Text(
                 row.title.text(),
@@ -446,8 +542,7 @@ internal fun RowItem(
                 maxLines = if (large) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            lines.forEach { (line, _) ->
-                if (line.isBlank()) return@forEach
+            lines.forEach { line ->
                 Text(
                     line,
                     style = ChromeType.body,
@@ -458,19 +553,24 @@ internal fun RowItem(
                 )
             }
         }
-        // A place's distance sits at the row's end as a chip, so the nearest result stands out.
-        lines.firstNotNullOfOrNull { it.second }?.let { distance ->
+        // Distance and open/closed sit at the row's end as tags, so the nearest open place stands out.
+        if (distance != null || status != null) {
             Spacer(Modifier.width(10.dp))
-            Text(
-                distance,
-                style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                status?.let { StatusTag(it.status.orEmpty(), it.statusColor) }
+                distance?.let {
+                    Text(
+                        it,
+                        style = ChromeType.label.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
         ActionRow(row.actions.orEmpty())
         if (toggle != null) {
@@ -478,6 +578,29 @@ internal fun RowItem(
             Switch(checked = checked, onCheckedChange = null, enabled = row.isEnabled)
         }
     }
+}
+
+/** Open, closing soon or closed, in the colour the app gave it, as a tinted tag. */
+@Composable
+internal fun StatusTag(text: String, carColorType: Int?) {
+    val dark = MaterialTheme.colorScheme.surface.luminanceIsDark()
+    val tone = when (carColorType) {
+        androidx.car.app.model.CarColor.TYPE_GREEN -> if (dark) Color(0xFF66BB6A) else Color(0xFF2E7D32)
+        androidx.car.app.model.CarColor.TYPE_YELLOW -> if (dark) Color(0xFFFFCA28) else Color(0xFF8D6E00)
+        androidx.car.app.model.CarColor.TYPE_RED -> if (dark) Color(0xFFEF5350) else Color(0xFFC62828)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        text,
+        style = ChromeType.label.copy(fontWeight = FontWeight.SemiBold),
+        color = tone,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(tone.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 /** A row's place in a single-choice list: whether it is the chosen one, and what picking it does. */

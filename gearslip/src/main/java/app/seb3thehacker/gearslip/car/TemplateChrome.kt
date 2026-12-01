@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.foundation.Image
@@ -601,6 +602,7 @@ private fun MapPaneLayout(
     val edgeActions = (actionStrip?.actions.orEmpty() + mapActionStrip?.actions.orEmpty()).map { it.identity() }.toSet()
     val atEnd = LocalCardsAtEnd.current
     val cardEdge = cardEdge
+    val autoStartHeld = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         if (!pan) {
             ChromeSurface(
@@ -613,7 +615,22 @@ private fun MapPaneLayout(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 shadowElevation = 8.dp,
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalMapEdgeActions provides edgeActions) { pane() }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalMapEdgeActions provides edgeActions,
+                    LocalAutoStartPause provides autoStartHeld,
+                ) {
+                    Box(
+                        Modifier.pointerInput(Unit) {
+                            // Watches without taking the touch, so the button still gets its tap.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    if (event.changes.any { it.pressed }) autoStartHeld.value = true
+                                }
+                            }
+                        },
+                    ) { pane() }
+                }
             }
         }
         RightEdgeControls(

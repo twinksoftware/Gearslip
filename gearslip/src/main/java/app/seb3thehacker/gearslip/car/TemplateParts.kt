@@ -437,7 +437,12 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
         fired = true
         action.onClickDelegate.click("auto-start")
     }
-    androidx.compose.runtime.LaunchedEffect(action.identity()) {
+    val held = LocalAutoStartPause.current
+    // A new place or route starts counting again, whatever the last card was doing.
+    androidx.compose.runtime.LaunchedEffect(action.identity()) { held.value = false }
+    androidx.compose.runtime.LaunchedEffect(action.identity(), held.value) {
+        fraction = 0f
+        if (held.value) return@LaunchedEffect
         val steps = 60
         repeat(steps) { step ->
             kotlinx.coroutines.delay(AUTO_START_MS / steps)
@@ -452,9 +457,10 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
     val content = if (custom) Color.White else MaterialTheme.colorScheme.onPrimary
     val hasGlyph = action.icon != null
 
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     GsIconBox(
         onClick = { fire() },
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.weight(1f),
         // An unfilled track, solid, not the button's own colour dimmed with alpha - so the map
         // behind never shows through however much of the five seconds is left.
         colors = GsColors(MaterialTheme.colorScheme.surfaceContainerHighest, content),
@@ -503,9 +509,19 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
             }
         }
     }
+    }
 }
 
-private const val AUTO_START_MS = 5_000L
+private const val AUTO_START_MS = 6_000L
+
+/**
+ * Whether the countdown on a card is held. Any touch on the card sets it - choosing another
+ * route, scrolling, reading - because the countdown exists for a driver who has already
+ * decided, and a touch says they haven't. Once held it stays held until a new place or route comes up.
+ */
+internal val LocalAutoStartPause = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> {
+    mutableStateOf(false)
+}
 
 /** The connected app's own launcher icon, which is what the app-icon action stands for. */
 @Composable
