@@ -1,6 +1,8 @@
 package app.seb3thehacker.gearslip.car
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Call
 import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.call.CallUiState
@@ -154,6 +156,7 @@ private fun BreadcrumbBar(navigator: CarNavigator) {
 @Composable
 internal fun CarNavBar(navigator: CarNavigator) {
     val battery by CarEnvironment.battery.collectAsState()
+    val signal by PhoneSignal.signal.collectAsState()
     val now by rememberNow()
     val weather by Weather.state.collectAsState()
     val weatherData = (weather as? WeatherState.Ready)?.data
@@ -236,16 +239,24 @@ internal fun CarNavBar(navigator: CarNavigator) {
                                 .background(MaterialTheme.colorScheme.primary),
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            SignalGlyph(signal, Modifier.size(13.dp))
+                            signal.type?.let { type ->
+                                Text(
+                                    type,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (battery.percent >= 0) {
                                 Text(
-                                    "${battery.percent}%",
+                                    "  ·  ${battery.percent}%",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -706,6 +717,58 @@ private fun DockedPill(navigator: CarNavigator, now: app.seb3thehacker.gearslip.
                     navigator::togglePlayerDock,
                     size = 36.dp, iconSize = 22.dp,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The phone's connection, before the battery: a Wi-Fi fan, or the mobile network's bars, lit up
+ * to its signal, and slashed when the phone has no internet at all. Drawn, as [ChargingGlyph] is:
+ * the core icon set has neither.
+ */
+@Composable
+private fun SignalGlyph(signal: PhoneSignal.Signal, modifier: Modifier = Modifier) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val faint = tint.copy(alpha = 0.3f)
+    val label = when (signal.kind) {
+        PhoneSignal.Kind.WIFI -> stringResource(R.string.navbar_signal_wifi, signal.level)
+        PhoneSignal.Kind.CELL -> stringResource(R.string.navbar_signal_cell, signal.level)
+        PhoneSignal.Kind.NONE -> stringResource(R.string.navbar_signal_none)
+    }
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = label }) {
+        val w = size.width
+        val h = size.height
+        if (signal.kind == PhoneSignal.Kind.WIFI) {
+            // Three arcs over a dot, from the bottom centre; level 4 lights all three.
+            val lit = when (signal.level) { 0 -> 0; 1 -> 1; 2, 3 -> 2; else -> 3 }
+            val stroke = w * 0.12f
+            val centre = androidx.compose.ui.geometry.Offset(w / 2, h * 0.9f)
+            drawCircle(tint, radius = stroke * 0.8f, center = centre)
+            for (i in 1..3) {
+                val r = h * 0.27f * i
+                drawArc(
+                    if (i <= lit) tint else faint,
+                    startAngle = 225f, sweepAngle = 90f, useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(centre.x - r, centre.y - r),
+                    size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
+        } else {
+            // Four rising bars, lit up to the level.
+            val gap = w * 0.08f
+            val bar = (w - gap * 3) / 4
+            for (i in 0 until 4) {
+                val top = h - h * (i + 1) / 4
+                drawRect(
+                    if (signal.kind == PhoneSignal.Kind.CELL && i < signal.level) tint else faint,
+                    topLeft = androidx.compose.ui.geometry.Offset(i * (bar + gap), top),
+                    size = androidx.compose.ui.geometry.Size(bar, h - top),
+                )
+            }
+            if (signal.kind == PhoneSignal.Kind.NONE) {
+                drawLine(tint, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(w, h), strokeWidth = w * 0.1f)
             }
         }
     }
