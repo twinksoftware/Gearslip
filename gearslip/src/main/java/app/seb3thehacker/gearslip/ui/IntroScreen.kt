@@ -180,7 +180,7 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                             "Add a small library, describe each screen, and Gearslip draws it in the car's own style.",
                             custom = { GearslipLogo(Modifier.size(cq(24f))) }) { DevCard() }
                         IntroStep.THANKS -> Page(step, Icons.Filled.Star, "A milestone", "Thank you.",
-                            "Gearslip has been downloaded 10,000 times. Every one of you who tried it, reported a bug, or sent a trace from your car made it better. We could not have done this without you.") { ThanksCard() }
+                            "Gearslip has been downloaded 10,000 times. Every one of you who tried it, reported a bug, or sent a trace from your car made it better. You made this possible.") { ThanksCard() }
                         IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Let's drive.",
                             "Everything you picked here can change later on Home. The full list of changes is under What's new in General.") { DoneCard() }
                     }
@@ -578,7 +578,7 @@ private fun Ui.DevCard() {
     var showPrompt by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     listOf(
-        "Add the SDK" to "One line from JitPack: gearslip-sdk. Free for closed or open apps.",
+        "Add the SDK" to "One line from JitPack: gearslip-sdk. Free to use in closed or open apps.",
         "Describe a screen" to "A list, a grid, a pane, or a message. Test it in the car preview.",
         "Add the badge" to "Two manifest lines and the badge below. Gearslip marks your app in its list.",
     ).forEachIndexed { i, (title, note) ->
@@ -594,7 +594,7 @@ private fun Ui.DevCard() {
     FlatBadge()
     Text("Flat, for a row of README badges.", color = c.onVariant, style = TextStyle(fontSize = sp(3f)))
     Rule()
-    Label("No custom screens yet.", "Apps can't draw their own pixels or send images. Everything uses these four templates for now.")
+    Label("Templates only, for now.", "Apps use these four templates. They can't draw their own pixels or send images yet.")
     OutlineButton(if (showPrompt) "Hide the prompt" else "Prompt for your AI agent") { showPrompt = !showPrompt }
     if (showPrompt) {
         Text(

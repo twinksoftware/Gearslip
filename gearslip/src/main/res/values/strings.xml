@@ -1178,14 +1178,14 @@
     <string name="github">GitHub</string>
     <string name="guide_navigate">Navigate</string>
     <string name="update_how">How Gearslip updates</string>
-    <string name="update_mode_off">Don\'t check on my own</string>
-    <string name="update_mode_off_sub">Check now from this screen whenever you like.</string>
+    <string name="update_mode_off">Check only when I ask</string>
+    <string name="update_mode_off_sub">Check from this screen whenever you like.</string>
     <string name="update_mode_ask">Tell me first</string>
     <string name="update_mode_ask_sub">Checks once a day. A notification says a new version is ready, and you install it when you choose.</string>
     <string name="update_mode_auto">Install automatically</string>
-    <string name="update_mode_auto_sub">On Wi-Fi with no car connected, three days after a release comes out and after it passes every check.</string>
+    <string name="update_mode_auto_sub">Installs on Wi-Fi with no car connected, three days after a release comes out and once it passes every check.</string>
     <string name="perm_section">App permissions</string>
-    <string name="perm_footer">Every permission is optional. Each one only turns on the feature it names.</string>
+    <string name="perm_footer">Every permission is optional. Each one turns on only the feature it names.</string>
     <string name="perm_allowed">Allowed</string>
     <string name="perm_allow">Allow</string>
     <string name="perm_open_settings">Open settings</string>
@@ -1196,13 +1196,13 @@
     <string name="perm_nearby">Nearby devices</string>
     <string name="perm_nearby_why">Finds your car over Bluetooth and Wi-Fi.</string>
     <string name="perm_notifications">Notifications</string>
-    <string name="perm_notifications_why">Tells you about updates, and shows the one that keeps a drive running.</string>
+    <string name="perm_notifications_why">Tells you about updates and shows the one that keeps a drive running.</string>
     <string name="perm_microphone">Microphone</string>
     <string name="perm_microphone_why">Hears what you ask the car. Audio stays on your phone unless you set up your own server.</string>
     <string name="perm_calendar">Calendar</string>
     <string name="perm_calendar_why">Shows your next event in the car.</string>
     <string name="perm_phone">Phone</string>
-    <string name="perm_phone_why">Reads call state, and lets the car answer and place calls.</string>
+    <string name="perm_phone_why">Reads call state and lets the car answer and place calls.</string>
     <string name="perm_calllog">Call log</string>
     <string name="perm_calllog_why">Shows recent calls on the car\'s Phone app.</string>
     <string name="perm_contacts">Contacts</string>
@@ -1211,10 +1211,10 @@
     <string name="perm_install_why">Lets Gearslip install a new version after you say so.</string>
     <string name="perm_listener">Notification access</string>
     <string name="perm_listener_why">Lets Gearslip show your messages and now-playing in the car.</string>
-    <string name="shizuku_not_installed">You picked sound through Gearslip with Shizuku, which needs the free Shizuku app. Install it and start it, then come back here.</string>
+    <string name="shizuku_not_installed">Shizuku sound needs the free Shizuku app. Install and start it, then come back.</string>
     <string name="shizuku_get">Get Shizuku</string>
     <string name="perm_shizuku_why">Lets music and your map app\'s voice reach the car with no question each drive.</string>
     <string name="home_app">App</string>
-    <string name="status_cert_hint">If the car turned Gearslip down, it may need a different certificate. You can set one up under Connection.</string>
+    <string name="status_cert_hint">If the car turned Gearslip down, set up another certificate under Connection.</string>
     <string name="status_cert_button">Certificate settings</string>
 </resources>
