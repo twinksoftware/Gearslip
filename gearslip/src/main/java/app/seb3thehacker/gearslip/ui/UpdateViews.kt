@@ -211,48 +211,48 @@ private fun UpdateDialog(
                         }
                     }
                 }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .toggleable(auto, role = Role.Switch) {
-                            auto = it
-                            UpdateChecker.setAutoCheckEnabled(context, it)
-                        }
-                        .padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.update_check_auto), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(if (BuildConfig.DEBUG) R.string.update_debug_manual else R.string.update_once_a_day),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = auto, onCheckedChange = null)
-                }
-                // Silent installs ride on the automatic check, so the switch only shows with it on.
-                if (auto && !BuildConfig.DEBUG) {
+                Text(
+                    stringResource(R.string.update_how),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                // Off, tell me first, or install on its own. Silent installs ride on the automatic check.
+                val mode = when { !auto -> 0; !silent -> 1; else -> 2 }
+                listOf(
+                    Triple(0, R.string.update_mode_off, R.string.update_mode_off_sub),
+                    Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
+                    Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_sub),
+                ).forEach { (value, title, sub) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .toggleable(silent, role = Role.Switch) {
-                                silent = it
-                                UpdateChecker.setSilentEnabled(context, it)
+                            .selectable(mode == value, role = Role.RadioButton) {
+                                auto = value != 0
+                                silent = value == 2
+                                UpdateChecker.setAutoCheckEnabled(context, auto)
+                                UpdateChecker.setSilentEnabled(context, silent)
                             }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.update_silent), style = MaterialTheme.typography.bodyLarge)
+                        RadioButton(selected = mode == value, onClick = null)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                stringResource(R.string.update_silent_sub),
+                                stringResource(sub),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = silent, onCheckedChange = null)
                     }
+                }
+                if (BuildConfig.DEBUG) {
+                    Text(
+                        stringResource(R.string.update_debug_manual),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         },

@@ -57,7 +57,7 @@ import java.security.MessageDigest
  */
 object UpdateChecker {
 
-    data class Release(val version: String, val apkUrl: String, val size: Long, val sha256: String?, val pageUrl: String)
+    data class Release(val version: String, val apkUrl: String, val size: Long, val sha256: String?, val pageUrl: String, val publishedAt: Long = 0L)
 
     sealed interface State {
         data object Idle : State
@@ -93,6 +93,9 @@ object UpdateChecker {
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 4100
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    /** Automatic installs wait this long after a release goes up, so a bad one can be pulled first. */
+    internal const val SILENT_HOLD_MS = 3 * DAY_MS
     private const val LATEST = "https://api.github.com/repos/twinksoftware/gearslip/releases/latest"
     /** Newest first, pre-releases included. Ten covers any run of betas between two releases. */
     /** Where GitHub serves a release's files from, lowercased. */
@@ -299,14 +302,16 @@ object UpdateChecker {
 
     /**
      * Downloads and installs [release] without asking, when everything allows it: Stable, the
-     * switch on, Wi-Fi, no car, and Android already letting Gearslip install. Returns false when it
+     * switch on, Wi-Fi, no car, Android already letting Gearslip install, and the release at least
+     * three days old. Returns false when it
      * didn't start, so the caller tells the driver the usual way.
      */
     private fun installQuietly(app: Context, release: Release): Boolean {
         val ok = !BuildConfig.DEBUG && autoCheckEnabled(app) && silentEnabled(app) &&
             channel(app) == Channel.STABLE && !carConnected && onWifi(app) &&
             app.packageManager.canRequestPackageInstalls() &&
-            prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version
+            prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version &&
+            release.publishedAt > 0 && System.currentTimeMillis() - release.publishedAt >= SILENT_HOLD_MS
         if (!ok) return false
         GearslipLog.i("update: installing ${release.version} without asking")
         val current = flow.value
@@ -510,6 +515,7 @@ object UpdateChecker {
             size = apk.optLong("size", -1),
             sha256 = apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
             pageUrl = json.optString("html_url"),
+            publishedAt = runCatching { java.time.Instant.parse(json.optString("published_at")).toEpochMilli() }.getOrDefault(0L),
         )
     }
 
@@ -599,6 +605,7 @@ object UpdateChecker {
             .put("size", release.size)
             .put("sha256", release.sha256 ?: "")
             .put("pageUrl", release.pageUrl)
+            .put("publishedAt", release.publishedAt)
         prefs(context).edit().putString(KEY_FOUND, json.toString()).apply()
     }
 
@@ -611,6 +618,7 @@ object UpdateChecker {
             size = json.optLong("size", -1),
             sha256 = json.optString("sha256").ifBlank { null },
             pageUrl = json.optString("pageUrl"),
+            publishedAt = json.optLong("publishedAt", 0L),
         )
         return release.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
     }
