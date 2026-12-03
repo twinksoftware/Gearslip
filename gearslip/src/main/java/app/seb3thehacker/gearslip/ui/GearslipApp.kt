@@ -43,7 +43,7 @@ import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.stats.UsageStats
 
-private enum class Screen { HOME, LOGS, SETTINGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, WHATS_NEW, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES, INTRO }
+private enum class Screen { HOME, LOGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, WHATS_NEW, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES, INTRO }
 
 /** Three screens and a back stack of depth one: no navigation library needed. */
 @Composable
@@ -64,10 +64,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         }
     }
     var screen by rememberSaveable { mutableStateOf(start) }
-    // Home's "it worked" card opens Settings at usage notes rather than at the top.
-    var settingsAtUsageNotes by rememberSaveable { mutableStateOf(false) }
     // What's new and Connection help open from Home and from Settings; back returns to whichever.
-    var backTo by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
+    var backTo by rememberSaveable { mutableStateOf(Screen.HOME) }
     // Which of the car's setting groups Home opened.
     var carGroup by rememberSaveable { mutableStateOf(CarGroup.SCREEN) }
     // The intro's page, kept here so Settings opened from one of its pages comes back to it.
@@ -127,9 +125,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         Column(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
             when (screen) {
                 Screen.HOME -> HomeScreen(
-                    onOpenSettings = { settingsAtUsageNotes = false; screen = Screen.SETTINGS },
                     onOpenHelp = { backTo = Screen.HOME; screen = Screen.HELP },
-                    onOpenUsageNotes = { settingsAtUsageNotes = true; screen = Screen.SETTINGS },
+                    onOpenUsageNotes = { carGroup = CarGroup.USAGE; carGroupFromIntro = false; screen = Screen.CAR_GROUP },
                     onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
                     onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
                     onOpenIntro = { introPage = 0; screen = Screen.INTRO },
@@ -152,14 +149,10 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     carGroup,
                     onBack = { screen = if (carGroupFromIntro) Screen.INTRO else Screen.HOME },
                     onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
+                    onReplayTutorial = { screen = Screen.SETUP_GUIDE },
                 )
                 Screen.WHATS_NEW -> WhatsNewScreen(onBack = { screen = backTo })
                 Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
-                Screen.SETTINGS -> SettingsScreen(
-                    onBack = { screen = Screen.HOME },
-                    onReplayTutorial = { screen = Screen.SETUP_GUIDE },
-                    atUsageNotes = settingsAtUsageNotes,
-                )
                 Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
                 Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })
                 Screen.CAR_PREVIEW -> CarPreviewScreen(onBack = { screen = backTo })

@@ -69,6 +69,8 @@ import app.seb3thehacker.gearslip.car.Units
 import app.seb3thehacker.gearslip.car.TouchScale
 import app.seb3thehacker.gearslip.car.VideoQuality
 import app.seb3thehacker.gearslip.car.theme.GsThemes
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,6 +86,14 @@ enum class CarGroup(@param:StringRes val title: Int) {
     BROWSER(R.string.app_browser),
     WARNINGS(R.string.car_group_warnings),
     MORE(R.string.car_group_more),
+
+    // Gearslip's own settings, listed in Home's App card rather than the Car one.
+    PERMISSIONS(R.string.perm_section),
+    USAGE(R.string.settings_usage_notes),
+    ABOUT(R.string.settings_about),
+    ;
+
+    val isApp: Boolean get() = this == PERMISSIONS || this == USAGE || this == ABOUT
 }
 
 /** The icon beside each group on Home. */
@@ -99,6 +109,8 @@ private val CarGroup.icon: androidx.compose.ui.graphics.vector.ImageVector
         CarGroup.BROWSER -> HomeIcons.Web
         CarGroup.WARNINGS -> androidx.compose.material.icons.Icons.Filled.Warning
         CarGroup.MORE -> HomeIcons.Tune
+        CarGroup.PERMISSIONS -> androidx.compose.material.icons.Icons.Filled.Lock
+        CarGroup.USAGE, CarGroup.ABOUT -> androidx.compose.material.icons.Icons.Filled.Info
     }
 
 @Composable
@@ -318,6 +330,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             browserEngine.label,
             str(if (browserAdBlock) R.string.summary_adblock_on else R.string.summary_adblock_off),
         )
+        CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> emptyList()
         CarGroup.MORE -> listOf(
             str(if (experimental) R.string.summary_experimental_shown else R.string.summary_experimental_hidden),
         )
@@ -332,7 +345,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             modifier = Modifier.padding(start = 4.dp),
         )
         SettingsCard {
-            CarGroup.entries.forEachIndexed { i, group ->
+            CarGroup.entries.filter { !it.isApp }.forEachIndexed { i, group ->
                 if (i > 0) SettingsDivider()
                 SettingsRow(
                     stringResource(group.title),
@@ -364,7 +377,7 @@ private fun connectionSummary(context: android.content.Context): List<String> {
 /** One group of the car's settings, on a screen of its own. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommendedApps: () -> Unit = {}) {
+internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommendedApps: () -> Unit = {}, onReplayTutorial: () -> Unit = {}) {
     androidx.compose.material3.Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -383,7 +396,7 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingsCard { GroupRows(group) }
+            if (!group.isApp) SettingsCard { GroupRows(group) }
             // The bigger pieces each keep their own card: the car screen's size and the preview's,
             // and the two voice models with their downloads.
             when (group) {
@@ -396,6 +409,16 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                     )
                 }
                 CarGroup.SCREEN -> CarScreenSection()
+                CarGroup.CONNECTION -> CertificateSection()
+                CarGroup.PERMISSIONS -> PermissionsSection(titled = false)
+                CarGroup.USAGE -> {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    SettingsSection(null, header = usageStatsIntro(context)) { UsageStatsRows() }
+                }
+                CarGroup.ABOUT -> {
+                    AboutSection(onReplayTutorial)
+                    if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) DebugSection()
+                }
                 CarGroup.SOUND -> {
                     CarAudioSection()
                     VoiceModelSection()
@@ -403,7 +426,7 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                 else -> Unit
             }
             // The car's own Settings has no list of apps, and connecting is set up on the phone.
-            if (group != CarGroup.APPS && group != CarGroup.CONNECTION && group != CarGroup.FAVOURITES) Text(
+            if (!group.isApp && group != CarGroup.APPS && group != CarGroup.CONNECTION && group != CarGroup.FAVOURITES) Text(
                 stringResource(R.string.car_group_same),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -577,6 +600,7 @@ private fun GroupRows(group: CarGroup) {
             SettingsDivider()
             Toggle(stringResource(R.string.car_app_commands), appCommands, CarSettings::setAppCommands, note = stringResource(R.string.car_app_commands_note))
         }
+        CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
         CarGroup.CONNECTION -> ConnectionRows()
         CarGroup.PLACES -> Unit
         CarGroup.WARNINGS -> {

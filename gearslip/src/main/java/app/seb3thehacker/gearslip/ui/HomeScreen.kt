@@ -74,7 +74,6 @@ import app.seb3thehacker.gearslip.stats.WorkedPrompt
 
 @Composable
 fun HomeScreen(
-    onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenUsageNotes: () -> Unit,
     onOpenCarPreview: () -> Unit,
@@ -109,7 +108,7 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    StatusCard(status)
+                    StatusCard(status, onOpenCarGroup)
                     if (live) BluetoothMissingCard()
                     if (live) BackgroundLocationCard()
                     BluetoothAddressCard()
@@ -139,6 +138,8 @@ fun HomeScreen(
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
                     Spacer(Modifier.height(24.dp))
+                    HomeAppSettings(onOpenCarGroup)
+                    Spacer(Modifier.height(24.dp))
                     SettingsSection(
                         stringResource(R.string.settings_support),
                         footer = stringResource(R.string.settings_support_footer),
@@ -146,14 +147,6 @@ fun HomeScreen(
                     Spacer(Modifier.height(24.dp))
                     // Everything that was behind the gear: Gearslip's own settings, help and logs.
                     SettingsCard {
-                        SettingsRow(
-                            stringResource(R.string.home_general),
-                            Modifier.clickable(onClick = onOpenSettings),
-                            subtitle = stringResource(R.string.home_general_sub),
-                            icon = Icons.Filled.Settings,
-                            trailing = { Arrow() },
-                        )
-                        SettingsDivider()
                         SettingsRow(
                             stringResource(R.string.home_help),
                             Modifier.clickable(onClick = onOpenHelp),
@@ -345,7 +338,7 @@ private fun Arrow() = Icon(
 )
 
 @Composable
-private fun StatusCard(status: SessionStatus.Snapshot) {
+private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (status.phase) {
         SessionStatus.Phase.PROJECTING -> scheme.primaryContainer to scheme.onPrimaryContainer
@@ -414,6 +407,13 @@ private fun StatusCard(status: SessionStatus.Snapshot) {
             Button(onClick = {
                 runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
             }) { Text(stringResource(R.string.status_open_settings)) }
+        }
+        // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
+        if (status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.status_cert_hint), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { onOpenCarGroup(CarGroup.CONNECTION) }) { Text(stringResource(R.string.status_cert_button)) }
         }
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {
