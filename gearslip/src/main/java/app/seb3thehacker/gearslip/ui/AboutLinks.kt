@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 /** Where Gearslip lives outside the app: support, the chat room, and the code. */
 internal object GearslipLinks {
     const val BUY_ME_A_COFFEE = "https://buymeacoffee.com/seb3thehacker"
-    const val LIBERAPAY = "https://liberapay.com/Seb3thehacker"
     /** A card payment page for giving once, any amount. Its row stays hidden while this is empty. */
     const val PAYMENT_LINK = ""
     /** Gearslip's Monero address. Its row stays hidden while this is empty. */
@@ -76,7 +75,7 @@ internal object GearslipLinks {
     }
 }
 
-/** The ways to support Gearslip: Liberapay first, Monero last, card once it's set up. */
+/** The ways to support Gearslip: Buy Me a Coffee first, Monero last, card once it's set up. */
 @Composable
 internal fun DonateRows() {
     val context = LocalContext.current
@@ -87,14 +86,6 @@ internal fun DonateRows() {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    SettingsRow(
-        "Liberapay",
-        Modifier.clickable { GearslipLinks.open(context, GearslipLinks.LIBERAPAY) },
-        subtitle = stringResource(R.string.about_give_regularly),
-        icon = Icons.Filled.Favorite,
-        trailing = arrow,
-    )
-    SettingsDivider()
     SettingsRow(
         "Buy Me a Coffee",
         Modifier.clickable { GearslipLinks.open(context, GearslipLinks.BUY_ME_A_COFFEE) },

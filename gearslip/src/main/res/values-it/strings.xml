@@ -296,7 +296,6 @@
     <string name="update_dialog_status">Versione %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Dona ogni settimana o ogni mese</string>
     <string name="about_bmac_sub" formatted="false">Dona una volta o ogni mese, con carta. Buy Me a Coffee trattiene il 5%</string>
     <string name="about_give_once">Dona una volta</string>
     <string name="about_any_amount">Qualsiasi importo, con carta</string>
@@ -358,7 +357,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Bene che il viaggio sia andato</string>
-    <string name="donate_liberapay">Sostieni su Liberapay</string>
     <string name="donate_bmac">Offrimi un caffè</string>
     <string name="donate_card">Dona una volta con carta</string>
 

@@ -296,7 +296,6 @@
     <string name="update_dialog_status">Version %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Donner chaque semaine ou chaque mois</string>
     <string name="about_bmac_sub" formatted="false">Donnez une fois ou chaque mois, par carte. Buy Me a Coffee garde 5 %</string>
     <string name="about_give_once">Donner une fois</string>
     <string name="about_any_amount">N’importe quel montant, par carte</string>
@@ -358,7 +357,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Content que ce trajet ait marché</string>
-    <string name="donate_liberapay">Soutenir sur Liberapay</string>
     <string name="donate_bmac">Offrez-moi un café</string>
     <string name="donate_card">Donner une fois par carte</string>
 

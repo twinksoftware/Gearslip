@@ -296,7 +296,6 @@
     <string name="update_dialog_status">Verze %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Přispívat týdně nebo měsíčně</string>
     <string name="about_bmac_sub" formatted="false">Přispějte jednou nebo měsíčně kartou. Buy Me a Coffee si nechá 5 %</string>
     <string name="about_give_once">Přispět jednou</string>
     <string name="about_any_amount">Libovolná částka kartou</string>
@@ -359,7 +358,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Rád, že jízda vyšla</string>
-    <string name="donate_liberapay">Podpořit na Liberapay</string>
     <string name="donate_bmac">Kupte mi kafe</string>
     <string name="donate_card">Přispět jednou kartou</string>
 

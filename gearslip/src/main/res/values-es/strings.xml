@@ -194,7 +194,6 @@
     <string name="update_version_out">La versión %1$s está fuera</string>
     <string name="update_version_ready">Versión %1$s está listo para instalar</string>
     <string name="update_dialog_status">Versión %1$s. %2$s.</string>
-    <string name="about_give_regularly">Dar semanal o mensual</string>
     <string name="about_bmac_sub" formatted="false">Dar una vez o mes, por tarjeta. Comprarme un café mantiene 5%</string>
     <string name="about_give_once">Dale una vez</string>
     <string name="about_any_amount">Cualquier cantidad, por tarjeta</string>
@@ -242,7 +241,6 @@
     <string name="storage_delete">Suprimir</string>
     <string name="storage_delete_ellipsis">Eliminar..</string>
     <string name="donate_title">Me alegro de que funcionara</string>
-    <string name="donate_liberapay">Apoyo a Liberapay</string>
     <string name="donate_bmac">Cómprame un café</string>
     <string name="donate_card">Dar una vez por tarjeta</string>
     <string name="donate_body">Gearslip es gratis, sin anuncios y sin seguimiento. Si te pone en el camino, tu apoyo lo mantiene.</string>
