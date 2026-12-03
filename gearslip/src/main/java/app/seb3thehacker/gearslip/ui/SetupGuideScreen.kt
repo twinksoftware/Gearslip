@@ -431,7 +431,7 @@ internal fun AudioChoice() {
 @Composable
 private fun AudioCard(title: String, tag: String?, body: String, selected: Boolean, onClick: () -> Unit) {
     val c = introColors()
-    val shape = RoundedCornerShape(24.dp)
+    val shape = MaterialTheme.shapes.extraLarge
     Row(
         Modifier
             .fillMaxWidth()
@@ -444,11 +444,11 @@ private fun AudioCard(title: String, tag: String?, body: String, selected: Boole
     ) {
         RadioButton(selected = selected, onClick = null)
         Column(Modifier.padding(start = 12.dp)) {
-            Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold))
-            tag?.let { Text(it, color = c.primary, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
+            Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            tag?.let { Text(it, color = c.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
             Text(
                 body, color = if (selected) c.onPrimaryC else c.onVariant,
-                style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 21.sp),
                 modifier = Modifier.padding(top = 4.dp),
             )
         }

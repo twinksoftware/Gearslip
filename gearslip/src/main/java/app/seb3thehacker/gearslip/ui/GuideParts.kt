@@ -1,5 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
+import app.seb3thehacker.gearslip.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -162,7 +164,7 @@ internal fun ThemePicker(c: IntroColors, cq: (Float) -> Dp, cqSp: (Float) -> Tex
                     onClick = {},
                     modifier = Modifier.weight(1f).height(cq(15f)),
                     tone = GsTone.Tonal,
-                ) { Text("Navigate", style = TextStyle(fontSize = cqSp(4.6f), fontWeight = FontWeight.Bold)) }
+                ) { Text(stringResource(R.string.guide_navigate), style = TextStyle(fontSize = cqSp(4.6f), fontWeight = FontWeight.Bold)) }
             }
         }
     }

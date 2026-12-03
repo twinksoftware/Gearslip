@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -152,9 +153,9 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.setup_title), color = c.onSurface, style = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Black, lineHeight = 38.sp))
-            Text(stringResource(R.string.setup_sub), color = c.onVariant, style = TextStyle(fontSize = 18.sp))
-            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp))
+            Text(stringResource(R.string.setup_title), color = c.onSurface, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black, lineHeight = 38.sp))
+            Text(stringResource(R.string.setup_sub), color = c.onVariant, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp))
 
             GroupLabel(c, stringResource(R.string.setup_to_connect))
             Step(
@@ -171,7 +172,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 body = stringResource(R.string.guide_android_auto_body),
                 action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
             )
-            Text(stringResource(R.string.guide_default_body), color = c.onVariant, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp), modifier = Modifier.padding(horizontal = 4.dp))
+            Text(stringResource(R.string.guide_default_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp), modifier = Modifier.padding(horizontal = 4.dp))
 
             GroupLabel(c, stringResource(R.string.setup_for_drive))
             Step(
@@ -198,7 +199,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             Text(
                 if (needed.isEmpty()) stringResource(R.string.setup_ready)
                 else pluralStringResource(R.plurals.setup_steps_left, needed.size, needed.size),
-                color = c.onSurface, style = TextStyle(fontSize = 16.sp),
+                color = c.onSurface, style = MaterialTheme.typography.bodyLarge,
             )
             val (label, act) = when (next) {
                 Needed.CERT -> stringResource(R.string.setup_cert_action) to onOpenCertSetup
@@ -210,12 +211,12 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(c.primary).clickable(onClick = act)
                     .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = c.onPrimary, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold)) }
+            ) { Text(label, color = c.onPrimary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
             if (next != null) {
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).clickable(onClick = ::finish).heightIn(min = 48.dp).padding(12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.setup_finish_later), color = c.primary, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)) }
+                ) { Text(stringResource(R.string.setup_finish_later), color = c.primary, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)) }
             }
         }
     }
@@ -241,14 +242,14 @@ private fun MoreSteps(
 
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(vertical = 10.dp, horizontal = 4.dp),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { open = !open }.padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.setup_more, count), color = c.primary, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.setup_more, count), color = c.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
             Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = c.primary)
         }
         if (!open) return@Column
-        Text(stringResource(R.string.setup_more_note), color = c.onVariant, style = TextStyle(fontSize = 14.sp), modifier = Modifier.padding(horizontal = 4.dp))
+        Text(stringResource(R.string.setup_more_note), color = c.onVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
         val done = stringResource(R.string.setup_done)
         Step(
             c, messages, false, stringResource(R.string.guide_messages_title).removeSuffix("."), done,
@@ -300,7 +301,7 @@ private fun MoreSteps(
 
 @Composable
 private fun GroupLabel(c: IntroColors, text: String) {
-    Text(text, color = c.primary, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+    Text(text, color = c.primary, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 12.dp, start = 4.dp))
 }
 
 /**
@@ -320,7 +321,7 @@ private fun Step(
 ) {
     var opened by rememberSaveable(title) { mutableStateOf(false) }
     val expanded = !done || opened || doneLine == null
-    val shape = RoundedCornerShape(24.dp)
+    val shape = MaterialTheme.shapes.extraLarge
     Row(
         Modifier
             .fillMaxWidth()
@@ -339,15 +340,15 @@ private fun Step(
             contentAlignment = Alignment.Center,
         ) { if (done) Icon(Icons.Filled.Check, null, tint = c.onPrimary, modifier = Modifier.size(20.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = c.onSurface, style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold))
+            Text(title, color = c.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             if (done && doneLine != null && !opened) {
-                Text(doneLine, color = c.onVariant, style = TextStyle(fontSize = 15.sp))
+                Text(doneLine, color = c.onVariant, style = MaterialTheme.typography.bodyLarge)
                 return@Column
             }
             if (!expanded) return@Column
             Text(
                 body as? androidx.compose.ui.text.AnnotatedString ?: androidx.compose.ui.text.AnnotatedString(body.toString()),
-                color = c.onVariant, style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+                color = c.onVariant, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 21.sp),
             )
             content?.invoke()
             if (action != null && !done) {
@@ -355,7 +356,7 @@ private fun Step(
                     Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(c.primaryC).clickable(onClick = action.second)
                         .heightIn(min = 44.dp).padding(horizontal = 20.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(action.first, color = c.onPrimaryC, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) }
+                ) { Text(action.first, color = c.onPrimaryC, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
             }
         }
     }

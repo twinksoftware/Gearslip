@@ -246,8 +246,8 @@ private fun BluetoothMissingCard() {
     // Yellow, not the theme's error red: music is missing, but nothing is broken. Material has no
     // warning colour, so these are fixed amber tones for light and dark.
     val dark = gearslipDark()
-    val container = if (dark) Color(0xFF4A3B00) else Color(0xFFFFE08A)
-    val content = if (dark) Color(0xFFFFE08A) else Color(0xFF3A2E00)
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
     Spacer(Modifier.height(16.dp))
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -297,8 +297,8 @@ private fun BackgroundLocationCard() {
         }
     }
     val dark = gearslipDark()
-    val container = if (dark) Color(0xFF4A3B00) else Color(0xFFFFE08A)
-    val content = if (dark) Color(0xFFFFE08A) else Color(0xFF3A2E00)
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
     Spacer(Modifier.height(16.dp))
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

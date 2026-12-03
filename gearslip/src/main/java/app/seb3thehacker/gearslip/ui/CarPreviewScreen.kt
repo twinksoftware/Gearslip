@@ -1,5 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
+import app.seb3thehacker.gearslip.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -93,7 +95,7 @@ fun CarPreviewScreen(onBack: () -> Unit) {
     // The frame is drawn the same way in both layouts; only what surrounds it differs.
     val frameContent: @Composable (Modifier) -> Unit = { modifier ->
         if (projector == null) {
-            Text("Gearslip is this device's home screen, so the car UI is already showing there.", modifier)
+            Text(stringResource(R.string.preview_is_home), modifier)
         } else {
             CarFrame(projector, width, height, modifier.aspectRatio(width.toFloat() / height))
         }
@@ -109,7 +111,7 @@ fun CarPreviewScreen(onBack: () -> Unit) {
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp)) {
             Text(
                 "Car preview",
                 style = MaterialTheme.typography.headlineMedium,
@@ -124,7 +126,7 @@ fun CarPreviewScreen(onBack: () -> Unit) {
             frameContent(Modifier.padding(vertical = 12.dp).fillMaxWidth())
 
             Row {
-                TextButton(onClick = onBack) { Text("Back") }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
             }
         }
     }
@@ -267,7 +269,7 @@ private fun Fullscreen(
                 onClick = onBack,
                 modifier = Modifier.align(corner).padding(8.dp),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "Leave the car preview")
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_leave))
             }
         }
     }
