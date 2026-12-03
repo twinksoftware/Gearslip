@@ -175,7 +175,7 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                         IntroStep.PICTURE -> Page(step, Icons.Filled.Search, "Picture", "Sharper picture, cooler phone.",
                             "The car now gets its sharpest size, up to 1080p. When your phone runs hot, Gearslip lowers the quality until it cools.") { PictureCard() }
                         IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "Updates", "You decide when Gearslip updates.",
-                            "Nothing installs until you say so. Pick how you want to hear about new versions.") { UpdatesCard() }
+                            "Pick how you hear about new versions.") { UpdatesCard() }
                         IntroStep.DEV -> Page(step, null, "For developers", "Make an app for the car.",
                             "Add a small library, describe each screen, and Gearslip draws it in the car's own style.",
                             custom = { GearslipLogo(Modifier.size(cq(24f))) }) { DevCard() }
@@ -467,20 +467,17 @@ private fun Ui.UpdatesCard() {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
     Column(verticalArrangement = Arrangement.spacedBy(cq(2f))) {
-        Option(!auto, "Tell me first", "A notification says a new version is ready. You install it when you choose.") {
+        Option(!auto, "Tell me first", "A notification says a new version is ready.") {
             auto = false; UpdateChecker.setSilentEnabled(context, false); UpdateChecker.setAutoCheckEnabled(context, true)
         }
-        Option(auto, "Install automatically", "Gearslip installs a new version on Wi-Fi, with no car connected, three days after it comes out and after it passes every check below.") {
+        Option(auto, "Install automatically", "Three days after release, on Wi-Fi with no car connected.") {
             auto = true; UpdateChecker.setSilentEnabled(context, true); UpdateChecker.setAutoCheckEnabled(context, true)
         }
     }
-    listOf(
-        "It downloads only from Gearslip's GitHub releases.",
-        "It must match what GitHub lists for that release.",
-        "Each release is built and signed in a locked release environment, after review.",
-    ).forEachIndexed { i, line ->
-        Text("•  $line", color = c.onVariant, style = TextStyle(fontSize = sp(3.1f), lineHeight = sp(4.3f)), modifier = Modifier.up(entrance("trust$i", 300 + i * 150, 450), cq(3f)))
-    }
+    Text(
+        "Every update comes from Gearslip's GitHub releases and is checked before it installs.",
+        color = c.onVariant, style = TextStyle(fontSize = sp(3.1f), lineHeight = sp(4.3f)),
+    )
 }
 
 private const val GEAR_PATH = "M54 36.18 58.64 30.7 67.2 34.24 66.6 41.4 71.82 54 77.3 58.64 73.76 67.2 66.6 66.6 67.2 73.76 58.64 77.3 54 71.82 49.36 77.3 40.8 73.76 41.4 66.6 34.24 67.2 30.7 58.64 36.18 54 30.7 49.36 34.24 40.8 41.4 41.4 40.8 34.24 49.36 30.7ZM54 46.08A7.92 7.92 0 1 1 53.99 46.08Z"

@@ -1177,13 +1177,12 @@
     <string name="logs_none">No earlier logs yet. Each time Gearslip starts, it begins a new one.</string>
     <string name="github">GitHub</string>
     <string name="guide_navigate">Navigate</string>
-    <string name="update_how">How Gearslip updates</string>
     <string name="update_mode_off">Check only when I ask</string>
-    <string name="update_mode_off_sub">Check from this screen whenever you like.</string>
+    <string name="update_mode_off_sub">Use Check now below.</string>
     <string name="update_mode_ask">Tell me first</string>
-    <string name="update_mode_ask_sub">Checks once a day. A notification says a new version is ready, and you install it when you choose.</string>
+    <string name="update_mode_ask_sub">A notification says a new version is ready.</string>
     <string name="update_mode_auto">Install automatically</string>
-    <string name="update_mode_auto_sub">Installs on Wi-Fi with no car connected, three days after a release comes out and once it passes every check.</string>
+    <string name="update_mode_auto_sub">Three days after release, on Wi-Fi with no car connected.</string>
     <string name="perm_section">App permissions</string>
     <string name="perm_footer">Every permission is optional. Each one turns on only the feature it names.</string>
     <string name="perm_allowed">Allowed</string>

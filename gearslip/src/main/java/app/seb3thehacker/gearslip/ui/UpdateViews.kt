@@ -211,11 +211,6 @@ private fun UpdateDialog(
                         }
                     }
                 }
-                Text(
-                    stringResource(R.string.update_how),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                )
                 // Off, tell me first, or install on its own. Silent installs ride on the automatic check.
                 val mode = when { !auto -> 0; !silent -> 1; else -> 2 }
                 listOf(
