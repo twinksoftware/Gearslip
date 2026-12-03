@@ -189,8 +189,38 @@ internal fun BottomCover(height: androidx.compose.ui.unit.Dp, modifier: Modifier
 @Composable
 internal fun Modifier.covers(key: String, edge: CoverEdge): Modifier {
     val cover = LocalChromeCover.current ?: return this
-    DisposableEffect(cover, key) { onDispose { cover.remove(key) } }
-    return onGloballyPositioned { cover.put(key, edge, it.boundsInWindow()) }
+    DisposableEffect(cover, key) { onDispose { cover.remove(key); CardsCover.remove(key) } }
+    return onGloballyPositioned {
+        val bounds = it.boundsInWindow()
+        cover.put(key, edge, bounds)
+        CardsCover.put(key, edge, bounds)
+    }
+}
+
+/**
+ * Where the app's cards sit, kept for the message popup, which is drawn above the app and has no
+ * [ChromeCover] of its own. Only the pieces that hold cards count, not the map's buttons or the
+ * nav bar, so the popup can sit beside the turn card at whatever width it has landed at.
+ */
+internal object CardsCover {
+    private val cards = setOf("nav-cards", "map-pane", "side-panel")
+    private val pieces = androidx.compose.runtime.mutableStateMapOf<String, Pair<CoverEdge, ComposeRect>>()
+
+    fun put(key: String, edge: CoverEdge, bounds: ComposeRect) {
+        if (key !in cards) return
+        val piece = edge to bounds
+        if (pieces[key] != piece) pieces[key] = piece
+    }
+
+    fun remove(key: String) {
+        pieces.remove(key)
+    }
+
+    /** How far the cards reach in from the left edge, in window pixels; 0 with none there. */
+    fun startPx(): Float = pieces.values.filter { it.first == CoverEdge.START }.maxOfOrNull { it.second.right } ?: 0f
+
+    /** The left edge of the cards on the right-hand side, or [width] with none there. */
+    fun endPx(width: Float): Float = pieces.values.filter { it.first == CoverEdge.END }.minOfOrNull { it.second.left } ?: width
 }
 
 // --- navigation ------------------------------------------------------------------------------
@@ -242,7 +272,7 @@ private fun NavigationBars(
                         NavigationCard(routing, Modifier.fillMaxWidth().weight(1f, fill = false))
                     }
                     estimate?.let {
-                        ChromeSurface(Modifier.fillMaxWidth().padding(top = if (routing != null) 12.dp else 0.dp)) {
+                        ChromeSurface(Modifier.fillMaxWidth().padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
                             TripRow(it, showStop = !template.actionStrip.hasStop(), Modifier.fillMaxWidth())
                         }
                     }
@@ -277,7 +307,7 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
     // The card and the next turn's tab under it are one shape: the tab only as wide as its words,
     // so it reads as part of this turn without widening the card or hiding more of the map.
     val outline = androidx.compose.runtime.remember { CardOutline() }
-    val fill = MaterialTheme.colorScheme.surfaceContainer
+    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = CARD_SEE_THROUGH)
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     Box(
         modifier
@@ -309,6 +339,9 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
 }
 
 private const val NEXT_TURN_ID = 3
+
+/** How much of the map's colour the navigation cards cover: the route shows faintly through them. */
+private const val CARD_SEE_THROUGH = 0.88f
 
 /** Where the card ends and how wide the tab under it is, written by [FitColumn] as it lays out. */
 private class CardOutline {
@@ -346,7 +379,7 @@ private data class TabbedCardShape(val body: Int, val tab: Int, val radius: Floa
 private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.background(scheme.primaryContainer).padding(16.dp),
+        modifier.background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -501,13 +534,13 @@ private fun TripRow(estimate: TravelEstimate, showStop: Boolean, modifier: Modif
     val dark = scheme.surface.luminanceIsDark()
     Column(modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            // The time leads, large and coloured; arrival and distance are smaller, each in its
-            // own column behind a thin rule, with what it is under it.
-            TripFigure(time, null, estimate.remainingTimeColor.color(dark, scheme.onSurface), ChromeType.headline, Modifier.weight(1.1f))
-            TripRule()
-            TripFigure(arrival, stringResource(R.string.nav_arrival), scheme.onSurface, ChromeType.body, Modifier.weight(1f))
-            TripRule()
-            TripFigure(distance, stringResource(R.string.nav_to_go), scheme.onSurface, ChromeType.body, Modifier.weight(1f))
+            // The time leads, large and coloured, with the arrival and the distance together on
+            // one line under it. One line takes the width of one figure, so a narrow column
+            // shrinks it less than three side by side did.
+            Column(Modifier.weight(1f)) {
+                TripFigure(time, null, estimate.remainingTimeColor.color(dark, scheme.onSurface), ChromeType.headline, Modifier)
+                TripFigure(listOf(arrival, distance).filter { it.isNotEmpty() }.joinToString("  ·  "), null, scheme.onSurfaceVariant, ChromeType.body, Modifier, bold = false)
+            }
             if (showStop) {
                 GsIconButton(
                     Icons.Filled.Close,
@@ -533,23 +566,15 @@ private fun TripRow(estimate: TravelEstimate, showStop: Boolean, modifier: Modif
     }
 }
 
-@Composable
-private fun TripRule() {
-    Box(
-        Modifier.padding(horizontal = 8.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
-            .background(MaterialTheme.colorScheme.outlineVariant),
-    )
-}
-
 /** One of the trip's figures with its label under it, shrinking to stay on one line in a narrow column. */
 @Composable
-private fun TripFigure(value: String, label: String?, color: Color, style: androidx.compose.ui.text.TextStyle, modifier: Modifier) {
+private fun TripFigure(value: String, label: String?, color: Color, style: androidx.compose.ui.text.TextStyle, modifier: Modifier, bold: Boolean = true) {
     Column(modifier) {
         if (value.isEmpty()) return@Column
         var size by androidx.compose.runtime.remember(value, style) { androidx.compose.runtime.mutableStateOf(style.fontSize) }
         Text(
             value,
-            style = style.copy(fontSize = size, fontWeight = FontWeight.Bold),
+            style = style.copy(fontSize = size, fontWeight = if (bold) FontWeight.Bold else style.fontWeight),
             color = color,
             maxLines = 1,
             softWrap = false,

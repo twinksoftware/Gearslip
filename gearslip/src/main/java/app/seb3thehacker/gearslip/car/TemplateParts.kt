@@ -112,12 +112,14 @@ internal fun ChromeSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     shadowElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    /** A little of what's behind shows through, for cards that sit over the map's route. */
+    seeThrough: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Surface(
         shadowElevation = shadowElevation,
         // The nav bar's own container colour, so cards over the map match the rest of the car UI.
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = 0.88f) else it },
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = shape,
         modifier = modifier,
