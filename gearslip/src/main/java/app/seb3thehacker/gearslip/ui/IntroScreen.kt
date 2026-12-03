@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -68,6 +69,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -115,10 +119,10 @@ object Intro {
     }
 }
 
-private enum class IntroStep { WELCOME, VOICE, WALLPAPER, SOUND, CALLS, PICTURE, HOME, UPDATES, WORKS, DONE }
+private enum class IntroStep { WELCOME, VOICE, WALLPAPER, SOUND, CALLS, PICTURE, UPDATES, DEV, THANKS, DONE }
 
 /** Pages the people behind the app suggest, tagged so they read as optional. */
-private val suggested = setOf(IntroStep.PICTURE, IntroStep.HOME)
+private val suggested = setOf(IntroStep.PICTURE)
 
 private val Rise = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
@@ -170,12 +174,13 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                             "Up to eight favourites sit at the top of the car's Phone app. Calls also ring on the car when another app screens them.") { CallsCard() }
                         IntroStep.PICTURE -> Page(step, Icons.Filled.Search, "Picture", "Sharper picture, cooler phone.",
                             "The car now gets its sharpest size, up to 1080p. When your phone runs hot, Gearslip lowers the quality until it cools.") { PictureCard() }
-                        IntroStep.HOME -> Page(step, Icons.Filled.Home, "Home", "Settings live on Home now.",
-                            "Car settings, the car preview, help, and logs are rows on Home. Setup fits on one checklist.") { HomeCard() }
                         IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "Updates", "You decide when Gearslip updates.",
                             "Nothing installs until you say so. Pick how you want to hear about new versions.") { UpdatesCard() }
-                        IntroStep.WORKS -> Page(step, Icons.Filled.Star, "Coming soon", "Apps made for the car.",
-                            "Apps built for Gearslip will carry this badge, so you can tell at a glance which ones work in the car.") { WorksCard() }
+                        IntroStep.DEV -> Page(step, null, "For developers", "Make an app for the car.",
+                            "Add a small library, describe each screen, and Gearslip draws it in the car's own style.",
+                            custom = { GearslipLogo(Modifier.size(cq(24f))) }) { DevCard() }
+                        IntroStep.THANKS -> Page(step, Icons.Filled.Star, "A milestone", "Thank you.",
+                            "Gearslip has been downloaded 10,000 times. Every one of you who tried it, reported a bug, or sent a trace from your car made it better. We could not have done this without you.") { ThanksCard() }
                         IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Let's drive.",
                             "Everything you picked here can change later on Home. The full list of changes is under What's new in General.") { DoneCard() }
                     }
@@ -227,6 +232,7 @@ private fun Ui.Chip(text: String, bg: Color, fg: Color) {
 @Composable
 private fun Ui.Page(
     key: Any, icon: ImageVector?, label: String, title: String, body: String,
+    custom: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val spin by rememberInfiniteTransition(label = "spin").animateFloat(
@@ -235,9 +241,11 @@ private fun Ui.Page(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
         Row(Modifier.up(entrance(key, 0, 500), cq(5f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(cq(24f)).pop(entrance(key, 50, 800)), contentAlignment = Alignment.Center) {
+                if (custom != null) custom() else {
                 Cookie(tone, Modifier.fillMaxSize().graphicsLayer { rotationZ = spin })
                 if (icon != null) Icon(icon, null, tint = onTone, modifier = Modifier.size(cq(11.5f)))
                 else MicBadge()
+                }
             }
             Text(label.uppercase(), color = c.onVariant, style = TextStyle(fontSize = sp(4.8f), fontWeight = FontWeight.Bold, letterSpacing = sp(.25f)))
         }
@@ -408,6 +416,7 @@ private fun Ui.SoundCard() {
             route == CarSettings.AudioRoute.SHIZUKU, "Through Gearslip with Shizuku",
             "No question each drive, and your map app's voice comes through too. The free Shizuku app has to be running.", tag = "Optional",
         ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU) }
+        if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton(required = true)
     }
 }
 
@@ -454,20 +463,6 @@ private fun Ui.PictureCard() {
 }
 
 @Composable
-private fun Ui.HomeCard() {
-    val rows = listOf(
-        Icons.Filled.Settings to "Car settings", Icons.Filled.PlayArrow to "Sound and voice", Icons.Filled.Search to "Car preview",
-        Icons.Filled.Info to "Help", Icons.AutoMirrored.Filled.List to "Logs",
-    )
-    rows.forEachIndexed { i, (icon, text) ->
-        Row(Modifier.up(entrance("home$i", 150 + i * 80, 450), cq(4f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = c.primary, modifier = Modifier.size(cq(5.6f)))
-            Text(text, color = c.onSurface, style = TextStyle(fontSize = sp(3.7f)))
-        }
-    }
-}
-
-@Composable
 private fun Ui.UpdatesCard() {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
@@ -475,7 +470,7 @@ private fun Ui.UpdatesCard() {
         Option(!auto, "Tell me first", "A notification says a new version is ready. You install it when you choose.") {
             auto = false; UpdateChecker.setSilentEnabled(context, false); UpdateChecker.setAutoCheckEnabled(context, true)
         }
-        Option(auto, "Install automatically", "Gearslip installs a new version on Wi-Fi, with no car connected, after it passes every check below.") {
+        Option(auto, "Install automatically", "Gearslip installs a new version on Wi-Fi, with no car connected, three days after it comes out and after it passes every check below.") {
             auto = true; UpdateChecker.setSilentEnabled(context, true); UpdateChecker.setAutoCheckEnabled(context, true)
         }
     }
@@ -488,16 +483,144 @@ private fun Ui.UpdatesCard() {
     }
 }
 
+private const val GEAR_PATH = "M54 36.18 58.64 30.7 67.2 34.24 66.6 41.4 71.82 54 77.3 58.64 73.76 67.2 66.6 66.6 67.2 73.76 58.64 77.3 54 71.82 49.36 77.3 40.8 73.76 41.4 66.6 34.24 67.2 30.7 58.64 36.18 54 30.7 49.36 34.24 40.8 41.4 41.4 40.8 34.24 49.36 30.7ZM54 46.08A7.92 7.92 0 1 1 53.99 46.08Z"
+private const val LOGO_GEAR_PATH = "M54 27 61.02 18.69 74 24.07 73.09 34.91 81 54 89.31 61.02 83.93 74 73.09 73.09 74 83.93 61.02 89.31 54 81 46.98 89.31 34 83.93 34.91 73.09 24.07 74 18.69 61.02 27 54 18.69 46.98 24.07 34 34.91 34.91 34 24.07 46.98 18.69Z"
+
+/** The app icon: a dark disc, a grey gear, and the red slip. */
 @Composable
-private fun Ui.WorksCard() {
-    Row(horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.clip(CircleShape).background(tone).padding(start = cq(2f), end = cq(3.4f), top = cq(1.6f), bottom = cq(1.6f)),
-            horizontalArrangement = Arrangement.spacedBy(cq(1.6f)), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Star, null, tint = onTone, modifier = Modifier.size(cq(5f)))
-            Text("Works with Gearslip", color = onTone, style = TextStyle(fontSize = sp(3.6f), fontWeight = FontWeight.Bold))
+private fun GearslipLogo(modifier: Modifier) {
+    val gear = remember { PathParser().parsePathString(LOGO_GEAR_PATH).toPath() }
+    Canvas(modifier) {
+        val k = size.width / 108f
+        drawCircle(Color(0xFF131415), 52f * k, Offset(54f * k, 54f * k))
+        scale(k, k, Offset.Zero) {
+            drawPath(gear, Color(0xFF8B9096))
+            val slip = androidx.compose.ui.graphics.Path().apply {
+                moveTo(91.29f, 33.84f); lineTo(101.43f, 37.78f); lineTo(100.58f, 51.8f); lineTo(90.03f, 54.47f); close()
+            }
+            drawPath(slip, Color(0xFF8C1F1F))
+            drawCircle(Color(0xFF0C0C0D), 12f, Offset(54f, 54f))
         }
+    }
+}
+
+/** The black Works with Gearslip badge, the same one apps put in their README. */
+@Composable
+private fun Ui.WideBadge() {
+    val gear = remember { PathParser().parsePathString(GEAR_PATH).toPath().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd } }
+    val w = cq(50f)
+    Box(Modifier.width(w).height(w * 54f / 180f)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val k = size.width / 180f
+            drawRoundRect(Color.Black, Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(8f * k))
+            drawRoundRect(
+                Color(0xFFA6A6A6), Offset(.5f * k, .5f * k), Size(size.width - k, size.height - k),
+                androidx.compose.ui.geometry.CornerRadius(7.5f * k), style = androidx.compose.ui.graphics.drawscope.Stroke(k),
+            )
+            translate(12f * k, 8.5f * k) {
+                scale(.64f * k, .64f * k, Offset.Zero) {
+                    translate(-29.5f, -25.5f) {
+                        drawPath(gear, Color.White)
+                        val slip = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(78.61f, 40.7f); lineTo(85.31f, 43.29f); lineTo(84.74f, 52.55f); lineTo(77.78f, 54.31f); close()
+                        }
+                        drawPath(slip, Color(0xFFC44545))
+                    }
+                }
+            }
+        }
+        Text("WORKS WITH", color = Color.White, style = TextStyle(fontSize = sp(2.8f), fontWeight = FontWeight.Medium, letterSpacing = sp(.3f)),
+            modifier = Modifier.offset(x = w * (58f / 180f), y = w * (9f / 180f)))
+        Text("Gearslip", color = Color.White, style = TextStyle(fontSize = sp(6.6f), fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.offset(x = w * (57f / 180f), y = w * (17f / 180f)))
+    }
+}
+
+/** The flat badge for a row of README shields, in the same black as the wide one. */
+@Composable
+private fun Ui.FlatBadge() {
+    val gear = remember { PathParser().parsePathString(GEAR_PATH).toPath().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd } }
+    val w = cq(44f)
+    Box(Modifier.width(w).height(w * 20f / 147f).clip(RoundedCornerShape(w * 3f / 147f)), contentAlignment = Alignment.CenterStart) {
+        Canvas(Modifier.fillMaxSize()) {
+            val k = size.width / 147f
+            drawRect(Color(0xFF131415), Offset.Zero, Size(88f * k, size.height))
+            drawRect(Color(0xFF8C1F1F), Offset(88f * k, 0f), Size(59f * k, size.height))
+            translate(5f * k, 3.5f * k) {
+                scale(.228f * k, .228f * k, Offset.Zero) {
+                    translate(-29.5f, -25.5f) { drawPath(gear, Color.White) }
+                }
+            }
+        }
+        Text("works with", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (22f / 147f)))
+        Text("Gearslip", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (94f / 147f)))
+    }
+}
+
+private val AGENT_PROMPT = """You are helping me build an Android app for the car screen of Gearslip.
+
+Read these first:
+- https://github.com/twinksoftware/gearslip/blob/main/docs/BUILDING_APPS.md (section "Gearslip apps")
+- https://github.com/twinksoftware/gearslip-sdk (README)
+
+Rules:
+- Add the SDK from JitPack (com.github.twinksoftware:gearslip-sdk).
+- Extend GearslipAppService and describe each screen as a list, grid, pane, or message. Show at most 12 rows.
+- Use only the built-in icon names. Do not draw anything custom and do not send images. Gearslip does not support that yet.
+- Declare the service in the manifest with the BIND_APP permission and version 1.
+- Add the works_with meta-data to the application, and add the Works with Gearslip badge to the README.
+
+Start by asking me what the app should do in the car, then build one screen and show me the code."""
+
+@Composable
+private fun Ui.DevCard() {
+    val context = LocalContext.current
+    var showPrompt by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    listOf(
+        "Add the SDK" to "One line from JitPack: gearslip-sdk. Free for closed or open apps.",
+        "Describe a screen" to "A list, a grid, a pane, or a message. Test it in the car preview.",
+        "Add the badge" to "Two manifest lines and the badge below. Gearslip marks your app in its list.",
+    ).forEachIndexed { i, (title, note) ->
+        Row(Modifier.up(entrance("dev$i", 150 + i * 120, 450), cq(4f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(cq(6f)).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) {
+                Text("${i + 1}", color = onTone, style = TextStyle(fontSize = sp(3.3f), fontWeight = FontWeight.Bold))
+            }
+            Column(Modifier.weight(1f)) { Label(title, note) }
+        }
+    }
+    WideBadge()
+    Text("Wide, for a website or the top of your README.", color = c.onVariant, style = TextStyle(fontSize = sp(3f)))
+    FlatBadge()
+    Text("Flat, for a row of README badges.", color = c.onVariant, style = TextStyle(fontSize = sp(3f)))
+    Rule()
+    Label("No custom screens yet.", "Apps can't draw their own pixels or send images. Everything uses these four templates for now.")
+    OutlineButton(if (showPrompt) "Hide the prompt" else "Prompt for your AI agent") { showPrompt = !showPrompt }
+    if (showPrompt) {
+        Text(
+            AGENT_PROMPT, color = c.onSurface,
+            style = TextStyle(fontSize = sp(2.6f), lineHeight = sp(3.6f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            modifier = Modifier.fillMaxWidth().height(cq(60f)).clip(RoundedCornerShape(cq(3f))).background(c.surface)
+                .verticalScroll(rememberScrollState()).padding(cq(2.4f)),
+        )
+        OutlineButton(if (copied) "Copied" else "Copy prompt") {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Gearslip app prompt", AGENT_PROMPT))
+            copied = true
+        }
+    }
+}
+
+@Composable
+private fun Ui.ThanksCard() {
+    Text(
+        "10,000", color = c.primary,
+        style = TextStyle(fontSize = sp(21f), fontWeight = FontWeight.Black, letterSpacing = sp(-1f)),
+        modifier = Modifier.pop(entrance("thanks", 200, 800)),
+    )
+    Text("DOWNLOADS", color = c.onVariant, style = TextStyle(fontSize = sp(3.6f), fontWeight = FontWeight.Bold, letterSpacing = sp(.2f)))
+    Row(horizontalArrangement = Arrangement.spacedBy(cq(1.6f))) {
+        repeat(6) { i -> Box(Modifier.size(cq(4.4f)).pop(entrance("thanks$i", 500 + i * 90, 500)).clip(CircleShape).background(tone)) }
     }
 }
 

@@ -23,7 +23,8 @@ import app.seb3thehacker.gearslip.shizuku.ShizukuSetup
  * when Shizuku isn't installed, so everyone else sees the command alone, as before.
  */
 @Composable
-fun ShizukuGrantButton(modifier: Modifier = Modifier) {
+fun ShizukuGrantButton(modifier: Modifier = Modifier, required: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val state by ShizukuSetup.state.collectAsState()
     val granted by ShizukuSetup.granted.collectAsState()
     val working by ShizukuSetup.working.collectAsState()
@@ -33,7 +34,17 @@ fun ShizukuGrantButton(modifier: Modifier = Modifier) {
         onPauseOrDispose { }
     }
     LaunchedEffect(Unit) { ShizukuSetup.refresh() }
-    if (state == ShizukuSetup.State.MISSING) return
+    if (state == ShizukuSetup.State.MISSING) {
+        // Someone who picked Shizuku for sound needs to know it has to be installed first.
+        if (!required) return
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.shizuku_not_installed), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { GearslipLinks.open(context, "https://shizuku.rikka.app") }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.shizuku_get))
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
             // Phone apps on the car screen need Shizuku's permission even when adb did the grants.

@@ -276,20 +276,21 @@ private fun MoreSteps(
             stringResource(R.string.guide_voice_body, SpeechModels.RECOMMENDED.sumOf { it.downloadMb }),
             stringResource(R.string.guide_download_voice) to { SpeechModels.downloadRecommended(context) },
         ) { VoiceDownloadStatus() }
+        val shizukuRoute = CarSettings.shizukuAudio.collectAsState().value
         if (usbAudio) {
             Step(
                 c, projectMedia, false, stringResource(R.string.guide_audio_prompt_title).removeSuffix("."), done,
                 stringResource(R.string.guide_audio_prompt_body),
             ) {
                 CopyableCommand("adb shell appops set ${BuildConfig.APPLICATION_ID} PROJECT_MEDIA allow")
-                ShizukuGrantButton()
+                ShizukuGrantButton(required = shizukuRoute)
             }
             Step(
                 c, readable, false, stringResource(R.string.guide_readable_title).removeSuffix("."), done,
                 stringResource(R.string.guide_readable_body),
             ) {
                 CopyableCommand("adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS")
-                ShizukuGrantButton()
+                ShizukuGrantButton(required = shizukuRoute)
             }
         }
         Step(
