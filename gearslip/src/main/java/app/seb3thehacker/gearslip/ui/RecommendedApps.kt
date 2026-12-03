@@ -105,10 +105,24 @@ fun RecommendedAppsScreen(onBack: () -> Unit) {
     }
 }
 
-/** The list's entry in Settings, hidden for now. The setup guide always ends on the list. */
-internal const val SHOW_RECOMMENDED_APPS = false
-
 /** The same green as the launcher's "works" check. */
+/**
+ * The page a Works with Gearslip badge link opens, as in
+ * `https://twinksoftware.github.io/gearslip/works-with/?app=com.example`. Null for any other link,
+ * or one without a valid package name.
+ */
+@Composable
+internal fun rememberLinkedApp(uri: android.net.Uri?): PageApp? {
+    val context = LocalContext.current
+    return remember(uri) {
+        val pkg = uri?.takeIf { WorksWith.isBadgeLink(it) }?.getQueryParameter("app")
+            ?.takeIf { WorksWith.PACKAGE.matches(it) } ?: return@remember null
+        val listed = recommended.flatMap { (_, apps) -> apps }.firstOrNull { it.packageName == pkg }
+        val label = runCatching { context.packageManager.getApplicationInfo(pkg, 0).loadLabel(context.packageManager).toString() }.getOrNull()
+        PageApp(label ?: listed?.name ?: pkg, pkg, listed?.url, listed?.let { context.getString(it.about) })
+    }
+}
+
 internal val INSTALLED_GREEN = Color(0xFF43A047)
 
 /**
@@ -161,7 +175,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun AppRow(name: String, packageName: String, about: String?, onPage: () -> Unit, onGitHub: (() -> Unit)?) {
     val context = LocalContext.current
     val icon = remember(packageName) { installedIcon(context, packageName) }
-    val declares = remember(packageName) { WorksWith.declares(context.packageManager, packageName) }
+    val declares = remember(packageName) { WorksWith.declares(context, packageName) }
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onPage), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),

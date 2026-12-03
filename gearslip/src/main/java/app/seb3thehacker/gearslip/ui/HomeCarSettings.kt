@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.annotation.StringRes
@@ -363,7 +364,7 @@ private fun connectionSummary(context: android.content.Context): List<String> {
 /** One group of the car's settings, on a screen of its own. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit) {
+internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommendedApps: () -> Unit = {}) {
     androidx.compose.material3.Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -386,6 +387,14 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit) {
             // The bigger pieces each keep their own card: the car screen's size and the preview's,
             // and the two voice models with their downloads.
             when (group) {
+                CarGroup.APPS -> SettingsCard {
+                    SettingsRow(
+                        stringResource(R.string.recommended_title),
+                        Modifier.clickable(onClick = onOpenRecommendedApps),
+                        icon = androidx.compose.material.icons.Icons.Filled.Star,
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    )
+                }
                 CarGroup.SCREEN -> CarScreenSection()
                 CarGroup.SOUND -> {
                     CarAudioSection()

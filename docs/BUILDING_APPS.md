@@ -541,15 +541,25 @@ string resource for it.
 
 The flag is a label. Gearslip finds and runs your app the same way with or without it.
 
+A Gearslip app (see "Gearslip apps" above) needs no flag. Gearslip marks it on its own.
+
 ### In your README
 
-Add the badge:
+Add the badge. The wide one suits a download section or a website:
 
 ```markdown
-[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip.svg)](https://github.com/twinksoftware/gearslip)
+[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip-wide.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
 ```
 
-It matches the flat badges most READMEs already show.
+The flat one fits in a row of README badges:
+
+```markdown
+[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
+```
+
+Put your package name after `app=`. On a phone with Gearslip, the link opens your app's page in
+Gearslip. Anywhere else, it opens a web page about Gearslip.
+
 
 ---
 

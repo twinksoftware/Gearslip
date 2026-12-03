@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="54" viewBox="0 0 180 54" role="img" aria-label="Works with Gearslip">
+  <title>Works with Gearslip</title>
+  <rect x="0.5" y="0.5" width="179" height="53" rx="7.5" fill="#000" stroke="#A6A6A6"/>
+  <g transform="translate(12 8.5) scale(0.64) translate(-29.5 -25.5)">
+    <path fill="#fff" fill-rule="evenodd" d="M54 36.18 58.64 30.7 67.2 34.24 66.6 41.4 71.82 54 77.3 58.64 73.76 67.2 66.6 66.6 67.2 73.76 58.64 77.3 54 71.82 49.36 77.3 40.8 73.76 41.4 66.6 34.24 67.2 30.7 58.64 36.18 54 30.7 49.36 34.24 40.8 41.4 41.4 40.8 34.24 49.36 30.7ZM54 46.08A7.92 7.92 0 1 1 53.99 46.08Z"/>
+    <path fill="#C44545" d="M78.61 40.7 85.31 43.29 84.74 52.55 77.78 54.31Z"/>
+  </g>
+  <g fill="#fff" font-family="Helvetica Neue,Helvetica,Arial,DejaVu Sans,sans-serif" text-rendering="geometricPrecision">
+    <text x="58" y="19" font-size="10" letter-spacing="1" textLength="86">WORKS WITH</text>
+    <text x="57" y="42" font-size="24" font-weight="600" textLength="106">Gearslip</text>
+  </g>
+</svg>

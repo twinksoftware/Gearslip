@@ -91,7 +91,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenRecommendedApps: () -> Unit,
     onReplayTutorial: () -> Unit,
     atUsageNotes: Boolean = false,
 ) {
@@ -149,7 +148,6 @@ fun SettingsScreen(
                 LanguageRow()
             }
             if (ready(2)) ShizukuSection()
-            if (SHOW_RECOMMENDED_APPS && ready(6)) AppsSection(onOpenRecommendedApps)
             if (ready(7)) SettingsSection(
                 stringResource(R.string.settings_usage_notes),
                 Modifier.onGloballyPositioned { usageNotesY = it.positionInParent().y.toInt() },
@@ -404,18 +402,6 @@ private fun DebugSection() {
             Modifier.clickable { CarSettings.setDebugBadge(!badge) },
             subtitle = "Turn it off for screenshots",
             trailing = { Switch(checked = badge, onCheckedChange = null) },
-        )
-    }
-}
-
-@Composable
-private fun AppsSection(onOpenRecommendedApps: () -> Unit) {
-    SettingsSection(stringResource(R.string.settings_apps)) {
-        SettingsRow(
-            stringResource(R.string.recommended_title),
-            Modifier.clickable(onClick = onOpenRecommendedApps),
-            icon = Icons.Filled.Star,
-            trailing = { Arrow() },
         )
     }
 }

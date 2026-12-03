@@ -195,6 +195,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Works with Gearslip badge links open that app's page (WorksWith.isBadgeLink). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="twinksoftware.github.io" />
+                <data android:pathPrefix="/gearslip/works-with" />
+            </intent-filter>
+
         </activity>
 
         <!--

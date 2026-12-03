@@ -150,6 +150,9 @@ class GearslipActivity : ComponentActivity(), Projection {
     /** Android's one-time "Allow" for a car to connect by itself; see [WirelessAuto]. */
     private var approvingCar: String? = null
 
+    /** A Works with Gearslip badge link the phone opened; its app's page shows over Home. */
+    private val badgeLink = kotlinx.coroutines.flow.MutableStateFlow<Uri?>(null)
+
     /** Whether the phone showed Gearslip when the car's intent arrived; see [stepAside]. */
     private var shownOnPhone = false
     private var stepAsideOnVideo = false
@@ -222,6 +225,10 @@ class GearslipActivity : ComponentActivity(), Projection {
                         },
                         onKeepAsking = ::close,
                     )
+                }
+                val link by badgeLink.collectAsState()
+                app.seb3thehacker.gearslip.ui.rememberLinkedApp(link)?.let { page ->
+                    app.seb3thehacker.gearslip.ui.AppPage(page, onDismiss = { badgeLink.value = null })
                 }
                 val micNotice by micBlockedNotice.collectAsState()
                 if (micNotice) {
@@ -390,6 +397,10 @@ class GearslipActivity : ComponentActivity(), Projection {
     }
 
     private fun handleIntent(intent: Intent?) {
+        intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && app.seb3thehacker.gearslip.ui.WorksWith.isBadgeLink(it) }?.let {
+            badgeLink.value = it
+            return
+        }
         // Debug builds only: opens the audio choice for a look, without turning down a real prompt.
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("show_audio_choice", false) == true) offerBluetooth.value = true
         if (intent?.action == app.seb3thehacker.gearslip.wireless.WirelessAuto.ACTION_CAR_NEARBY) {

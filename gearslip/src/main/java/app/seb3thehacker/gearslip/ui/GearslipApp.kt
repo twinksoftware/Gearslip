@@ -75,7 +75,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     var carGroupFromIntro by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
-            Screen.RECOMMENDED_APPS -> Screen.SETTINGS
+            Screen.RECOMMENDED_APPS -> Screen.CAR_GROUP
             // The same place their own back arrows go: Home or Settings, whichever opened them.
             Screen.HELP, Screen.WHATS_NEW, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
             Screen.CAR_GROUP -> if (carGroupFromIntro) Screen.INTRO else Screen.HOME
@@ -148,16 +148,19 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onDone = { screen = Screen.HOME },
                     onOpenCarGroup = { carGroup = it; carGroupFromIntro = true; screen = Screen.CAR_GROUP },
                 )
-                Screen.CAR_GROUP -> CarGroupScreen(carGroup, onBack = { screen = if (carGroupFromIntro) Screen.INTRO else Screen.HOME })
+                Screen.CAR_GROUP -> CarGroupScreen(
+                    carGroup,
+                    onBack = { screen = if (carGroupFromIntro) Screen.INTRO else Screen.HOME },
+                    onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
+                )
                 Screen.WHATS_NEW -> WhatsNewScreen(onBack = { screen = backTo })
                 Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
                 Screen.SETTINGS -> SettingsScreen(
                     onBack = { screen = Screen.HOME },
-                    onOpenRecommendedApps = { settingsAtUsageNotes = false; screen = Screen.RECOMMENDED_APPS },
                     onReplayTutorial = { screen = Screen.SETUP_GUIDE },
                     atUsageNotes = settingsAtUsageNotes,
                 )
-                Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.SETTINGS })
+                Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
                 Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })
                 Screen.CAR_PREVIEW -> CarPreviewScreen(onBack = { screen = backTo })
                 Screen.HELP -> HelpScreen(
