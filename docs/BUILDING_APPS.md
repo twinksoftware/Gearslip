@@ -547,11 +547,15 @@ A Gearslip app (see "Gearslip apps" above) needs no flag. Gearslip marks it on i
 
 Add the badge. The wide one suits a download section or a website:
 
+[![Works with Gearslip](badge/works-with-gearslip-wide.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
+
 ```markdown
 [![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip-wide.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
 ```
 
 The flat one fits in a row of README badges:
+
+[![Works with Gearslip](badge/works-with-gearslip.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
 
 ```markdown
 [![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
