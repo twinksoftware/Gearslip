@@ -1475,7 +1475,7 @@ class GearslipRunner(
         smoothWindows = 0
         lastCut = null
         decoderBound = false
-        adaptiveVideo = CarSettings.experimentalFeaturesEnabled.value && CarSettings.adaptiveVideoEnabled.value
+        adaptiveVideo = CarSettings.adaptiveVideoEnabled.value
         if (adaptiveVideo) log.i("video: adaptive bitrate on (experimental)")
         // Paced, the FrameStretcher below holds each picture until the car has room and repeats a
         // still screen's last one, so the encoder does neither. Without a stretcher it must.

@@ -1,0 +1,595 @@
+package app.seb3thehacker.gearslip.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import app.seb3thehacker.gearslip.car.CarSettings
+import app.seb3thehacker.gearslip.car.CarWallpaper
+import app.seb3thehacker.gearslip.car.VideoQuality
+import app.seb3thehacker.gearslip.update.UpdateChecker
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * The release intro: a short tour of what changed, played from a card on Home. It never runs on
+ * its own. The card stays on Home until the driver hides it, and hiding lasts for this release.
+ */
+object Intro {
+    private const val PREFS = "intro"
+    private const val KEY_HIDDEN = "hidden_release"
+
+    /** The release this intro is about. A later release with its own intro shows the card again. */
+    const val release: String = "0.5"
+
+    private val hiddenFlow = MutableStateFlow(false)
+    val hidden: StateFlow<Boolean> = hiddenFlow
+
+    fun init(context: Context) {
+        hiddenFlow.value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_HIDDEN, null) == release
+    }
+
+    fun hide(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_HIDDEN, release).apply()
+        hiddenFlow.value = true
+    }
+}
+
+private enum class IntroStep { WELCOME, VOICE, WALLPAPER, SOUND, CALLS, PICTURE, HOME, UPDATES, WORKS, DONE }
+
+/** Pages the people behind the app suggest, tagged so they read as optional. */
+private val suggested = setOf(IntroStep.PICTURE, IntroStep.HOME)
+
+private val Rise = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+
+/** Sizes and tones for one page; every size is a share of the screen's width, as in the mockup. */
+private class Ui(
+    val c: IntroColors, val width: Dp, val density: Density,
+    val tone: Color, val onTone: Color, val card: Color,
+) {
+    fun cq(n: Float): Dp = width * (n / 100f)
+    fun sp(n: Float): TextUnit = with(density) { cq(n).toSp() }
+}
+
+@Composable
+fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, onOpenCarGroup: (CarGroup) -> Unit) {
+    val c = introColors()
+    val m = MaterialTheme.colorScheme
+    val steps = remember { IntroStep.entries.toList() }
+    // Held by the caller, so a trip to Settings from a page comes back to that page.
+    val step = steps[index.coerceIn(0, steps.lastIndex)]
+    BackHandler { if (index > 0) onIndexChange(index - 1) else onDone() }
+
+    // Page tones go round the phone's own container colours.
+    val tones = listOf(c.primaryC to c.onPrimaryC, c.secondaryC to c.onSecondaryC, c.tertiaryC to c.onTertiaryC)
+    val (tone, onTone) = tones[index % tones.size]
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+        val ui = Ui(c, maxWidth, LocalDensity.current, tone, onTone, m.surfaceVariant)
+        with(ui) {
+            Column(Modifier.fillMaxSize().padding(horizontal = cq(6f))) {
+                Spacer(Modifier.height(cq(3f)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Skip", color = c.primary, style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.clip(CircleShape).clickable(onClick = onDone).padding(horizontal = cq(3.2f), vertical = cq(2.4f)),
+                    )
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (step) {
+                        IntroStep.WELCOME -> Welcome()
+                        IntroStep.VOICE -> Page(step, null, "Voice", "Bring your own AI.",
+                            "Ask the car anything. Gearslip runs its own commands and passes every other question to a chat model you host, such as Ollama.") {
+                            VoiceCard { onOpenCarGroup(CarGroup.SOUND) }
+                        }
+                        IntroStep.WALLPAPER -> Page(step, Icons.Filled.AccountBox, "Wallpaper", "A wallpaper for your apps.",
+                            "Pick a photo from your phone to sit behind the car's app grid.") { WallpaperCard() }
+                        IntroStep.SOUND -> Page(step, Icons.Filled.PlayArrow, "Sound", "Pick how music reaches the car.",
+                            "Each car remembers its own choice, so your car and a rental can differ.") { SoundCard() }
+                        IntroStep.CALLS -> Page(step, Icons.Filled.Call, "Calls", "Your people, one tap away.",
+                            "Up to eight favourites sit at the top of the car's Phone app. Calls also ring on the car when another app screens them.") { CallsCard() }
+                        IntroStep.PICTURE -> Page(step, Icons.Filled.Search, "Picture", "Sharper picture, cooler phone.",
+                            "The car now gets its sharpest size, up to 1080p. When your phone runs hot, Gearslip lowers the quality until it cools.") { PictureCard() }
+                        IntroStep.HOME -> Page(step, Icons.Filled.Home, "Home", "Settings live on Home now.",
+                            "Car settings, the car preview, help, and logs are rows on Home. Setup fits on one checklist.") { HomeCard() }
+                        IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "Updates", "You decide when Gearslip updates.",
+                            "Nothing installs until you say so. Pick how you want to hear about new versions.") { UpdatesCard() }
+                        IntroStep.WORKS -> Page(step, Icons.Filled.Star, "Coming soon", "Apps made for the car.",
+                            "Apps built for Gearslip will carry this badge, so you can tell at a glance which ones work in the car.") { WorksCard() }
+                        IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Let's drive.",
+                            "Everything you picked here can change later on Home. The full list of changes is under What's new in General.") { DoneCard() }
+                    }
+                }
+                Spacer(Modifier.height(cq(3f)))
+                Dots(c, steps.size, index, ui::cq, Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(cq(2.4f)))
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(cq(2f)), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${index + 1} of ${steps.size}", color = c.onVariant, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.SemiBold))
+                    if (step in suggested) Chip("Suggested", tone, onTone)
+                }
+                Spacer(Modifier.height(cq(3.4f)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(cq(3f))) {
+                    if (index > 0) {
+                        Text(
+                            "Back", color = c.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.weight(1f).clip(CircleShape).border(BorderStroke(1.5.dp, c.outline), CircleShape)
+                                .clickable { onIndexChange(index - 1) }.padding(vertical = cq(3.8f)),
+                        )
+                    }
+                    Text(
+                        if (index == steps.lastIndex) "Start" else "Next", color = c.onPrimary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.weight(1f).clip(CircleShape).background(c.primary)
+                            .clickable { if (index < steps.lastIndex) onIndexChange(index + 1) else onDone() }
+                            .padding(vertical = cq(3.8f)),
+                    )
+                }
+                Spacer(Modifier.height(cq(5f)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Ui.Chip(text: String, bg: Color, fg: Color) {
+    Text(
+        text, color = fg, style = TextStyle(fontSize = sp(3f), fontWeight = FontWeight.Bold),
+        modifier = Modifier.clip(RoundedCornerShape(cq(2.4f))).background(bg).padding(horizontal = cq(2.4f), vertical = cq(.6f)),
+    )
+}
+
+/** One page: the badge and label, a headline, a line of words, and the real setting pinned at the bottom. */
+@Composable
+private fun Ui.Page(
+    key: Any, icon: ImageVector?, label: String, title: String, body: String,
+    content: @Composable () -> Unit,
+) {
+    val spin by rememberInfiniteTransition(label = "spin").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "spin",
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
+        Row(Modifier.up(entrance(key, 0, 500), cq(5f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(cq(24f)).pop(entrance(key, 50, 800)), contentAlignment = Alignment.Center) {
+                Cookie(tone, Modifier.fillMaxSize().graphicsLayer { rotationZ = spin })
+                if (icon != null) Icon(icon, null, tint = onTone, modifier = Modifier.size(cq(11.5f)))
+                else MicBadge()
+            }
+            Text(label.uppercase(), color = c.onVariant, style = TextStyle(fontSize = sp(4.8f), fontWeight = FontWeight.Bold, letterSpacing = sp(.25f)))
+        }
+        Text(
+            title, color = c.onSurface,
+            style = TextStyle(fontSize = sp(9.4f), fontWeight = FontWeight.Black, letterSpacing = sp(-.3f), lineHeight = sp(9.6f)),
+            modifier = Modifier.up(entrance(key, 120, 600), cq(5f)),
+        )
+        Text(
+            body, color = c.onVariant, style = TextStyle(fontSize = sp(4f), lineHeight = sp(5.7f)),
+            modifier = Modifier.up(entrance(key, 220, 600), cq(5f)),
+        )
+        Spacer(Modifier.height(cq(1f)))
+        Column(
+            Modifier.fillMaxWidth().up(entrance(key, 320, 600), cq(5f)).clip(RoundedCornerShape(cq(7f))).background(card).padding(cq(4.2f)),
+            verticalArrangement = Arrangement.spacedBy(cq(3f)),
+        ) { content() }
+        Spacer(Modifier.height(cq(2f)))
+    }
+}
+
+@Composable
+private fun Ui.MicBadge() = Box(Modifier.size(cq(12.5f))) { MicIcon(onTone) }
+
+@Composable
+private fun Ui.Label(title: String, note: String?, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(cq(.5f))) {
+            Text(title, color = c.onSurface, style = TextStyle(fontSize = sp(3.9f), fontWeight = FontWeight.Medium))
+            if (note != null) Text(note, color = c.onVariant, style = TextStyle(fontSize = sp(3.15f), lineHeight = sp(4.3f)))
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun Ui.SwitchRow(title: String, note: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+    Label(title, note) { Switch(checked = on, onCheckedChange = onChange) }
+}
+
+/** A row of pills, one lit. */
+@Composable
+private fun <T> Ui.Pills(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(CircleShape).border(BorderStroke(1.dp, c.outline), CircleShape)) {
+        options.forEach { (value, text) ->
+            val on = value == selected
+            Text(
+                text, color = if (on) onTone else c.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.weight(1f).background(if (on) tone else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { onSelect(value) }.padding(vertical = cq(2.2f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Ui.Option(selected: Boolean, title: String, body: String, tag: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(cq(5f)))
+            .background(if (selected) tone else c.surface)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(cq(3f)),
+        horizontalArrangement = Arrangement.spacedBy(cq(2f)), verticalAlignment = Alignment.Top,
+    ) {
+        RadioButton(selected, onClick = null, modifier = Modifier.padding(top = cq(.6f)))
+        Column(verticalArrangement = Arrangement.spacedBy(cq(.6f))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(cq(2f)), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = if (selected) onTone else c.onSurface, style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f, fill = false))
+                if (tag != null) Chip(tag, if (selected) c.surface else tone, if (selected) c.onSurface else onTone)
+            }
+            Text(body, color = if (selected) onTone else c.onVariant, style = TextStyle(fontSize = sp(3.15f), lineHeight = sp(4.3f)))
+        }
+    }
+}
+
+@Composable
+private fun Ui.Bubble(text: String, mine: Boolean, key: Any, delay: Int, extra: String? = null) {
+    Box(Modifier.fillMaxWidth().up(entrance(key, delay, 450), cq(4f)), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+        Column(
+            Modifier.fillMaxWidth(.82f).clip(RoundedCornerShape(cq(4f))).background(if (mine) tone else c.surface).padding(horizontal = cq(3.2f), vertical = cq(2f)),
+        ) {
+            Text(text, color = if (mine) onTone else c.onSurface, style = TextStyle(fontSize = sp(3.4f), lineHeight = sp(4.5f)))
+            if (extra != null) Text(extra, color = c.onVariant, style = TextStyle(fontSize = sp(2.7f)))
+        }
+    }
+}
+
+@Composable
+private fun Ui.Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(c.outline.copy(alpha = .35f)))
+
+@Composable
+private fun Ui.OutlineButton(text: String, onClick: () -> Unit) {
+    Text(
+        text, color = c.primary, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.clip(CircleShape).border(BorderStroke(1.dp, c.outline), CircleShape).clickable(onClick = onClick)
+            .padding(horizontal = cq(3.6f), vertical = cq(1.8f)),
+    )
+}
+
+@Composable
+private fun Ui.VoiceCard(onSetUp: () -> Unit) {
+    val speech by CarSettings.speechServer.collectAsState()
+    val ai by CarSettings.aiServer.collectAsState()
+    Bubble("“How long should I boil an egg?”", true, "voice", 400)
+    Bubble("About ten minutes for hard-boiled.", false, "voice", 1100, extra = "Your server answered. Gearslip reads it aloud.")
+    Rule()
+    Label(
+        "Hearing you", "Your phone turns speech into text. A server such as whisper.cpp can do it instead.",
+    ) { Chip(if (speech.on) "Your server" else "Phone", tone, onTone) }
+    Label(
+        "Answering you", "A chat server such as Ollama. It gets only what you said, and nothing goes to us.",
+    ) { Chip(if (ai.on) "On" else "Off", if (ai.on) tone else c.surface, if (ai.on) onTone else c.onVariant) }
+    OutlineButton("Set up in Settings", onSetUp)
+}
+
+@Composable
+private fun Ui.WallpaperCard() {
+    val context = LocalContext.current
+    remember(context) { CarWallpaper.init(context) }
+    val mode by CarWallpaper.mode.collectAsState()
+    val same by CarWallpaper.samePhoto.collectAsState()
+    val version by CarWallpaper.photos.collectAsState()
+    Label("Wallpaper", null) {}
+    Pills(
+        listOf(CarWallpaper.Mode.OFF to "Off", CarWallpaper.Mode.PHOTO to "Photo"),
+        if (mode == CarWallpaper.Mode.PHOTO) mode else CarWallpaper.Mode.OFF,
+    ) { CarWallpaper.setMode(context, it) }
+    if (mode == CarWallpaper.Mode.PHOTO) {
+        SwitchRow(
+            "One photo for day and night",
+            if (same) "Turn this off to pick a second photo for when the car's screen is dark." else "The car switches photos with its light and dark mode.",
+            same,
+        ) { CarWallpaper.setSamePhoto(context, it) }
+        PhotoPick(if (same) "Choose photo" else "Day photo", false, version)
+        if (!same) PhotoPick("Night photo", true, version)
+    } else {
+        Text("The app grid keeps the car's plain background.", color = c.onVariant, style = TextStyle(fontSize = sp(3.15f)))
+    }
+}
+
+@Composable
+private fun Ui.PhotoPick(label: String, dark: Boolean, version: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val chosen = remember(version, dark) { CarWallpaper.hasPhoto(context, dark) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch(Dispatchers.IO) { CarWallpaper.savePhoto(context, uri, dark) }
+    }
+    Label(label, if (chosen) "Picked" else "None picked yet") {
+        OutlineButton(if (chosen) "Change" else "Pick") {
+            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+}
+
+@Composable
+private fun Ui.SoundCard() {
+    val pipe by CarSettings.pipeAudio.collectAsState()
+    val shizuku by CarSettings.shizukuAudio.collectAsState()
+    val route = CarSettings.audioRoute(pipe, shizuku)
+    Column(verticalArrangement = Arrangement.spacedBy(cq(2f))) {
+        Option(route == CarSettings.AudioRoute.BLUETOOTH, "Bluetooth", "Always works, and Android never asks.") { CarSettings.setAudioRoute(CarSettings.AudioRoute.BLUETOOTH) }
+        Option(
+            route == CarSettings.AudioRoute.GEARSLIP, "Through Gearslip",
+            "Sound goes over the same cable or Wi-Fi as the picture. Android asks to share the screen each drive.",
+        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.GEARSLIP) }
+        Option(
+            route == CarSettings.AudioRoute.SHIZUKU, "Through Gearslip with Shizuku",
+            "No question each drive, and your map app's voice comes through too. The free Shizuku app has to be running.", tag = "Optional",
+        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU) }
+    }
+}
+
+@Composable
+private fun Ui.CallsCard() {
+    Row(horizontalArrangement = Arrangement.spacedBy(cq(2f))) {
+        listOf("M", "JD", "K", "Al", "R").forEachIndexed { i, name ->
+            Box(
+                Modifier.size(cq(9.4f)).pop(entrance("calls$i", 150 + i * 100, 500)).clip(CircleShape).background(tone),
+                contentAlignment = Alignment.Center,
+            ) { Text(name, color = onTone, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.Bold)) }
+        }
+        Box(
+            Modifier.size(cq(9.4f)).border(BorderStroke(1.5.dp, c.outline), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Add, null, tint = c.onVariant, modifier = Modifier.size(cq(4.6f))) }
+    }
+    Label("Add favourites", "You pick each number, so Gearslip never reads your contacts.") { Chip("Up to 8", tone, onTone) }
+}
+
+@Composable
+private fun Ui.PictureCard() {
+    val quality by CarSettings.videoQuality.collectAsState()
+    val adaptive by CarSettings.adaptiveVideoEnabled.collectAsState()
+    Label("Video quality", null)
+    Pills(
+        listOf(VideoQuality.LIGHT to "Light", VideoQuality.STANDARD to "Standard", VideoQuality.HIGH to "High"),
+        quality,
+    ) { CarSettings.setVideoQuality(it) }
+    Text(
+        when (quality) {
+            VideoQuality.LIGHT -> "720p at 30 fps with a lower bitrate. Kind to phones that run hot."
+            VideoQuality.STANDARD -> "The car's sharpest size, up to 1080p, at 60 fps over a cable."
+            VideoQuality.HIGH -> "The largest size the car offers, up to 4K, at 60 fps."
+        },
+        color = c.onVariant, style = TextStyle(fontSize = sp(3.15f), lineHeight = sp(4.3f)),
+    )
+    Rule()
+    Label(
+        "Change quality while driving",
+        "Lowers the picture when the car or its Wi-Fi can't keep up, and raises it again once it can. Applies on the next connection.",
+    ) { Chip("Experimental", tone, onTone) }
+    SwitchRow("Turn it on", null, adaptive) { CarSettings.setAdaptiveVideoEnabled(it) }
+}
+
+@Composable
+private fun Ui.HomeCard() {
+    val rows = listOf(
+        Icons.Filled.Settings to "Car settings", Icons.Filled.PlayArrow to "Sound and voice", Icons.Filled.Search to "Car preview",
+        Icons.Filled.Info to "Help", Icons.AutoMirrored.Filled.List to "Logs",
+    )
+    rows.forEachIndexed { i, (icon, text) ->
+        Row(Modifier.up(entrance("home$i", 150 + i * 80, 450), cq(4f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = c.primary, modifier = Modifier.size(cq(5.6f)))
+            Text(text, color = c.onSurface, style = TextStyle(fontSize = sp(3.7f)))
+        }
+    }
+}
+
+@Composable
+private fun Ui.UpdatesCard() {
+    val context = LocalContext.current
+    var auto by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
+    Column(verticalArrangement = Arrangement.spacedBy(cq(2f))) {
+        Option(!auto, "Tell me first", "A notification says a new version is ready. You install it when you choose.") {
+            auto = false; UpdateChecker.setSilentEnabled(context, false); UpdateChecker.setAutoCheckEnabled(context, true)
+        }
+        Option(auto, "Install automatically", "Gearslip installs a new version on Wi-Fi, with no car connected, after it passes every check below.") {
+            auto = true; UpdateChecker.setSilentEnabled(context, true); UpdateChecker.setAutoCheckEnabled(context, true)
+        }
+    }
+    listOf(
+        "It downloads only from Gearslip's GitHub releases.",
+        "It must match what GitHub lists for that release.",
+        "Each release is built and signed in a locked release environment, after review.",
+    ).forEachIndexed { i, line ->
+        Text("•  $line", color = c.onVariant, style = TextStyle(fontSize = sp(3.1f), lineHeight = sp(4.3f)), modifier = Modifier.up(entrance("trust$i", 300 + i * 150, 450), cq(3f)))
+    }
+}
+
+@Composable
+private fun Ui.WorksCard() {
+    Row(horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(CircleShape).background(tone).padding(start = cq(2f), end = cq(3.4f), top = cq(1.6f), bottom = cq(1.6f)),
+            horizontalArrangement = Arrangement.spacedBy(cq(1.6f)), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Star, null, tint = onTone, modifier = Modifier.size(cq(5f)))
+            Text("Works with Gearslip", color = onTone, style = TextStyle(fontSize = sp(3.6f), fontWeight = FontWeight.Bold))
+        }
+    }
+}
+
+@Composable
+private fun Ui.DoneCard() {
+    Label("What's new", "Every change in 0.5, and in each release before it.") { Chip("General", tone, onTone) }
+}
+
+// The welcome page: a big spinning cookie, a tilted ticker, the version, and a burst of confetti.
+
+@Composable
+private fun Ui.Welcome() {
+    val key = IntroStep.WELCOME
+    val spin by rememberInfiniteTransition(label = "spin").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "spin",
+    )
+    val scroll by rememberInfiniteTransition(label = "ticker").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(20_000, easing = LinearEasing)), label = "ticker",
+    )
+    val enter = entrance(key, 400, 800)
+    Box(Modifier.fillMaxSize()) {
+        Cookie(c.primaryC, Modifier.size(cq(118f)).offset(x = cq(28f), y = -cq(18f)).align(Alignment.TopEnd).graphicsLayer { rotationZ = spin; alpha = .9f })
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(top = cq(18f)).fillMaxWidth()
+                .graphicsLayer {
+                    rotationZ = 3f; scaleX = 1.2f
+                    val e = Rise.transform(enter)
+                    alpha = e; translationX = (1 - e) * -cq(30f).toPx()
+                }
+                .background(c.secondaryC).padding(vertical = cq(2.6f)),
+        ) {
+            Text(
+                "YOUR CAR, YOUR RULES ✦ OPEN SOURCE ✦ NO ACCOUNT ✦ ".repeat(4),
+                color = c.onSecondaryC, maxLines = 1, softWrap = false,
+                style = TextStyle(fontSize = sp(5f), fontWeight = FontWeight.ExtraBold),
+                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
+                    .graphicsLayer { translationX = -(size.width / 2f) * scroll },
+            )
+        }
+        Column(Modifier.align(Alignment.CenterStart).padding(top = cq(30f))) {
+            Text("Welcome to", color = c.onVariant, style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold), modifier = Modifier.up(entrance(key, 100), cq(7f)))
+            Text(
+                Intro.release, color = c.primary,
+                style = TextStyle(fontSize = sp(44f), fontWeight = FontWeight.Black, letterSpacing = sp(-2.4f), lineHeight = sp(38f)),
+                modifier = Modifier.offset(x = -cq(1.5f)).pop(entrance(key, 250, 900)),
+            )
+            Text(
+                "alpha · your car, your rules", color = c.onTertiaryC,
+                style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(top = cq(3f)).up(entrance(key, 700), cq(7f))
+                    .clip(CircleShape).background(c.tertiaryC).padding(horizontal = cq(4f), vertical = cq(1.8f)),
+            )
+            Text(
+                "A few pages on what's new, with the settings you might want to change. Skip whenever you like.",
+                color = c.onVariant, style = TextStyle(fontSize = sp(4.1f), lineHeight = sp(5.8f)),
+                modifier = Modifier.padding(top = cq(4f)).fillMaxWidth(.85f).up(entrance(key, 850), cq(5f)),
+            )
+        }
+        Confetti(key, Modifier.fillMaxSize())
+    }
+}
+
+/** Material shapes thrown once from behind the version number. */
+@Composable
+private fun Ui.Confetti(key: Any, modifier: Modifier) {
+    val p = entrance(key, 450, 1300)
+    val bits = remember {
+        val r = Random(7)
+        List(22) { i ->
+            val a = i / 22f * 2 * PI.toFloat() + r.nextFloat() * .4f
+            val d = 30f + r.nextFloat() * 45f
+            Triple(Offset(cos(a) * d, sin(a) * d * 1.2f), r.nextInt(-270, 270).toFloat(), i)
+        }
+    }
+    if (p <= 0f || p >= 1f) return
+    val tones = listOf(c.primary, c.primaryC, c.tertiaryC, c.secondaryC)
+    Canvas(modifier) {
+        val unit = size.width / 100f
+        val e = CubicBezierEasing(.15f, .7f, .3f, 1f).transform(p)
+        val alpha = if (p < .7f) 1f else 1f - (p - .7f) / .3f
+        val origin = Offset(size.width * .3f, size.height * .55f)
+        bits.forEach { (d, spin, i) ->
+            val at = origin + Offset(d.x * unit * e, d.y * unit * e)
+            val s = 3.6f * unit * (.3f + .7f * e)
+            rotate(spin * e, at) {
+                val color = tones[i % 4].copy(alpha = alpha)
+                when (i % 3) {
+                    0 -> drawCircle(color, s / 2, at)
+                    1 -> drawRoundRect(color, at - Offset(s / 2, s / 2), Size(s, s), androidx.compose.ui.geometry.CornerRadius(unit))
+                    else -> drawRoundRect(color, at - Offset(s / 2, s / 4), Size(s, s / 2), androidx.compose.ui.geometry.CornerRadius(s / 4))
+                }
+            }
+        }
+    }
+}

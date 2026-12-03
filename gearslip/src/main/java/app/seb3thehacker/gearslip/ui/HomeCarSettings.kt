@@ -602,6 +602,15 @@ private fun GroupRows(group: CarGroup) {
                     CarSettings::setAdaptiveVideoEnabled,
                     note = stringResource(R.string.car_adaptive_video_note),
                 )
+            } else if (adaptiveVideo) {
+                // Turned on from the intro without the experimental switch: still there to turn off.
+                SettingsDivider()
+                Toggle(
+                    stringResource(R.string.car_adaptive_video),
+                    adaptiveVideo,
+                    CarSettings::setAdaptiveVideoEnabled,
+                    note = stringResource(R.string.car_adaptive_video_note),
+                )
             }
         }
     }
@@ -882,6 +891,7 @@ private fun WallpaperRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.remember(context) { app.seb3thehacker.gearslip.car.CarWallpaper.init(context) }
     val mode by app.seb3thehacker.gearslip.car.CarWallpaper.mode.collectAsState()
+    val samePhoto by app.seb3thehacker.gearslip.car.CarWallpaper.samePhoto.collectAsState()
     Choice(
         stringResource(R.string.car_wallpaper),
         listOf(
@@ -901,14 +911,22 @@ private fun WallpaperRows() {
     )
     if (mode == app.seb3thehacker.gearslip.car.CarWallpaper.Mode.PHOTO) {
         SettingsDivider()
-        WallpaperPhotoRow(dark = false)
+        Toggle(
+            stringResource(R.string.car_wallpaper_same), samePhoto,
+            { app.seb3thehacker.gearslip.car.CarWallpaper.setSamePhoto(context, it) },
+            note = stringResource(R.string.car_wallpaper_same_note),
+        )
         SettingsDivider()
-        WallpaperPhotoRow(dark = true)
+        WallpaperPhotoRow(dark = false, single = samePhoto)
+        if (!samePhoto) {
+            SettingsDivider()
+            WallpaperPhotoRow(dark = true, single = false)
+        }
     }
 }
 
 @Composable
-private fun WallpaperPhotoRow(dark: Boolean) {
+private fun WallpaperPhotoRow(dark: Boolean, single: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val version by app.seb3thehacker.gearslip.car.CarWallpaper.photos.collectAsState()
@@ -921,7 +939,7 @@ private fun WallpaperPhotoRow(dark: Boolean) {
         }
     }
     SettingsRow(
-        stringResource(if (dark) R.string.car_wallpaper_dark else R.string.car_wallpaper_light),
+        stringResource(if (single) R.string.car_wallpaper_single else if (dark) R.string.car_wallpaper_dark else R.string.car_wallpaper_light),
         Modifier.clickable {
             pick.launch(
                 androidx.activity.result.PickVisualMediaRequest(

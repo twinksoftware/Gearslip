@@ -43,7 +43,7 @@ import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.stats.UsageStats
 
-private enum class Screen { HOME, LOGS, SETTINGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, WHATS_NEW, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES }
+private enum class Screen { HOME, LOGS, SETTINGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, WHATS_NEW, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES, INTRO }
 
 /** Three screens and a back stack of depth one: no navigation library needed. */
 @Composable
@@ -70,11 +70,15 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     var backTo by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     // Which of the car's setting groups Home opened.
     var carGroup by rememberSaveable { mutableStateOf(CarGroup.SCREEN) }
+    // The intro's page, kept here so Settings opened from one of its pages comes back to it.
+    var introPage by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var carGroupFromIntro by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
             Screen.RECOMMENDED_APPS -> Screen.SETTINGS
             // The same place their own back arrows go: Home or Settings, whichever opened them.
             Screen.HELP, Screen.WHATS_NEW, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
+            Screen.CAR_GROUP -> if (carGroupFromIntro) Screen.INTRO else Screen.HOME
             Screen.CERT_SETUP -> if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
             else -> Screen.HOME
         }
@@ -82,7 +86,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
 
     // Home stays upright; every other screen turns with the phone.
     LaunchedEffect(screen) {
-        (context as? Activity)?.requestedOrientation = if (screen == Screen.HOME) {
+        (context as? Activity)?.requestedOrientation = if (screen == Screen.HOME || screen == Screen.INTRO) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -128,16 +132,23 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onOpenUsageNotes = { settingsAtUsageNotes = true; screen = Screen.SETTINGS },
                     onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
                     onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
+                    onOpenIntro = { introPage = 0; screen = Screen.INTRO },
                     onDisconnect = onDisconnect,
                     onOpenCarGroup = {
                         if (it == CarGroup.PLACES) {
                             screen = Screen.SAVED_PLACES
                         } else {
-                            carGroup = it; screen = Screen.CAR_GROUP
+                            carGroup = it; carGroupFromIntro = false; screen = Screen.CAR_GROUP
                         }
                     },
                 )
-                Screen.CAR_GROUP -> CarGroupScreen(carGroup, onBack = { screen = Screen.HOME })
+                Screen.INTRO -> IntroScreen(
+                    index = introPage,
+                    onIndexChange = { introPage = it },
+                    onDone = { screen = Screen.HOME },
+                    onOpenCarGroup = { carGroup = it; carGroupFromIntro = true; screen = Screen.CAR_GROUP },
+                )
+                Screen.CAR_GROUP -> CarGroupScreen(carGroup, onBack = { screen = if (carGroupFromIntro) Screen.INTRO else Screen.HOME })
                 Screen.WHATS_NEW -> WhatsNewScreen(onBack = { screen = backTo })
                 Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
                 Screen.SETTINGS -> SettingsScreen(

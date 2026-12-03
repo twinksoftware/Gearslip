@@ -279,6 +279,12 @@
     <string name="carset_fit_needs_car">Connect to a car to save this fit for it.</string>
     <string name="car_vehicle_data">Vehicle data</string>
     <string name="car_vehicle_data_note">Adds a Vehicle data tile: a live dump of the car\'s sensors. The field names are guesses until you\'ve watched one change.</string>
+    <string name="car_wallpaper_same">One photo for day and night</string>
+    <string name="car_wallpaper_same_note">Turn this off to pick a second photo for when the car\'s screen is dark.</string>
+    <string name="car_wallpaper_single">Photo</string>
+    <string name="home_intro_title">What\'s new in 0.5</string>
+    <string name="home_intro_sub">A short tour of the changes, with the settings worth a look</string>
+    <string name="home_intro_hide">Hide</string>
     <string name="car_adaptive_video">Adaptive video quality</string>
     <string name="car_adaptive_video_note">Lowers the picture\'s quality when the car or its Wi-Fi can\'t keep up, and raises it again once it can. Applies on the next connection.</string>
     <string name="web_page_note">Shown by the Browser app in the car. Empty opens the start page with your bookmarks. Applies on the next connection.</string>

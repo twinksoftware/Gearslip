@@ -401,9 +401,8 @@ private fun AppsWallpaper() {
             val version by CarWallpaper.photos.collectAsState()
             val photo by androidx.compose.runtime.produceState<ImageBitmap?>(null, dark, version) {
                 value = withContext(Dispatchers.IO) {
-                    // The other mode's photo stands in when only one has been picked.
-                    val file = CarWallpaper.file(context, dark).takeIf { it.isFile } ?: CarWallpaper.file(context, !dark)
-                    if (file.isFile) android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null
+                    // One photo for both modes, or each mode's own, with the other standing in when only one exists.
+                    CarWallpaper.shown(context, dark)?.let { android.graphics.BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
                 }
             }
             photo?.let {

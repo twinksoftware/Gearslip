@@ -25,6 +25,7 @@ object CarWallpaper {
     private const val KEY_MODE = "car_wallpaper"
     private const val LIGHT = "wallpaper-light.jpg"
     private const val DARK = "wallpaper-dark.jpg"
+    private const val KEY_SAME = "car_wallpaper_same"
 
     /** Wide enough for the biggest car screens Gearslip has seen, without keeping a 50 MP photo. */
     private const val MAX_SIDE = 1920
@@ -36,12 +37,30 @@ object CarWallpaper {
     private val photosFlow = MutableStateFlow(0)
     val photos: StateFlow<Int> = photosFlow
 
+    /** One photo for the car's light and dark mode, or one for each. */
+    private val sameFlow = MutableStateFlow(true)
+    val samePhoto: StateFlow<Boolean> = sameFlow
+
     @Volatile private var loaded = false
 
     fun init(context: Context) {
         if (loaded) return
         loaded = true
         modeFlow.value = runCatching { Mode.valueOf(AppSettings.getString(context, KEY_MODE, Mode.OFF.name)) }.getOrDefault(Mode.OFF)
+        // Anyone who already picked a dark photo keeps two; everyone else starts with one.
+        sameFlow.value = AppSettings.getString(context, KEY_SAME, (!file(context, true).isFile).toString()) == "true"
+    }
+
+    fun setSamePhoto(context: Context, on: Boolean) {
+        sameFlow.value = on
+        AppSettings.putString(context, KEY_SAME, on.toString())
+        photosFlow.value++
+    }
+
+    /** The photo to draw for the car's light or dark mode, or null when none was picked. */
+    fun shown(context: Context, dark: Boolean): File? {
+        val order = if (sameFlow.value) listOf(false, true) else listOf(dark, !dark)
+        return order.map { file(context, it) }.firstOrNull { it.isFile }
     }
 
     fun setMode(context: Context, mode: Mode) {

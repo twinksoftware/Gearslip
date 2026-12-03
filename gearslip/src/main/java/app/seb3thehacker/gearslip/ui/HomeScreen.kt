@@ -79,6 +79,7 @@ fun HomeScreen(
     onOpenUsageNotes: () -> Unit,
     onOpenCarPreview: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenIntro: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
 ) {
@@ -119,6 +120,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(16.dp))
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
+                    IntroCard(onOpenIntro)
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
                     // The preview draws the car screen on the phone, so it waits until no car is using it.
@@ -191,6 +193,24 @@ internal val DebugYellow = Color(0xFFF5C518)
 internal val OnDebugYellow = Color(0xFF2A2200)
 
 /** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
+@Composable
+private fun IntroCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    remember(context) { Intro.init(context) }
+    val hidden by Intro.hidden.collectAsStateWithLifecycle()
+    if (hidden) return
+    Spacer(Modifier.height(16.dp))
+    SettingsCard {
+        SettingsRow(
+            stringResource(R.string.home_intro_title),
+            Modifier.clickable(onClick = onOpen),
+            subtitle = stringResource(R.string.home_intro_sub),
+            icon = Icons.Filled.Star,
+            trailing = { androidx.compose.material3.TextButton(onClick = { Intro.hide(context) }) { Text(stringResource(R.string.home_intro_hide)) } },
+        )
+    }
+}
+
 @Composable
 private fun HomeHeader() {
     val debug = BuildConfig.DEBUG
