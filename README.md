@@ -26,7 +26,7 @@ Questions, ideas? [Join the discussion on Matrix](https://matrix.to/#/!mf0_mgBd5
 | | |
 |---|---|
 | **Cars** | Most cars, over USB or wireless. Some cars from about 2020 on need a certificate of your own. [CARS.md](CARS.md) lists the cars drivers have confirmed. |
-| **Maps** | Organic Maps, Vela, OsmAnd, Waze, Flitsmeister, MAPS.ME, and MapQuest on the car screen, alerts included. Turns from Google Maps or Waze on the phone show in the nav bar and on the instrument cluster. |
+| **Maps** | Organic Maps, Vela, OsmAnd, Flitsmeister, MAPS.ME, and MapQuest on the car screen, alerts included. Turns from Google Maps on the phone show in the nav bar and on the instrument cluster. |
 | **Music** | Any app built for car screens, with Now Playing, Up Next, search, and lyrics. Spotify plays through Gearslip's own player. |
 | **Calls** | Dial or search contacts, and answer or decline on the car screen. Calls use the car's Bluetooth. |
 | **Messages** | Read aloud on arrival, with a reply by voice or a quick reply. |

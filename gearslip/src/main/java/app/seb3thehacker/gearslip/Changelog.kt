@@ -38,8 +38,8 @@ object Changelog {
         Release(
             14, "0.3.39-alpha",
             listOf(
-                "Turns from Google Maps or Waze on the phone show in the nav bar and on the car's cluster.",
-                "Alerts from car apps show here, such as Waze asking whether a hazard is still there.",
+                "Turns from Google Maps on the phone show in the nav bar and on the car's cluster.",
+                "Alerts from car apps show here, such as a map app asking whether a hazard is still there.",
                 "Hide apps you don't use in the car from the Apps card on the phone.",
                 "Make text in car apps bigger with Car display density, under Screen.",
                 "Music playing through Gearslip comes back after a call.",
@@ -122,7 +122,7 @@ object Changelog {
                 "Choose miles or kilometres under Settings > Units.",
                 "Try the voice assistant and the vehicle data screen under Settings > Experimental features.",
                 "Logs now say why a car ended the connection.",
-                "Spotify, Waze, and Google Messages updated to a version of Google's car library that only accepts Android Auto itself. Their own car screens won't open in Gearslip. Spotify still plays through the Gearslip player, which has the green check.",
+                "Spotify and Google Messages updated to a version of Google's car library that only accepts Android Auto itself. Their own car screens won't open in Gearslip. Spotify still plays through the Gearslip player, which has the green check.",
                 "Calls go through the car's Bluetooth, as they do in Android Auto. Pair your phone with the car to hear calls on its speakers.",
             ),
         ),

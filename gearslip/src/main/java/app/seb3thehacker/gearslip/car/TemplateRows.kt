@@ -179,7 +179,7 @@ internal fun GridTile(item: GridItem, modifier: Modifier = Modifier, iconSize: a
  */
 /**
  * The action that counts itself down, if the pane is really proposing one thing: its only action,
- * or the app's primary one when everything beside it is an icon with no words (Waze's "Go now"
+ * or the app's primary one when everything beside it is an icon with no words (a map app's "Go now"
  * next to its routes button). Two worded choices ("New drive", "Add a stop") wait for a tap.
  */
 internal fun autoStartLead(actions: List<Action>): Action? {
