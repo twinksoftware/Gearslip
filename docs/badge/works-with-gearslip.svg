@@ -2,7 +2,7 @@
   <title>Works with Gearslip</title>
   <clipPath id="r"><rect width="147" height="20" rx="3" fill="#fff"/></clipPath>
   <g clip-path="url(#r)">
-    <rect width="88" height="20" fill="#555"/>
+    <rect width="88" height="20" fill="#000"/>
     <rect x="88" width="59" height="20" fill="#8C1F1F"/>
   </g>
   <g transform="translate(5 3.5) scale(0.228) translate(-29.5 -25.5)" fill="#fff">
