@@ -504,13 +504,17 @@ internal fun BrokenBadge(size: androidx.compose.ui.unit.Dp, modifier: Modifier =
 @Composable
 private fun AppTile(tile: Tile, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.extraLarge
+    // The whole tile wears the colour its icon is drawn on; the label flips to black or white to stay readable.
+    val backdrop = rememberBackdrop(tile.icon)
+    val tileColors = if (backdrop != null) GsColors(backdrop, if (backdrop.luminance() > 0.5f) Color.Black else Color.White)
+    else GsColors(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
     // A long press opens the app's menu (pin, close) - the same gesture everywhere apps are
     // shown, here and on the nav bar. GsIconBox marks it in the theme's style.
     GsIconBox(
         onClick = tile.onClick,
         onLongClick = tile.onLongClick,
         modifier = modifier.height(120.dp),
-        colors = GsColors(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant),
+        colors = tileColors,
         shape = shape,
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -527,7 +531,7 @@ private fun AppTile(tile: Tile, modifier: Modifier = Modifier) {
                         BrokenBadge(
                             22.dp,
                             Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                                .border(2.dp, tileColors.container, CircleShape),
                         )
                     }
                 }

@@ -71,6 +71,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -324,7 +326,13 @@ fun CarUi() {
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { if (fromHome) alpha = enter.value }
-                                    .background(MaterialTheme.colorScheme.background)
+                                    .background(
+                                        appScreenColor(shown).let { tint ->
+                                            // Half strength, so the theme's text stays readable on it.
+                                            if (tint == null) MaterialTheme.colorScheme.background
+                                            else tint.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background)
+                                        },
+                                    )
                                     // The bar never hides here, so keep the screen clear of it. The
                                     // player runs on under the see-through bar and keeps clear itself.
                                     .padding(bottom = if (!keyboardVisible && !fullscreen && shown != CarScreen.Media) NAV_BAR_HEIGHT else 0.dp)
@@ -551,4 +559,19 @@ private fun DebugBuildBadge(modifier: Modifier = Modifier) {
 /** Stands in for the phone's vibration motor on the car screen: does nothing. */
 private object NoHaptics : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {}
+}
+
+/** The icon colour of the app a screen shows, or null for a built-in screen with none. */
+@Composable
+private fun appScreenColor(screen: CarScreen): Color? {
+    val context = LocalContext.current
+    val mediaApp by CarServices.mediaApp.collectAsState()
+    val browsePkg = if (screen == CarScreen.Browse) CarServices.browse.appPackage else null
+    val pkg = when (screen) {
+        CarScreen.Browse -> browsePkg
+        CarScreen.Media -> mediaApp?.component?.packageName
+        else -> null
+    }
+    val on by CarSettings.appColors.collectAsState()
+    return remember(pkg, on) { if (on) AppBackdrop.ofPackage(context, pkg) else null }
 }

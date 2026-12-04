@@ -502,6 +502,7 @@ private fun GroupRows(group: CarGroup) {
     val playerTitle by CarSettings.playerTitle.collectAsState()
     val playerLeft by CarSettings.playerLeft.collectAsState()
     val navMic by CarSettings.navMic.collectAsState()
+val appColors by CarSettings.appColors.collectAsState()
     val theme by CarSettings.appTheme.collectAsState()
     val uiTheme by CarSettings.uiTheme.collectAsState()
     val darkStyle by CarSettings.darkStyle.collectAsState()
@@ -561,6 +562,8 @@ private fun GroupRows(group: CarGroup) {
         }
         CarGroup.NAV_BAR -> {
             Choice(stringResource(R.string.car_nav_bar), navBarChoices(), navBar, CarSettings::setNavBarMode)
+            SettingsDivider()
+            Toggle(stringResource(R.string.car_app_colors), appColors, CarSettings::setAppColors, note = stringResource(R.string.car_app_colors_note))
             SettingsDivider()
             Toggle(stringResource(R.string.car_nav_mic), navMic, CarSettings::setNavMic, note = stringResource(R.string.car_nav_mic_note))
             SettingsDivider()
