@@ -724,7 +724,13 @@ class CarAppConnection(private val context: Context, private val session: Sessio
      * once a reply arrives. The reply's IBinder must be a real IOnDoneCallback: the app
      * dispatches the reply through it.
      */
-    private val hardware = CarHardwareFeed { name -> noop(name).asBinder() }
+    private val hardware = CarHardwareFeed(callback = { name -> noop(name).asBinder() }, mayLocate = ::mayLocate)
+
+    /** Whether the bound app holds the location permission, as it would need for the phone's own GPS. */
+    private fun mayLocate(): Boolean = component?.packageName?.let {
+        context.packageManager.checkPermission(android.Manifest.permission.ACCESS_FINE_LOCATION, it) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    } == true
 
     private val hardwareHost = object : ICarHardwareHost.Stub() {
         override fun getInterfaceVersion(): Int = ICarHardwareHost.VERSION

@@ -32,7 +32,11 @@ import kotlinx.coroutines.launch
  * there is one, and then each new one as the car sends it, until the app unsubscribes or the
  * connection ends ([stop]).
  */
-internal class CarHardwareFeed(private val callback: (name: String) -> IBinder) {
+internal class CarHardwareFeed(
+    private val callback: (name: String) -> IBinder,
+    /** Whether the app may have the car's position: Android's location permission is its to hold. */
+    private val mayLocate: () -> Boolean,
+) {
 
     private val subscribers = ConcurrentHashMap<Int, CopyOnWriteArrayList<ICarHardwareResult>>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -40,12 +44,14 @@ internal class CarHardwareFeed(private val callback: (name: String) -> IBinder) 
 
     fun get(type: Int, result: ICarHardwareResult?) {
         val target = result ?: return
+        if (type == TYPE_CAR_LOCATION && !mayLocate()) return unsupported(target, type)
         send(target, type, valueOf(type, CarData.state.value) ?: return unsupported(target, type))
     }
 
     fun subscribe(type: Int, result: ICarHardwareResult?) {
         val target = result ?: return
         if (type !in SENSOR_OF) return unsupported(target, type)
+        if (type == TYPE_CAR_LOCATION && !mayLocate()) return unsupported(target, type)
         subscribers.getOrPut(type) { CopyOnWriteArrayList() }.add(target)
         GearslipLog.i("host: an app subscribed to car hardware ${NAMES[type] ?: type}")
         valueOf(type, CarData.state.value)?.let { send(target, type, it) }
