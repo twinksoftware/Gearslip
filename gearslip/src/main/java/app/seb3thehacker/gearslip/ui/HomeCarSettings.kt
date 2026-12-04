@@ -943,7 +943,8 @@ private fun WallpaperRows() {
         } else emptyList(),
         mode,
         { app.seb3thehacker.gearslip.car.CarWallpaper.setMode(context, it) },
-        note = stringResource(R.string.car_wallpaper_note),
+        // The note describes the live weather, which release builds don't offer yet.
+        note = if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) stringResource(R.string.car_wallpaper_note) else null,
     )
     if (mode == app.seb3thehacker.gearslip.car.CarWallpaper.Mode.PHOTO) {
         SettingsDivider()

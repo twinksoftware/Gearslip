@@ -1,36 +1,40 @@
-Gearslip 0.4.0 brings a web browser with ad blocking, a map behind place lists, any music app or messenger in the car, and a cleaner player beside the map.
+Gearslip 0.5.0 lets developers build apps for the car, puts every setting on Home, and makes updates slower to arrive and easier to check.
 
 ## New
-- The car's web browser opens on a start page with bookmark tiles, the search engine you choose, and ad blocking with EasyList and EasyPrivacy (#85). Manage bookmarks in the car or on the phone.
-- Add any installed app to the car as a music app or a messenger, under Car > Apps > Add an app (#84).
-- Apps that list places, such as RF Sentinel, show them on a map, as Android Auto does.
-- Download a certificate from a link, as a .p12 file or as PEM or DER, and fetch it again later from Settings (#15).
-- Car display density takes any value from 60 to 480 DPI, under Screen > Custom (#82).
-- Hide the nav bar's mic button. The car's voice key still works.
-- Phone in the car opens on recent calls, with missed calls marked.
-- Today's weather card shows the next few hours.
+- Gearslip apps: apps written for Gearslip's own protocol show up in the launcher and run on the car's screen. Developers can start with the [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk) and the guide in `docs/BUILDING_APPS.md`. Apps are locked to Gearslip's key.
+- Works with Gearslip badges link to the app's page inside Gearslip.
+- Favourites: up to eight people sit as bubbles at the top of the car's Phone app.
+- A What's new card on Home plays a short intro and lets you pick settings, such as favourites and how updates arrive.
+- Each car remembers its own sound choice, Bluetooth or Through Gearslip.
+- The clock pill shows how the phone reaches the internet, with its Wi-Fi signal or mobile network.
+- The phone's own speech recognition is used by default when it works on your phone.
+- A media app's own actions on its songs and albums, such as Play next, show in the car.
+- The browser picks up where you left off, and shows what you type in the search bar and in fullscreen.
+- Calls ring in the car even when another app screens calls.
 
-## Player and navigation
-- With the player beside the map, like, shuffle, repeat, and lyrics sit in the nav bar, and the dock button there closes the player.
-- The player's buttons fit narrow screens, and the song's times show beside the map and in larger type on the media screen.
-- The trip's time, arrival, and distance have their own card at the bottom again.
-- The cover stays steady instead of dimming every few seconds.
-- Waze's Go button counts down and starts the drive by itself.
+## Maps and the car screen
+- The next turn hangs under the turn card as a narrower tab, and the turn after it shows a bigger arrow.
+- Search results show open or closed beside the distance.
+- Map apps' short menus draw as big tiles.
+- Drives are lighter: the map app hears about the visible area only when it changes.
+- The car gets the newest picture whenever it has room for a frame, and a car that stretches its pixels gets a picture shaped for its screen.
+- The car's message card counts down along its bottom edge.
+- App buttons and app screens take the colour of their icon.
+
+## Settings and setup
+- Home holds every setting. General is gone: language, updates, and What's new moved there, and Support Gearslip sits under the car settings.
+- Setup is one page, with a checklist of what the first drive needs at the top.
+- The car's Settings keeps only what you would change in the car.
+
+## Updates and security
+- Automatic updates are off by default. Turning them on asks Android to allow installs from Gearslip.
+- Automatic installs wait three days after a release comes out.
+- Updates come only from Gearslip's GitHub releases, and must match GitHub's checksum.
+- Release builds are signed only in a protected environment, after approval.
 
 ## Fixed
-- Map apps keep their GPS fix with the phone locked (#99). Gearslip asks for location "Allow all the time" while a car is connected, and uses it only then.
-- Gearslip tells Honda cars which phone it is, so they hand over their screen, and sends sound in bigger chunks to cars that take it slowly (#86, #87). Thanks to @davideresigotti.
-- A car that hangs up during setup gets a shorter request the next time (#91).
-- The car screen follows the language you pick for Gearslip (#80).
-- The music browser handles apps that list the same song twice (#90).
-- Screen sharing stops when the car leaves (#88).
-- Apps known not to work show a red X and start unticked, in the car and in the phone's app list. Patched copies that work, such as Waze through Morphe, show none.
-
-## Changed
-- The car audio choice moved to Settings > Connection. With Through Gearslip, map apps' spoken directions play on the phone.
-- Connecting wirelessly with Wi-Fi off now asks you to turn it on (#102). Thanks to @grmasa.
-
-## Privacy
-Gearslip now has a [privacy policy](https://github.com/twinksoftware/gearslip/blob/main/PRIVACY.md). It lists every service Gearslip contacts and what each one receives.
+- If Gearslip's process ends in the middle of a wireless drive, it connects to the car again.
+- Over a cable, Gearslip asks Android for the car's USB connection when the car attaches without it.
+- Sending music to the car asks to share the whole screen, so the dialog offers that choice.
 
 Help translate Gearslip on [Weblate](https://hosted.weblate.org/engage/gearslip/).
