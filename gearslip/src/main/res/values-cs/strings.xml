@@ -296,7 +296,7 @@
     <string name="update_dialog_status">Verze %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">Přispějte jednou nebo měsíčně kartou. Buy Me a Coffee si nechá 5 %</string>
+    <string name="about_bmac_sub" formatted="false">Přispějte jednou nebo měsíčně kartou</string>
     <string name="about_give_once">Přispět jednou</string>
     <string name="about_any_amount">Libovolná částka kartou</string>
     <string name="about_monero_sub">Otevřete peněženku nebo zkopírujte adresu</string>

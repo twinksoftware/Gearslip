@@ -454,7 +454,7 @@ private fun Ui.SoundCard() {
         ) {
             CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU)
             // Ask Shizuku for its permission right here, then do the one-time steps, if it's running.
-            if (!ShizukuSetup.granted.value) ShizukuSetup.setUp()
+            ShizukuSetup.setUp()
         }
         if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton(required = true)
     }
@@ -511,13 +511,17 @@ private fun Ui.CallsCard() {
 private fun Ui.UpdatesCard() {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
+    // Installing by itself needs Android's "install unknown apps" switch for Gearslip, so choosing it opens that page.
+    val askInstall = rememberInstallPermissionGate { allowed ->
+        auto = allowed
+        UpdateChecker.setSilentEnabled(context, allowed)
+        UpdateChecker.setAutoCheckEnabled(context, true)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(cq(2f))) {
         Option(!auto, "Tell me first", "A notification says a new version is ready.") {
             auto = false; UpdateChecker.setSilentEnabled(context, false); UpdateChecker.setAutoCheckEnabled(context, true)
         }
-        Option(auto, "Install automatically", "Three days after release, on Wi-Fi with no car connected.") {
-            auto = true; UpdateChecker.setSilentEnabled(context, true); UpdateChecker.setAutoCheckEnabled(context, true)
-        }
+        Option(auto, "Install automatically", "Three days after release, on Wi-Fi with no car connected.") { askInstall() }
     }
     Text(
         "Every update comes from Gearslip's GitHub releases and is checked before it installs.",

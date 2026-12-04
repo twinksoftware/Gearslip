@@ -296,7 +296,7 @@
     <string name="update_dialog_status">الإصدار %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">تبرّع مرة أو شهريًا بالبطاقة. يحتفظ Buy Me a Coffee بنسبة 5%</string>
+    <string name="about_bmac_sub" formatted="false">تبرّع مرة أو شهريًا بالبطاقة</string>
     <string name="about_give_once">تبرّع مرة واحدة</string>
     <string name="about_any_amount">أي مبلغ، بالبطاقة</string>
     <string name="about_monero_sub">افتح محفظتك أو انسخ العنوان</string>

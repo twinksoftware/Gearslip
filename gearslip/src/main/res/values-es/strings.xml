@@ -194,7 +194,7 @@
     <string name="update_version_out">La versión %1$s está fuera</string>
     <string name="update_version_ready">Versión %1$s está listo para instalar</string>
     <string name="update_dialog_status">Versión %1$s. %2$s.</string>
-    <string name="about_bmac_sub" formatted="false">Dar una vez o mes, por tarjeta. Comprarme un café mantiene 5%</string>
+    <string name="about_bmac_sub" formatted="false">Dar una vez o mes, por tarjeta</string>
     <string name="about_give_once">Dale una vez</string>
     <string name="about_any_amount">Cualquier cantidad, por tarjeta</string>
     <string name="about_monero_sub">Abra su cartera o copie la dirección</string>

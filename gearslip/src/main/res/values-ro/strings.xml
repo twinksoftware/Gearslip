@@ -273,7 +273,7 @@
     <string name="update_version_out">A fost lansată versiunea %1$s</string>
     <string name="update_version_ready">Versiunea %1$s este gata de instalare</string>
     <string name="update_dialog_status">Versiunea %1$s. %2$s.</string>
-    <string name="about_bmac_sub" formatted="false">Donează o singură dată sau lunar, cu cardul. Buy Me a Coffee reține 5%</string>
+    <string name="about_bmac_sub" formatted="false">Donează o singură dată sau lunar, cu cardul</string>
     <string name="about_give_once">Donează o singură dată</string>
     <string name="about_any_amount">Orice sumă, cu cardul</string>
     <string name="about_monero_sub">Deschide portofelul sau copiază adresa</string>

@@ -423,8 +423,11 @@ internal fun AudioChoice() {
             stringResource(R.string.audio_shizuku), null,
             stringResource(R.string.audio_shizuku_sub),
             selected = route == CarSettings.AudioRoute.SHIZUKU,
-        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU) }
-        if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton()
+        ) {
+            CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU)
+            app.seb3thehacker.gearslip.shizuku.ShizukuSetup.setUp()
+        }
+        if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton(required = true)
     }
 }
 

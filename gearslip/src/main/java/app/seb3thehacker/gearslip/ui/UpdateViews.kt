@@ -172,6 +172,12 @@ private fun UpdateDialog(
     val context = LocalContext.current
     var auto by remember { mutableStateOf(UpdateChecker.autoCheckEnabled(context)) }
     var silent by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
+    val askInstall = rememberInstallPermissionGate { allowed ->
+        auto = true
+        silent = allowed
+        UpdateChecker.setAutoCheckEnabled(context, true)
+        UpdateChecker.setSilentEnabled(context, allowed)
+    }
     val actionLabels = listOf(R.string.update_download, R.string.update_install, R.string.update_try_again, R.string.update_check_now).map { stringResource(it) }
     val action: Pair<String, () -> Unit>? = when (state) {
         State.Checking, is State.Downloading -> null
@@ -222,10 +228,12 @@ private fun UpdateDialog(
                         Modifier
                             .fillMaxWidth()
                             .selectable(mode == value, role = Role.RadioButton) {
-                                auto = value != 0
-                                silent = value == 2
-                                UpdateChecker.setAutoCheckEnabled(context, auto)
-                                UpdateChecker.setSilentEnabled(context, silent)
+                                if (value == 2) askInstall() else {
+                                    auto = value != 0
+                                    silent = false
+                                    UpdateChecker.setAutoCheckEnabled(context, auto)
+                                    UpdateChecker.setSilentEnabled(context, false)
+                                }
                             }
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -256,4 +264,32 @@ private fun UpdateDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.guide_done)) } },
     )
+}
+
+/**
+ * Returns a function that turns on installing updates by itself. Android keeps that behind a
+ * per-app switch ("install unknown apps"), so when it's off this opens that page, and on coming
+ * back [onResult] gets whether the switch is now on. When it's already on, [onResult] runs at once.
+ */
+@Composable
+internal fun rememberInstallPermissionGate(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var waiting by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(waiting) {
+        if (waiting) {
+            waiting = false
+            onResult(context.packageManager.canRequestPackageInstalls())
+        }
+        onPauseOrDispose { }
+    }
+    return {
+        if (context.packageManager.canRequestPackageInstalls()) onResult(true)
+        else {
+            waiting = true
+            context.startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }

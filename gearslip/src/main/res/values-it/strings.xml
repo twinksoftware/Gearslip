@@ -296,7 +296,7 @@
     <string name="update_dialog_status">Versione %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">Dona una volta o ogni mese, con carta. Buy Me a Coffee trattiene il 5%</string>
+    <string name="about_bmac_sub" formatted="false">Dona una volta o ogni mese, con carta</string>
     <string name="about_give_once">Dona una volta</string>
     <string name="about_any_amount">Qualsiasi importo, con carta</string>
     <string name="about_monero_sub">Apri il tuo wallet o copia l’indirizzo</string>

@@ -296,7 +296,7 @@
     <string name="update_dialog_status">Версія %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">Разово або щомісяця, карткою. Buy Me a Coffee бере 5%</string>
+    <string name="about_bmac_sub" formatted="false">Разово або щомісяця, карткою</string>
     <string name="about_give_once">Підтримати разово</string>
     <string name="about_any_amount">Будь-яка сума, карткою</string>
     <string name="about_monero_sub">Відкрийте гаманець або скопіюйте адресу</string>

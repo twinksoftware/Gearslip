@@ -313,7 +313,7 @@
 
     <!-- About and support -->
     <string name="about_give_regularly">Κάντε δωρεές εβδομαδιαία ή μηνιαία</string>
-    <string name="about_bmac_sub" formatted="false">Κάντε δωρεά μία φορά ή μηνιαία, με κάρτα. Το Buy Me a Coffee κρατάει 5%</string>
+    <string name="about_bmac_sub" formatted="false">Κάντε δωρεά μία φορά ή μηνιαία, με κάρτα</string>
     <string name="about_give_once">Κάντε δωρεά μία φορά</string>
     <string name="about_any_amount">Οποιοδήποτε ποσό, με κάρτα</string>
     <string name="about_monero_sub">Ανοίξτε το πορτοφόλι ή αντιγράψτε τη διεύθυνση</string>

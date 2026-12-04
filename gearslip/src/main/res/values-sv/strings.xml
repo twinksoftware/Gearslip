@@ -296,7 +296,7 @@
     <string name="update_dialog_status">Version %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">Ge en gång eller varje månad, med kort. Buy Me a Coffee behåller 5 %</string>
+    <string name="about_bmac_sub" formatted="false">Ge en gång eller varje månad, med kort</string>
     <string name="about_give_once">Ge en gång</string>
     <string name="about_any_amount">Valfritt belopp, med kort</string>
     <string name="about_monero_sub">Öppna din plånbok eller kopiera adressen</string>

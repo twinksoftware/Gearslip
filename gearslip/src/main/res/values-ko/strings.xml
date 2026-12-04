@@ -296,7 +296,7 @@
     <string name="update_dialog_status">버전 %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_bmac_sub" formatted="false">카드로 한 번 또는 매월 후원합니다. Buy Me a Coffee 수수료는 5%입니다</string>
+    <string name="about_bmac_sub" formatted="false">카드로 한 번 또는 매월 후원합니다</string>
     <string name="about_give_once">한 번 후원</string>
     <string name="about_any_amount">원하는 금액, 카드로</string>
     <string name="about_monero_sub">지갑을 열거나 주소 복사</string>
