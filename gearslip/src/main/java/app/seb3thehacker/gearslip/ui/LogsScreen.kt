@@ -1,5 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
+import app.seb3thehacker.gearslip.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
@@ -83,10 +85,10 @@ fun LogsScreen(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Live logs") },
+                title = { Text(stringResource(R.string.logs_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -105,15 +107,15 @@ fun LogsScreen(onBack: () -> Unit) {
                             }
                         },
                         modifier = Modifier.weight(1f).height(56.dp),
-                    ) { Text("Share") }
+                    ) { Text(stringResource(R.string.share)) }
                     OutlinedButton(
                         onClick = { pastOpen = true },
                         modifier = Modifier.weight(1f).height(56.dp),
-                    ) { Text("Earlier") }
+                    ) { Text(stringResource(R.string.logs_earlier)) }
                     OutlinedButton(
                         onClick = { GearslipLog.clearLive() },
                         modifier = Modifier.weight(1f).height(56.dp),
-                    ) { Text("Clear") }
+                    ) { Text(stringResource(R.string.clear)) }
                 }
             }
         },
@@ -124,7 +126,7 @@ fun LogsScreen(onBack: () -> Unit) {
                         follow = true
                         scope.launch { listState.scrollToItem(lines.size - 1) }
                     },
-                ) { Text("Jump to latest") }
+                ) { Text(stringResource(R.string.logs_jump)) }
             }
         },
     ) { padding ->
@@ -179,12 +181,12 @@ private fun PastLogsDialog(onDismiss: () -> Unit) {
     val format = remember { java.text.SimpleDateFormat("EEE d MMM, h:mm a", java.util.Locale.getDefault()) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Earlier logs") },
+        title = { Text(stringResource(R.string.logs_earlier_title)) },
         text = {
             val list = logs
             when {
-                list == null -> Text("Loading…")
-                list.isEmpty() -> Text("No earlier logs yet. Each time Gearslip starts, it begins a new one.")
+                list == null -> Text(stringResource(R.string.loading))
+                list.isEmpty() -> Text(stringResource(R.string.logs_none))
                 else -> LazyColumn {
                     itemsIndexed(list) { _, log ->
                         androidx.compose.foundation.layout.Column(
@@ -214,7 +216,7 @@ private fun PastLogsDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
 

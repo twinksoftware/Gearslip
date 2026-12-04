@@ -296,8 +296,7 @@
     <string name="update_dialog_status">版本 %1$s。%2$s。</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">每周或每月捐助</string>
-    <string name="about_bmac_sub" formatted="false">用银行卡捐助一次或每月捐助。Buy Me a Coffee 收取 5%</string>
+    <string name="about_bmac_sub" formatted="false">用银行卡捐助一次或每月捐助。</string>
     <string name="about_give_once">捐助一次</string>
     <string name="about_any_amount">任意金额，银行卡支付</string>
     <string name="about_monero_sub">打开钱包或复制地址</string>
@@ -356,7 +355,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">很高兴这趟顺利</string>
-    <string name="donate_liberapay">在 Liberapay 上支持</string>
     <string name="donate_bmac">请我喝杯咖啡</string>
     <string name="donate_card">用银行卡捐助一次</string>
 

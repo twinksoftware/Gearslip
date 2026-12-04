@@ -296,8 +296,7 @@
     <string name="update_dialog_status">Версія %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Підтримувати щотижня або щомісяця</string>
-    <string name="about_bmac_sub" formatted="false">Разово або щомісяця, карткою. Buy Me a Coffee бере 5%</string>
+    <string name="about_bmac_sub" formatted="false">Разово або щомісяця, карткою</string>
     <string name="about_give_once">Підтримати разово</string>
     <string name="about_any_amount">Будь-яка сума, карткою</string>
     <string name="about_monero_sub">Відкрийте гаманець або скопіюйте адресу</string>
@@ -359,7 +358,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Радий, що поїздка вдалася</string>
-    <string name="donate_liberapay">Підтримати на Liberapay</string>
     <string name="donate_bmac">Пригостіть мене кавою</string>
     <string name="donate_card">Підтримати разово карткою</string>
 

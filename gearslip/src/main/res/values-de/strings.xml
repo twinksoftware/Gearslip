@@ -592,8 +592,7 @@
     <string name="update_version_out">Version %1$s ist verfügbar</string>
     <string name="update_version_ready">Version %1$s kann installiert werden</string>
     <string name="update_dialog_status">Version %1$s. %2$s.</string>
-    <string name="about_give_regularly">Wöchentlich oder monatlich spenden</string>
-    <string name="about_bmac_sub" formatted="false">Einmalig oder monatlich per Karte spenden. Buy Me a Coffee behält 5 Prozent ein</string>
+    <string name="about_bmac_sub" formatted="false">Einmalig oder monatlich per Karte spenden</string>
     <string name="about_give_once">Einmalig spenden</string>
     <string name="about_any_amount">Beliebiger Betrag per Karte</string>
     <string name="about_monero_sub">Wallet öffnen oder Adresse kopieren</string>
@@ -640,7 +639,6 @@
     <string name="storage_delete">Löschen</string>
     <string name="storage_delete_ellipsis">Löschen …</string>
     <string name="donate_title">Schön, dass die Fahrt geklappt hat</string>
-    <string name="donate_liberapay">Auf Liberapay unterstützen</string>
     <string name="donate_bmac">Auf einen Kaffee einladen</string>
     <string name="donate_card">Einmalig per Karte spenden</string>
     <string name="donate_body">Gearslip ist kostenlos, werbefrei und ohne Tracking. Wenn es dich auf die Straße bringt, hilft deine Unterstützung, das Projekt am Laufen zu halten.</string>

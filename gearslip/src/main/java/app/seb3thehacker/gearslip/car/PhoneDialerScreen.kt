@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.Icon
@@ -195,11 +197,66 @@ fun PhoneDialerScreen() {
             return@Column
         }
 
+        // Favourites ride above the recent calls: one tap calls.
+        if (tab == TAB_RECENTS) FavouriteBubbles(context)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 TAB_RECENTS -> RecentsList(context)
                 TAB_CONTACTS -> ContactsList(context)
                 else -> Box(Modifier.padding(bottom = 16.dp)) { Keypad(context) }
+            }
+        }
+    }
+}
+
+/** Soft fills for people without a photo, picked by name so each keeps its colour. */
+private val BUBBLE_FILLS = listOf(
+    Color(0xFFF2C21B), Color(0xFF8FD19E), Color(0xFF9EC5FF), Color(0xFFF0A3C0),
+    Color(0xFFC9B5FF), Color(0xFFFFB38A), Color(0xFF7FD6D0), Color(0xFFE3E07A),
+)
+
+/**
+ * The driver's favourites as round bubbles across the top of Phone, like pinned chats: a photo or
+ * initials, and the first name under it. Picked on the phone, under Home's Favourites.
+ */
+@Composable
+private fun FavouriteBubbles(context: Context) {
+    val people by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
+    if (people.isEmpty()) return
+    val photos by produceState(emptyMap<String, androidx.compose.ui.graphics.ImageBitmap>(), people) {
+        value = withContext(Dispatchers.IO) {
+            people.mapNotNull { p ->
+                app.seb3thehacker.gearslip.call.Favourites.photo(context, p.number)?.let { p.number to it.asImageBitmap() }
+            }.toMap()
+        }
+    }
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(people) { person ->
+            Column(
+                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable { placeCall(context, person.number) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val photo = photos[person.number]
+                Box(
+                    Modifier.size(64.dp).clip(CircleShape)
+                        .background(BUBBLE_FILLS[Math.floorMod(person.name.hashCode(), BUBBLE_FILLS.size)]),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (photo != null) {
+                        androidx.compose.foundation.Image(photo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    } else {
+                        Text(
+                            app.seb3thehacker.gearslip.call.Favourites.initials(person.name),
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF15171A),
+                        )
+                    }
+                }
+                Text(
+                    person.name.substringBefore(' ').ifBlank { person.number },
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

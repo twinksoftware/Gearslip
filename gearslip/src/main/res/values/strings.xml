@@ -165,6 +165,8 @@
     <string name="car_group_sound">Sound and voice</string>
     <string name="car_group_warnings">Warnings</string>
     <string name="car_group_more">More</string>
+    <string name="choice_size_xsmall">Extra small</string>
+    <string name="choice_size_small">Small</string>
     <string name="choice_size_normal">Normal</string>
     <string name="choice_size_large">Large</string>
     <string name="choice_size_xlarge">Extra large</string>
@@ -188,6 +190,13 @@
     <string name="summary_player_right">Player on the right</string>
     <string name="summary_usb_audio">Audio through Gearslip</string>
     <string name="summary_bluetooth_audio">Bluetooth audio</string>
+    <string name="summary_shizuku_audio">Audio through Shizuku</string>
+    <string name="summary_cable_first">Cable first</string>
+    <string name="summary_wireless_first">Wireless first</string>
+    <string name="summary_cable_only">Cable only</string>
+    <string name="summary_wireless_only">Wireless only</string>
+    <string name="summary_no_link">Cable and wireless off</string>
+    <string name="summary_gearslip_off">Gearslip off</string>
     <string name="summary_directions_on">Directions on</string>
     <string name="summary_directions_off">Directions off</string>
     <string name="summary_bluetooth_on">Bluetooth on</string>
@@ -198,6 +207,8 @@
     <string name="summary_experimental_shown">Experimental features shown</string>
     <string name="summary_experimental_hidden">Experimental features hidden</string>
     <string name="home_car">Car</string>
+    <!-- At the bottom of every page of Settings on the car screen. -->
+    <string name="carset_more_on_phone">The Gearslip app on your phone has more settings, such as connection, the apps shown, and the browser.</string>
     <string name="car_group_same">These are the same settings as Settings in the car. A change here shows there too.</string>
     <string name="car_open_on_connect">Open on connect</string>
     <string name="car_size">Size</string>
@@ -206,6 +217,10 @@
     <string name="choice_density_car">From car</string>
     <string name="choice_density_dpi">%1$d DPI</string>
     <string name="choice_density_custom">Custom…</string>
+    <string name="car_map_size">Map app size</string>
+    <string name="car_map_size_note">The buttons and text that map apps draw themselves. Automatic shrinks them on a short screen and leaves others alone.</string>
+    <string name="choice_map_size_auto">Automatic</string>
+    <string name="choice_map_size_percent">%1$d%%</string>
     <string name="car_app_theme">App theme</string>
     <string name="car_dark_mode">Dark mode</string>
     <string name="car_buttons">Buttons</string>
@@ -224,7 +239,37 @@
     <string name="car_spoken_directions">Spoken directions</string>
     <string name="car_spoken_directions_note">Turn it off if your map app\'s own voice already plays in the car.</string>
     <string name="car_phone_speech">Use the phone\'s speech recognition</string>
-    <string name="car_phone_speech_note">On most phones that\'s Google\'s, which may send your voice to Google.</string>
+    <string name="car_phone_speech_note">Gearslip turns this on when the phone understands speech offline, so your voice stays on the phone and Gearslip\'s own voice models never load. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
+    <string name="car_video_quality">Video quality</string>
+    <string name="car_video_quality_note">Light is easier on a phone that runs hot or closes apps. Applies on the next connection.</string>
+    <string name="choice_video_light">Light (720p)</string>
+    <string name="choice_video_standard">Standard (up to 1080p)</string>
+    <string name="choice_video_high">High (largest, 60 fps)</string>
+    <string name="car_touch_scale">Touch</string>
+    <string name="car_touch_scale_note">Change this if taps land in the wrong place, or only reach part of the screen.</string>
+    <string name="choice_touch_auto">Automatic</string>
+    <string name="choice_touch_as_sent">As the car sends them</string>
+    <string name="choice_touch_scaled">Scaled to the screen</string>
+    <!-- The third car audio choice: music recorded through the Shizuku app instead of Android's screen-sharing capture. -->
+    <string name="audio_shizuku">Through Gearslip with Shizuku</string>
+    <string name="audio_shizuku_sub">Every app reaches the car, Spotify included, with no prompt each drive. Your map app\'s voice comes through too. The free Shizuku app has to be running</string>
+    <string name="audio_shizuku_missing">Install the free Shizuku app and start it first. Until then, Gearslip asks to share the screen as usual.</string>
+    <string name="car_speech_server">Your own speech server</string>
+    <string name="car_speech_server_note">Hears your voice on a server you run, such as whisper.cpp or faster-whisper, so the phone loads no speech model.</string>
+    <string name="car_ai_server">Your own AI server</string>
+    <string name="car_ai_server_note">Answers questions and works out commands Gearslip doesn\'t know, on a server you run, such as Ollama.</string>
+    <string name="server_off">Off</string>
+    <string name="server_address">Address</string>
+    <string name="server_model">Model (optional)</string>
+    <string name="server_key">API key (optional)</string>
+    <string name="server_clear">Turn off</string>
+    <string name="speech_server_hint">Gearslip sends each phrase as a WAV file to the address\'s /v1/audio/transcriptions, the call most speech servers answer.</string>
+    <string name="ai_server_hint">Gearslip sends only what you said, to the address\'s /v1/chat/completions. Ollama answers it on port 11434.</string>
+    <string name="car_app_commands">Commands from other apps</string>
+    <string name="car_app_commands_note">Lets another assistant or Tasker tell Gearslip what to do, with a gearslip://command?text= link or a broadcast. Never phone calls.</string>
+    <string name="app_commands_off">Turn on Commands from other apps in Gearslip\'s settings first.</string>
+    <string name="app_commands_no_car">Gearslip isn\'t connected to a car.</string>
+    <string name="app_commands_empty">That command was empty.</string>
     <string name="car_warn_bluetooth">Warn when Bluetooth isn\'t connected</string>
     <string name="car_warn_location">Warn when location is off</string>
     <string name="car_experimental">Experimental features</string>
@@ -234,6 +279,14 @@
     <string name="carset_fit_needs_car">Connect to a car to save this fit for it.</string>
     <string name="car_vehicle_data">Vehicle data</string>
     <string name="car_vehicle_data_note">Adds a Vehicle data tile: a live dump of the car\'s sensors. The field names are guesses until you\'ve watched one change.</string>
+    <string name="car_wallpaper_same">One photo for day and night</string>
+    <string name="car_wallpaper_same_note">Turn this off to pick a second photo for when the car\'s screen is dark.</string>
+    <string name="car_wallpaper_single">Photo</string>
+    <string name="home_intro_title">What\'s new in 0.5</string>
+    <string name="home_intro_sub">A short tour of the changes, with the settings worth a look</string>
+    <string name="home_intro_hide">Hide</string>
+    <string name="settings_intro">Welcome tour</string>
+    <string name="settings_intro_sub">Replay the walk through the new features and their settings</string>
     <string name="car_adaptive_video">Adaptive video quality</string>
     <string name="car_adaptive_video_note">Lowers the picture\'s quality when the car or its Wi-Fi can\'t keep up, and raises it again once it can. Applies on the next connection.</string>
     <string name="web_page_note">Shown by the Browser app in the car. Empty opens the start page with your bookmarks. Applies on the next connection.</string>
@@ -332,8 +385,7 @@
     <string name="update_dialog_status">Version %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Give weekly or monthly</string>
-    <string name="about_bmac_sub" formatted="false">Give once or monthly, by card. Buy Me a Coffee keeps 5%</string>
+    <string name="about_bmac_sub" formatted="false">Give once or monthly, by card</string>
     <string name="about_give_once">Give once</string>
     <string name="about_any_amount">Any amount, by card</string>
     <string name="about_monero_sub">Open your wallet or copy the address</string>
@@ -342,6 +394,7 @@
     <string name="about_open_wallet">Open in wallet</string>
     <string name="about_copy_address">Copy address</string>
     <string name="close">Close</string>
+    <string name="media_item_actions">More for %1$s</string>
     <string name="about_matrix">Join the chat on Matrix</string>
     <string name="about_matrix_sub">Talk with other drivers about cars, apps, and Gearslip</string>
     <string name="about_translate">Help translate Gearslip</string>
@@ -388,7 +441,7 @@
         <item quantity="one">%1$d song · %2$s. Cleared lyrics download again when you open them.</item>
         <item quantity="other">%1$d songs · %2$s. Cleared lyrics download again when you open them.</item>
     </plurals>
-    <string name="storage_voice_detail">%1$s. Voice commands need them; download them again in Settings.</string>
+    <string name="storage_voice_detail">%1$s. Voice commands need them; download them again under Sound and voice on Home.</string>
     <string name="storage_logs_detail">%1$s. Logs from earlier launches; this launch\'s log stays.</string>
     <string name="storage_other_detail">%1$s. Downloaded updates and other files Gearslip can make again.</string>
     <string name="storage_delete_armed">Tap Delete again to erase settings, certificates, voice models and logs. Gearslip closes, and starts from setup next time.</string>
@@ -398,7 +451,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Glad that drive worked</string>
-    <string name="donate_liberapay">Support on Liberapay</string>
     <string name="donate_bmac">Buy me a coffee</string>
     <string name="donate_card">Give once by card</string>
 
@@ -419,6 +471,20 @@
     <string name="wireless_wifi_off_body">The car connects over its own Wi-Fi, so turn on Wi-Fi to connect wirelessly.</string>
     <string name="wireless_wifi_turn_on">Turn on Wi-Fi</string>
 
+    <!-- Cable, and which link comes first -->
+    <string name="cable_connect">Connect with cable</string>
+    <string name="cable_none_title">No car on the cable</string>
+    <string name="cable_none_body">Plug the phone into the car\'s USB port with a data cable, then try again.</string>
+    <string name="settings_cable">Connect over cable</string>
+    <string name="settings_cable_on">When the phone is plugged into the car</string>
+    <string name="settings_cable_off">Off: the cable only charges, or Android Auto takes it</string>
+    <string name="settings_wireless_auto">Connect wirelessly</string>
+    <string name="settings_wireless_auto_on">On its own, when a car you\'ve used comes up on Bluetooth</string>
+    <string name="settings_wireless_auto_off">Off: the car\'s Bluetooth is left alone until you tap Connect wirelessly</string>
+    <string name="settings_order_hint">Gearslip tries these in order. Use the arrows to choose which comes first.</string>
+    <string name="settings_order_up">Move up</string>
+    <string name="settings_order_down">Move down</string>
+
     <!-- Voice models -->
     <string name="voice_live_title">Voice: live words</string>
     <string name="voice_final_title">Voice: final words</string>
@@ -436,6 +502,12 @@
     <string name="home_help">Help</string>
     <string name="home_preview">Preview</string>
     <string name="home_logs">Logs</string>
+    <string name="home_preview_title">Car preview</string>
+    <string name="home_preview_sub">See the car screen on your phone</string>
+    <string name="home_general">General</string>
+    <string name="home_general_sub">Language, updates, certificate, usage notes, about</string>
+    <string name="home_help_sub">How to connect, and which cars work</string>
+    <string name="home_logs_sub">See what happened, and send a log with a bug report</string>
     <string name="home_disconnect">Disconnect</string>
     <string name="home_bt_title">Bluetooth isn\'t connected</string>
 
@@ -457,7 +529,7 @@
     <string name="audio_open_settings">Open app settings</string>
 
     <!--  -->
-    <string name="audio_bt_body">Android treats the music Gearslip sends to the car like sharing your screen, so it asks every drive, over a cable or wireless. Over Bluetooth it never asks. You can change this later in Settings.</string>
+    <string name="audio_bt_body">Android treats the music Gearslip sends to the car like sharing your screen, so it asks every drive, over a cable or wireless. Over Bluetooth it never asks. You can change this later under Sound and voice on Home.</string>
     <string name="audio_keep_usb">Or keep the sound going through Gearslip and stop the question for good: plug the phone into a computer with USB debugging on, and run this once.</string>
     <string name="audio_mic_body">Android lets an app send other apps\' sound to the car only if it has the microphone permission. It\'s turned off for Gearslip, so music plays on the phone. Turn it on under Permissions, then Microphone.</string>
 
@@ -505,7 +577,7 @@
     <string name="car_directions_over_music">Directions over the music channel</string>
     <string name="car_directions_over_music_note">For a car that drops the connection or restarts after a spoken turn. Gearslip mixes each turn into the music instead of using the car\'s directions channel.</string>
     <string name="carset_directions_note">Gearslip reads each turn aloud through the car\'s speakers, and the music dips while it speaks. Turn it off if your map app\'s own voice already plays in the car.</string>
-    <string name="carset_phone_speech_note">Listens through the phone\'s own speech service instead of Gearslip\'s. On most phones that\'s Google\'s, which may send your voice to Google. GrapheneOS has none, so Gearslip keeps using its own.</string>
+    <string name="carset_phone_speech_note">Gearslip turns this on when the phone understands speech offline, so your voice stays on the phone. Otherwise the phone\'s service may send your voice to its maker, such as Google.</string>
     <string name="carset_vehicle_data_note">Adds a Vehicle data tile: a live, raw dump of the head unit\'s sensor channel. Field labels (speed, RPM, fuel...) are carried over from other reverse-engineering projects and unverified against this car - treat them as a guess, not a fact, until you\'ve watched one change for yourself.</string>
     <string name="carset_adaptive_note">Lowers the picture\'s quality when the car, or its Wi-Fi, can\'t keep up, and raises it again once it can. Takes effect on the next connection.</string>
     <string name="carset_usable_height">Usable height %1$dpx of 480</string>
@@ -733,6 +805,27 @@
     <string name="web_search">Search or type an address</string>
     <string name="web_forward">Forward</string>
     <string name="web_reload">Reload</string>
+    <string name="web_plain_http">This page isn\'t encrypted. Anyone on the same network can see what you send it.</string>
+    <string name="web_plain_http_stop">Don\'t warn for this site</string>
+    <string name="web_plain_http_hide">Hide warning</string>
+    <string name="launcher_phone_apps">Phone apps</string>
+    <string name="car_wallpaper">Apps page background</string>
+    <string name="car_wallpaper_note">Live weather shows the sky outside, with sun, clouds, rain, snow, fog or stars as they happen.</string>
+    <string name="choice_wallpaper_off">Off</string>
+    <string name="choice_wallpaper_photo">Photo</string>
+    <string name="choice_wallpaper_weather">Live weather</string>
+    <string name="car_wallpaper_light">Photo for light mode</string>
+    <string name="car_wallpaper_dark">Photo for dark mode</string>
+    <string name="car_wallpaper_none">None yet. Tap to pick one.</string>
+    <string name="car_wallpaper_chosen">Tap to change it.</string>
+    <string name="car_wallpaper_remove">Remove</string>
+    <string name="native_app_failed">This app couldn\'t open on the car screen. Check that Shizuku is running, then try again.</string>
+    <string name="settings_shizuku">Shizuku</string>
+    <string name="settings_shizuku_footer">Shizuku gives Gearslip the powers of adb without a computer. With it, Android stops asking to share the screen every drive, and any phone app can open on the car screen.</string>
+    <string name="shizuku_set_up">Set up with Shizuku</string>
+    <string name="shizuku_working">Setting up…</string>
+    <string name="shizuku_done">Set up through Shizuku. Nothing more to do here.</string>
+    <string name="shizuku_stopped">Shizuku is installed but not running. Start it in the Shizuku app, then come back here.</string>
     <string name="web_start_page">Start page</string>
     <string name="web_fullscreen">Full screen</string>
 
@@ -791,6 +884,11 @@
 
     <!--  -->
     <string name="template_search">Search</string>
+<string name="template_looking_for">Looking for %1$s…</string>
+<plurals name="template_results_for">
+    <item quantity="one">%1$d result for “%2$s”</item>
+    <item quantity="other">%1$d results for “%2$s”</item>
+</plurals>
 
     <!-- Car app screens, more -->
     <string name="template_start">Start</string>
@@ -912,11 +1010,13 @@
     </plurals>
 
     <!--  -->
-    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own in Settings, under Certificate.</string>
+    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under General, then Certificate.</string>
 
     <!--  -->
     <string name="cert_downloaded_footer">Car won\'t connect? Some cars from around 2020 on reject the aasdk certificate, so import your own instead. Changes take effect on the next connection.</string>
 
+    <!-- Shown on the car screen once a drive, when the phone gets hot and Gearslip lowers the picture's quality to cool it. -->
+    <string name="hot_phone_toast">The phone is hot, so the picture is lighter until it cools</string>
     <!-- Cluster screen -->
     <string name="car_cluster_video">Turn card on the cluster screen</string>
     <string name="car_cluster_video_note">For a car with a second screen in the instrument cluster: Gearslip shows the next turn there. Applies on the next connection.</string>
@@ -1005,6 +1105,8 @@
     <string name="browser_share_label">Gearslip start page</string>
     <string name="summary_adblock_on">Ads blocked</string>
     <string name="summary_adblock_off">Ads not blocked</string>
+    <string name="car_app_colors">App colors</string>
+    <string name="car_app_colors_note">Nav bar buttons, the Apps page and app screens take the color of each app\'s icon.</string>
     <string name="car_nav_mic">Mic button</string>
     <string name="car_nav_mic_note">The assistant\'s button in the nav bar. The car\'s own voice button works either way.</string>
     <string name="car_apps_add">Add an app</string>
@@ -1030,4 +1132,92 @@
     <string name="cert_link_again">Download again</string>
     <string name="cert_link_done">Downloaded and converted. It\'s used from the next connection.</string>
     <string name="cert_link_failed">Couldn\'t use it. %1$s</string>
+    <!-- An app written for Gearslip's own app protocol couldn't be shown. %1$s is the app's name. -->
+    <string name="gsapp_no_service">%1$s didn\'t start.</string>
+    <string name="gsapp_newer">%1$s needs a newer Gearslip.</string>
+    <string name="gsapp_crashed">%1$s stopped.</string>
+    <string name="gsapp_not_answering">%1$s isn\'t answering.</string>
+    <string name="gsapp_bad_screen">%1$s sent a screen Gearslip can\'t show.</string>
+    <!-- One-page setup -->
+    <string name="setup_title">Set up Gearslip</string>
+    <string name="setup_sub">A few taps before your first drive.</string>
+    <string name="setup_to_connect">To connect</string>
+    <string name="setup_for_drive">For the drive</string>
+    <string name="setup_more">More (%1$d)</string>
+    <string name="setup_more_note">Everything here also works later.</string>
+    <string name="setup_cert_title">Car certificate</string>
+    <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one. It can download a public one, or use your own file.</string>
+    <string name="setup_cert_done">Ready.</string>
+    <string name="setup_cert_action">Get a certificate</string>
+    <string name="setup_aa_done">Android Auto is off.</string>
+    <string name="setup_basics_title">Calls, map and music</string>
+    <string name="setup_basics_body">The car shows who\'s calling and can call your contacts, the map knows where you are, the car can pair for calls, and Gearslip can hear you when you ask for something. Android asks a few times. Tap Allow each time. What you say stays on the phone.</string>
+    <string name="setup_basics_action">Allow calls, map and music</string>
+    <string name="setup_allowed">Allowed.</string>
+    <string name="setup_done">Done.</string>
+    <string name="setup_answered">Answered. Change it any time under General.</string>
+    <string name="setup_ready">You\'re ready to connect.</string>
+    <string name="setup_finish_later">Finish later</string>
+    <plurals name="setup_steps_left">
+        <item quantity="one">%1$d step left before your first drive.</item>
+        <item quantity="other">%1$d steps left before your first drive.</item>
+    </plurals>
+    <!-- Favourites at the top of the car's Phone app -->
+    <string name="favourites_title">Favourites</string>
+    <string name="favourites_sub">People to call in one tap from the car</string>
+    <string name="favourites_add">Add someone</string>
+    <string name="favourites_add_note">Pick a number from your contacts. Room for %1$d more.</string>
+    <string name="favourites_remove">Remove %1$s</string>
+    <string name="favourites_move_up">Move %1$s earlier</string>
+    <string name="preview_is_home">Gearslip is this device\'s home screen, so the car UI is already showing there.</string>
+    <string name="preview_leave">Leave the car preview</string>
+    <string name="logs_title">Live logs</string>
+    <string name="share">Share</string>
+    <string name="logs_earlier">Earlier</string>
+    <string name="clear">Clear</string>
+    <string name="logs_jump">Jump to latest</string>
+    <string name="logs_earlier_title">Earlier logs</string>
+    <string name="loading">Loading…</string>
+    <string name="logs_none">No earlier logs yet. Each time Gearslip starts, it begins a new one.</string>
+    <string name="github">GitHub</string>
+    <string name="guide_navigate">Navigate</string>
+    <string name="update_mode_off">Check only when I ask</string>
+    <string name="update_mode_off_sub">Use Check now below.</string>
+    <string name="update_mode_ask">Tell me first</string>
+    <string name="update_mode_ask_sub">A notification says a new version is ready.</string>
+    <string name="update_mode_auto">Install automatically</string>
+    <string name="update_mode_auto_sub">Three days after release, on Wi-Fi with no car connected.</string>
+    <string name="perm_section">App permissions</string>
+    <string name="perm_footer">Every permission is optional. Each one turns on only the feature it names.</string>
+    <string name="perm_allowed">Allowed</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_open_settings">Open settings</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_location_why">Puts you on the map and gives the car your speed.</string>
+    <string name="perm_location_always">Location all the time</string>
+    <string name="perm_location_always_why">Lets the map and trip features keep working with the screen off.</string>
+    <string name="perm_nearby">Nearby devices</string>
+    <string name="perm_nearby_why">Finds your car over Bluetooth and Wi-Fi.</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_why">Tells you about updates and shows the one that keeps a drive running.</string>
+    <string name="perm_microphone">Microphone</string>
+    <string name="perm_microphone_why">Hears what you ask the car. Audio stays on your phone unless you set up your own server.</string>
+    <string name="perm_calendar">Calendar</string>
+    <string name="perm_calendar_why">Shows your next event in the car.</string>
+    <string name="perm_phone">Phone</string>
+    <string name="perm_phone_why">Reads call state and lets the car answer and place calls.</string>
+    <string name="perm_calllog">Call log</string>
+    <string name="perm_calllog_why">Shows recent calls on the car\'s Phone app.</string>
+    <string name="perm_contacts">Contacts</string>
+    <string name="perm_contacts_why">Shows a caller\'s name instead of a number.</string>
+    <string name="perm_install">Install updates</string>
+    <string name="perm_install_why">Lets Gearslip install a new version after you say so.</string>
+    <string name="perm_listener">Notification access</string>
+    <string name="perm_listener_why">Lets Gearslip show your messages and now-playing in the car.</string>
+    <string name="shizuku_not_installed">Shizuku sound needs the free Shizuku app. Install and start it, then come back.</string>
+    <string name="shizuku_get">Get Shizuku</string>
+    <string name="perm_shizuku_why">Lets music and your map app\'s voice reach the car with no question each drive.</string>
+    <string name="home_app">App</string>
+    <string name="status_cert_hint">If the car turned Gearslip down, set up another certificate under Connection.</string>
+    <string name="status_cert_button">Certificate settings</string>
 </resources>

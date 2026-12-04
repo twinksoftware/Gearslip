@@ -57,7 +57,7 @@ import java.security.MessageDigest
  */
 object UpdateChecker {
 
-    data class Release(val version: String, val apkUrl: String, val size: Long, val sha256: String?, val pageUrl: String)
+    data class Release(val version: String, val apkUrl: String, val size: Long, val sha256: String?, val pageUrl: String, val publishedAt: Long = 0L)
 
     sealed interface State {
         data object Idle : State
@@ -93,8 +93,13 @@ object UpdateChecker {
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 4100
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    /** Automatic installs wait this long after a release goes up, so a bad one can be pulled first. */
+    internal const val SILENT_HOLD_MS = 3 * DAY_MS
     private const val LATEST = "https://api.github.com/repos/twinksoftware/gearslip/releases/latest"
     /** Newest first, pre-releases included. Ten covers any run of betas between two releases. */
+    /** Where GitHub serves a release's files from, lowercased. */
+    private const val RELEASES_PATH = "/twinksoftware/gearslip/releases/download/"
     private const val ALL = "https://api.github.com/repos/twinksoftware/gearslip/releases?per_page=10"
 
     /** Set when the driver tapped Install but first had to allow installs from Gearslip. */
@@ -113,8 +118,12 @@ object UpdateChecker {
         if (!on) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
-    /** Whether a Stable update installs by itself on Wi-Fi with no car connected. On by default. */
-    fun silentEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SILENT, true)
+    /**
+     * Whether a Stable update installs by itself on Wi-Fi with no car connected. Off unless the
+     * driver turns it on: an app that replaces itself unasked was the first worry people raised
+     * about Gearslip's security, so by default an update waits for a tap.
+     */
+    fun silentEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SILENT, false)
 
     fun setSilentEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_SILENT, on).apply()
@@ -293,14 +302,16 @@ object UpdateChecker {
 
     /**
      * Downloads and installs [release] without asking, when everything allows it: Stable, the
-     * switch on, Wi-Fi, no car, and Android already letting Gearslip install. Returns false when it
+     * switch on, Wi-Fi, no car, Android already letting Gearslip install, and the release at least
+     * three days old. Returns false when it
      * didn't start, so the caller tells the driver the usual way.
      */
     private fun installQuietly(app: Context, release: Release): Boolean {
         val ok = !BuildConfig.DEBUG && autoCheckEnabled(app) && silentEnabled(app) &&
             channel(app) == Channel.STABLE && !carConnected && onWifi(app) &&
             app.packageManager.canRequestPackageInstalls() &&
-            prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version
+            prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version &&
+            release.publishedAt > 0 && System.currentTimeMillis() - release.publishedAt >= SILENT_HOLD_MS
         if (!ok) return false
         GearslipLog.i("update: installing ${release.version} without asking")
         val current = flow.value
@@ -327,6 +338,7 @@ object UpdateChecker {
             val apk = File(dir, "Gearslip-${release.version}.apk")
             flow.value = runCatching {
                 fetchApk(release, apk)
+                checkSigner(app, apk)
                 GearslipLog.i("update: downloaded ${release.version}")
                 State.Ready(release, apk)
             }.getOrElse {
@@ -503,10 +515,21 @@ object UpdateChecker {
             size = apk.optLong("size", -1),
             sha256 = apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
             pageUrl = json.optString("html_url"),
+            publishedAt = runCatching { java.time.Instant.parse(json.optString("published_at")).toEpochMilli() }.getOrDefault(0L),
         )
     }
 
+    /**
+     * Only Gearslip's own releases: the address has to be on GitHub, under twinksoftware, over
+     * HTTPS, and GitHub has to say what the file's SHA-256 is, so a damaged or swapped file never
+     * reaches the installer.
+     */
     private fun fetchApk(release: Release, into: File) {
+        val url = runCatching { java.net.URI(release.apkUrl) }.getOrNull()
+        if (url?.scheme != "https" || url.host != "github.com" || !url.path.lowercase().startsWith(RELEASES_PATH)) {
+            error("That update isn't from Gearslip's releases, so it wasn't downloaded.")
+        }
+        if (release.sha256 == null) error("GitHub didn't say what the update should contain. Try again later.")
         val conn = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -538,11 +561,34 @@ object UpdateChecker {
             }
             if (release.size > 0 && done != release.size) error("The download stopped early. Try again.")
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
-            if (release.sha256 != null && !hex.equals(release.sha256, ignoreCase = true)) {
+            if (!hex.equals(release.sha256, ignoreCase = true)) {
                 error("The download came out damaged. Try again.")
             }
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /**
+     * The update must be signed with the same key as the Gearslip that's installed. Android
+     * refuses a different key anyway, but only after the driver has been through its screens;
+     * this stops it first, with a plain reason.
+     */
+    private fun checkSigner(app: Context, apk: File) {
+        val pm = app.packageManager
+        val flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        val candidate = pm.getPackageArchiveInfo(apk.path, flags)?.signingInfo
+            ?: error("The update couldn't be read. Try again.")
+        val mine = pm.getPackageInfo(app.packageName, flags).signingInfo
+            ?: error("Gearslip couldn't read its own signature.")
+        fun keys(info: android.content.pm.SigningInfo) =
+            (if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory)
+                .map { it.toByteArray() }
+        val ours = keys(mine)
+        val theirs = keys(candidate)
+        if (theirs.none { t -> ours.any { it.contentEquals(t) } }) {
+            apk.delete()
+            error("The update isn't signed by Gearslip, so it wasn't installed.")
         }
     }
 
@@ -559,6 +605,7 @@ object UpdateChecker {
             .put("size", release.size)
             .put("sha256", release.sha256 ?: "")
             .put("pageUrl", release.pageUrl)
+            .put("publishedAt", release.publishedAt)
         prefs(context).edit().putString(KEY_FOUND, json.toString()).apply()
     }
 
@@ -571,6 +618,7 @@ object UpdateChecker {
             size = json.optLong("size", -1),
             sha256 = json.optString("sha256").ifBlank { null },
             pageUrl = json.optString("pageUrl"),
+            publishedAt = json.optLong("publishedAt", 0L),
         )
         return release.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
     }

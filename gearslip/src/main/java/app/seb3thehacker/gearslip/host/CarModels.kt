@@ -37,6 +37,81 @@ fun CarText?.text(): String {
 }
 
 /**
+ * What a search or route row says besides its words: a distance for a chip, an open/closed
+ * state for a coloured tag. Both are pulled out of the text, which is left with the rest.
+ */
+class RowText(val text: String, val distance: String?, val status: String?, val statusColor: Int?, val hadDuration: Boolean)
+
+/**
+ * The open/closed tags seen on search results, by place name. Organic Maps colours a result's
+ * hours but sends only the day's hours when the place is opened, so the card recalls the tag
+ * from the row that was just tapped.
+ */
+object PlaceStatusMemory {
+    class Status(val text: String, val colorType: Int?)
+
+    private val seen = android.util.LruCache<String, Status>(64)
+
+    fun remember(name: String, status: String, colorType: Int?) {
+        if (name.isNotBlank()) seen.put(name.trim().lowercase(), Status(status, colorType))
+    }
+
+    fun recall(name: String): Status? = if (name.isBlank()) null else seen.get(name.trim().lowercase())
+}
+
+/**
+ * Splits a row's line into plain text, its distance, and an open/closed status. Apps mark the
+ * status by colouring it (Organic Maps: green open, yellow closing soon, red closed), which is
+ * the one signal that works in every language. The duration of a route stays in the text.
+ */
+fun CarText?.splitRow(): RowText {
+    val chars = this?.takeIf { !it.isEmpty }?.toCharSequence() ?: return RowText("", null, null, null, false)
+    if (chars !is android.text.Spanned) return RowText(chars.toString().trim(), null, null, null, false)
+    var distance: String? = null
+    var hadDuration = false
+    var status: String? = null
+    var statusColor: Int? = null
+    val parts = mutableListOf<Triple<Int, Int, String>>() // start, end, replacement
+    chars.getSpans(0, chars.length, androidx.car.app.model.CarSpan::class.java).forEach { span ->
+        val start = chars.getSpanStart(span)
+        val end = chars.getSpanEnd(span)
+        if (start < 0 || end > chars.length || start >= end) return@forEach
+        when (span) {
+            is androidx.car.app.model.DistanceSpan -> {
+                if (distance == null) distance = span.distance.display()
+                parts += Triple(start, end, "")
+            }
+            is androidx.car.app.model.DurationSpan -> {
+                hadDuration = true
+                parts += Triple(start, end, remainingTime(span.durationSeconds))
+            }
+            is androidx.car.app.model.ForegroundCarColorSpan -> {
+                val type = span.color.type
+                val word = chars.subSequence(start, end).toString().trim()
+                if (status == null && word.isNotEmpty() && word.any { it.isLetter() } &&
+                    (type == androidx.car.app.model.CarColor.TYPE_GREEN || type == androidx.car.app.model.CarColor.TYPE_YELLOW ||
+                        type == androidx.car.app.model.CarColor.TYPE_RED)
+                ) {
+                    status = word
+                    statusColor = type
+                    parts += Triple(start, end, "")
+                }
+            }
+        }
+    }
+    val out = StringBuilder()
+    var at = 0
+    parts.sortedBy { it.first }.forEach { (start, end, replacement) ->
+        if (start < at) return@forEach
+        out.append(chars, at, start).append(replacement)
+        at = end
+    }
+    out.append(chars, at, chars.length)
+    val rest = out.toString().replace("\u0000", "").trim().trim('·', '-', '–', '•', ' ').trim()
+    return RowText(rest, distance, status, statusColor, hadDuration)
+}
+
+/**
  * Apps write a route's time and length as spans over placeholder characters ("\u0000 · \u0000"
  * with a DurationSpan and a DistanceSpan), leaving the host to format them. Plain toString()
  * keeps only the placeholders, which is how a route option ended up reading "·".
@@ -217,12 +292,18 @@ fun remainingTime(seconds: Long): String {
     return if (hours > 0) "$hours hr $minutes min" else "$minutes min"
 }
 
-/** "1:10 AM" - the clock at the destination, not the phone's own, in case a route crosses a zone. */
-fun androidx.car.app.model.DateTimeWithZone?.clockTime(): String {
+/**
+ * "1:10 AM" or "13:10", following the phone's 24-hour setting when [context] is known - the clock
+ * at the destination, not the phone's own, in case a route crosses a zone.
+ */
+fun androidx.car.app.model.DateTimeWithZone?.clockTime(context: Context?): String {
     val at = this ?: return ""
     val shifted = java.util.Date(at.timeSinceEpochMillis + at.zoneOffsetSeconds * 1000L)
+    val locale = java.util.Locale.getDefault()
+    val is24Hour = context?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: false
     return runCatching {
-        java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).apply {
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm")
+        java.text.SimpleDateFormat(pattern, locale).apply {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }.format(shifted)
     }.getOrDefault("")

@@ -113,7 +113,21 @@ object CarAudio {
         }
     }
 
+    /** Set by the activity, like [onConsentRequested]: what [ShellAudio] needs to start. */
+    var appContext: android.content.Context? = null
+
     private fun ask() {
+        _capture.value = Capture.ASKING
+        // Shizuku, when the driver chose it, records without a dialog.
+        val context = appContext
+        if (context != null && ShellAudio.available(context)) {
+            ShellAudio.start(context, onFailed = ::askForConsent)
+            return
+        }
+        askForConsent()
+    }
+
+    private fun askForConsent() {
         _capture.value = Capture.ASKING
         val request = onConsentRequested
         if (request == null) {
@@ -148,8 +162,23 @@ object CarAudio {
         main.removeCallbacks(releaseWhenGone)
         wanted = false
         toldBlocked = false
+        ShellAudio.stop()
         AudioCaptureService.stop()
         _capture.value = Capture.OFF
+    }
+
+    /**
+     * The car has gone for good, not dropped for a moment: it said goodbye, or its Bluetooth went
+     * with it. The capture, and the phone's muted speaker with it, stop now rather than after
+     * [CAR_GONE_MS]: a SOOEMAKA's goodbye left the phone silent and sharing its screen for 30 s.
+     */
+    fun carLeft(why: String) {
+        if (!wanted && _capture.value == Capture.OFF) return
+        GearslipLog.i("audio: $why - stopping the capture now")
+        // The music stops first: giving the speaker back before the pause reached the app
+        // could let a moment of it play from the phone.
+        runCatching { app.seb3thehacker.gearslip.car.CarServices.pausePhoneMedia(why) }
+        main.post { release() }
     }
 
     fun denied() {
@@ -178,6 +207,7 @@ object CarAudio {
 
     internal fun captureStarted() {
         _capture.value = Capture.ON
+        quietSince = android.os.SystemClock.elapsedRealtime()
         link?.start()
     }
 
@@ -187,11 +217,26 @@ object CarAudio {
         if (_capture.value == Capture.ON) _capture.value = Capture.OFF
     }
 
-    internal fun deliver(pcm: ByteArray, size: Int, peak: Float) {
+    internal fun deliver(pcm: ByteArray, size: Int, peak: Float, sound: Boolean) {
         _level.value = peak
         val voice = synchronized(voiceLock) { spoken }
+        (link as? AudioLink)?.let { stream ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (sound || voice != null) {
+                quietSince = now
+                stream.resumeAfterSilence()
+            } else if (now - quietSince >= SILENCE_STOP_MS) {
+                stream.pauseForSilence()
+            }
+        }
         if (voice == null) link?.write(pcm, size) else link?.write(mixVoice(pcm, size), size)
     }
+
+    /** When the capture last carried sound, for stopping the stream through a pause. */
+    @Volatile private var quietSince = android.os.SystemClock.elapsedRealtime()
+
+    /** Digital silence this long stops the stream. Short gaps between songs keep it running. */
+    private const val SILENCE_STOP_MS = 5_000L
 
     private val voiceLock = Any()
     private var spoken: ByteArray? = null
@@ -204,7 +249,9 @@ object CarAudio {
      * False when no music is flowing to carry it, so the caller sends it some other way.
      */
     fun speakOverMusic(pcm: ByteArray): Boolean {
-        if (_capture.value != Capture.ON || (link as? AudioLink)?.streaming != true) return false
+        val stream = link as? AudioLink
+        // A stream stopped for silence counts: the next chunk carrying the voice restarts it.
+        if (_capture.value != Capture.ON || stream == null || !(stream.streaming || stream.silenced)) return false
         val done = java.util.concurrent.CountDownLatch(1)
         synchronized(voiceLock) {
             spokenDone?.countDown()

@@ -71,6 +71,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -97,6 +99,7 @@ import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
@@ -133,10 +136,19 @@ fun CarUi() {
     }
     val controlsWake = remember { MapControlsWake() }
     LaunchedEffect(controlsWake) {
+        // Sleeps until the next thing is due to hide, rather than waking four times a second all
+        // drive; with everything hidden, until a touch shows something again. A touch in the
+        // meantime only pushes the deadline back, which the next pass picks up.
         while (true) {
-            delay(250)
             controlsWake.tick()
             CarFullscreen.tick()
+            val wait = listOfNotNull(controlsWake.msUntilChange(), CarFullscreen.msUntilChange()).minOrNull()
+            if (wait == null) {
+                androidx.compose.runtime.snapshotFlow { controlsWake.awake || controlsWake.navBarAwake || CarFullscreen.revealed }
+                    .first { it }
+            } else {
+                delay(wait + 20)
+            }
         }
     }
     // The knob counts as a touch: the map's buttons can't be found while they're faded out.
@@ -156,11 +168,16 @@ fun CarUi() {
     // only knows how to listen and speak, not what "open Spotify" means.
     val frameForAssistant by CarEnvironment.frame.collectAsState()
     LaunchedEffect(navigator) {
-        CarAssistant.pendingCommand.collect { heard ->
-            if (heard != null) {
-                val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, heard)
-                CarAssistant.reply(reply)
+        CarAssistant.carScreens++
+        try {
+            CarAssistant.pendingCommand.collect { pending ->
+                if (pending != null) {
+                    val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, pending.text, pending.fromApp)
+                    CarAssistant.reply(reply)
+                }
             }
+        } finally {
+            CarAssistant.carScreens--
         }
     }
 
@@ -262,7 +279,8 @@ fun CarUi() {
                 val homeInset = if (barShown) NAV_BAR_HEIGHT else 0.dp
                 // Only the screen that asked: going Home or anywhere else ends it.
                 val fullscreen = CarFullscreen.active && screen != CarScreen.Home
-                Box(Modifier.fillMaxSize().padding(pad)) {
+                BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
+                CompositionLocalProvider(LocalShortScreen provides (maxHeight < SHORT_SCREEN_HEIGHT)) {
                 Column(Modifier.fillMaxSize()) {
                     if (!safetyWarningSeen) {
                         CarSafetyWizard(onDone = CarSettings::markSafetyWarningSeen)
@@ -274,7 +292,7 @@ fun CarUi() {
                         // Home never leaves the composition; other screens cover it. Dropping it
                         // would tear down the map's surface, and coming back would then show black
                         // while the nav app redrew on a new one.
-                        CompositionLocalProvider(LocalNavBarInset provides homeInset) { CarHome() }
+                        CompositionLocalProvider(LocalNavBarInset provides homeInset, LocalNavBarRow provides NAV_BAR_HEIGHT) { CarHome() }
                     }
                     // The keyboard takes the nav bar's row instead of squeezing in above it -
                     // nothing on the nav bar is useful mid-type, and the screen is too small to
@@ -308,7 +326,13 @@ fun CarUi() {
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { if (fromHome) alpha = enter.value }
-                                    .background(MaterialTheme.colorScheme.background)
+                                    .background(
+                                        appScreenColor(shown).let { tint ->
+                                            // Half strength, so the theme's text stays readable on it.
+                                            if (tint == null) MaterialTheme.colorScheme.background
+                                            else tint.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background)
+                                        },
+                                    )
                                     // The bar never hides here, so keep the screen clear of it. The
                                     // player runs on under the see-through bar and keeps clear itself.
                                     .padding(bottom = if (!keyboardVisible && !fullscreen && shown != CarScreen.Media) NAV_BAR_HEIGHT else 0.dp)
@@ -389,6 +413,7 @@ fun CarUi() {
                 AppMenu(navigator, rememberRunningApps())
                 if (safetyWarningSeen) CarWhatsNew()
                 }
+                }
             }
           }
         }
@@ -398,10 +423,26 @@ fun CarUi() {
 internal val NAV_BAR_HEIGHT = 56.dp
 
 /**
+ * Whether the car's screen is short: under [SHORT_SCREEN_HEIGHT] tall inside the car's margins, as a
+ * single-DIN unit's is. Screens laid out for the usual height switch to a compact layout of their
+ * own on it; on any taller screen nothing changes.
+ */
+internal val LocalShortScreen = androidx.compose.runtime.compositionLocalOf { false }
+
+/** A SOOEMAKA single-DIN unit's screen is 369 dp tall; most head units' are 480 dp or more. */
+internal val SHORT_SCREEN_HEIGHT = 420.dp
+
+/**
  * How much of the bottom of Home the floating nav bar covers right now: its height while it shows,
  * zero while it's hidden or when it has a row of its own.
  */
 internal val LocalNavBarInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/**
+ * The floating nav bar's row over Home, whether it shows right now or not: what stays clear so
+ * nothing jumps as it slides in and out. Zero on screens that keep a row for the bar themselves.
+ */
+internal val LocalNavBarRow = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
  * A single blocking screen, shown once per install before anything else the car screen can show -
@@ -518,4 +559,19 @@ private fun DebugBuildBadge(modifier: Modifier = Modifier) {
 /** Stands in for the phone's vibration motor on the car screen: does nothing. */
 private object NoHaptics : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {}
+}
+
+/** The icon colour of the app a screen shows, or null for a built-in screen with none. */
+@Composable
+private fun appScreenColor(screen: CarScreen): Color? {
+    val context = LocalContext.current
+    val mediaApp by CarServices.mediaApp.collectAsState()
+    val browsePkg = if (screen == CarScreen.Browse) CarServices.browse.appPackage else null
+    val pkg = when (screen) {
+        CarScreen.Browse -> browsePkg
+        CarScreen.Media -> mediaApp?.component?.packageName
+        else -> null
+    }
+    val on by CarSettings.appColors.collectAsState()
+    return remember(pkg, on) { if (on) AppBackdrop.ofPackage(context, pkg) else null }
 }

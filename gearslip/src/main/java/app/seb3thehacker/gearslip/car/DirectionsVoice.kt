@@ -69,9 +69,10 @@ object DirectionsVoice {
     }
 
     private fun start() {
+        val context = appContext ?: return
         ttsReady = false
         ttsStartedAt = SystemClock.elapsedRealtime()
-        tts = TextToSpeech(appContext) { status ->
+        tts = app.seb3thehacker.gearslip.speech.Voices.create(context) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (!ttsReady) GearslipLog.w("guidance: text-to-speech didn't start (status $status)")
             // The turns are worded in Gearslip's language; the engine's default voice may be
@@ -293,6 +294,35 @@ object DirectionsVoice {
             GearslipLog.w("guidance: text-to-speech gave audio Gearslip can't read")
             return
         }
+        speakWav(sink, wav, "a turn")
+    }
+
+    /**
+     * A short two-note chime in the car, going out the way a spoken turn does (the phone's own
+     * speaker is muted while it drives, so a tone played on the phone is never heard). False with
+     * no car audio to play it on.
+     */
+    fun chime(): Boolean {
+        val sink = link ?: return false
+        speaker.execute {
+            runCatching {
+                val rate = 16_000
+                val half = rate * 150 / 1000
+                val tone = ShortArray(half * 2) { i ->
+                    val pos = i % half
+                    val f = if (i < half) 880.0 else 1318.5
+                    // A quick fade in and a longer one out, so each note starts and ends without a click.
+                    val env = minOf(pos / (rate * 0.008), 1.0) * (1.0 - 0.7 * pos / half)
+                    (kotlin.math.sin(2 * Math.PI * f * i / rate) * 9_000 * env).toInt().toShort()
+                }
+                val silence = ShortArray(rate / 10)
+                speakWav(sink, Wav.Pcm(tone + silence, rate, 1), "the green light chime")
+            }.onFailure { GearslipLog.w("guidance: could not play the chime: ${it.message}") }
+        }
+        return true
+    }
+
+    private fun speakWav(sink: AudioLink, wav: Wav.Pcm, what: String) {
         val music = musicSink()
         if (CarSettings.directionsOverMusic.value && music != null) {
             speakOverMusic(music, Wav.convert(wav, music.sampleRate, music.channels))
@@ -300,7 +330,7 @@ object DirectionsVoice {
         }
         val pcm = Wav.convert(wav, sink.sampleRate, sink.channels)
         // Logged before speaking too, so a car that dies mid-announcement shows what it was doing.
-        GearslipLog.i("guidance: speaking a turn")
+        GearslipLog.i("guidance: speaking $what")
         // Held through back-to-back prompts rather than asked for and given back each time.
         if (!musicIsOurs()) sink.askForSpeakers()
         val turn = ++spoken
@@ -309,7 +339,7 @@ object DirectionsVoice {
         } finally {
             speaker.schedule({ if (turn == spoken) sink.handBackSpeakers() }, HOLD_MS, TimeUnit.MILLISECONDS)
         }
-        GearslipLog.i("guidance: spoke a turn (${pcm.size / (2 * sink.channels) * 1000 / sink.sampleRate} ms)")
+        GearslipLog.i("guidance: spoke $what (${pcm.size / (2 * sink.channels) * 1000 / sink.sampleRate} ms)")
     }
 
     /**

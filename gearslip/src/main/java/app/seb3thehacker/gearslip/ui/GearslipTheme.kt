@@ -7,6 +7,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import app.seb3thehacker.gearslip.car.theme.withTintedSurfaces
 
@@ -34,3 +35,11 @@ fun gearslipDark(): Boolean {
         app.seb3thehacker.gearslip.car.AppTheme.DARK -> true
     }
 }
+
+/*
+ * Material has no warning colour, and a warning (music missing, say) isn't an error, so these
+ * amber tones are the one place the app defines it. Warning cards read them from here.
+ */
+internal fun warningContainer(dark: Boolean) = if (dark) Color(0xFF4A3B00) else Color(0xFFFFE08A)
+
+internal fun onWarningContainer(dark: Boolean) = if (dark) Color(0xFFFFE08A) else Color(0xFF3A2E00)

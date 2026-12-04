@@ -296,8 +296,7 @@
     <string name="update_dialog_status">Sürüm %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Haftalık veya aylık bağış yapın</string>
-    <string name="about_bmac_sub" formatted="false">Kartla bir kez veya aylık bağış yapın. Buy Me a Coffee %5 alır</string>
+    <string name="about_bmac_sub" formatted="false">Kartla bir kez veya aylık bağış yapın</string>
     <string name="about_give_once">Bir kez bağış yap</string>
     <string name="about_any_amount">Herhangi bir tutar, kartla</string>
     <string name="about_monero_sub">Cüzdanınızı açın veya adresi kopyalayın</string>
@@ -357,7 +356,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Yolculuğun iyi geçmesine sevindim</string>
-    <string name="donate_liberapay">Liberapay’de destekle</string>
     <string name="donate_bmac">Bana bir kahve ısmarla</string>
     <string name="donate_card">Kartla bir kez bağış yap</string>
 

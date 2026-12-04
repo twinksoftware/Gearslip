@@ -44,6 +44,12 @@ import java.io.FileOutputStream
  * rotation or theme change from recreating it and dropping the connection.
  */
 class GearslipActivity : ComponentActivity(), Projection {
+    private companion object {
+        const val ACTION_CABLE_PERMISSION = "app.seb3thehacker.gearslip.CABLE_PERMISSION"
+        /** Cable first: how long a car seen over Bluetooth waits for a cable before going wireless. */
+        const val CABLE_GRACE_MS = 6_000L
+    }
+
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
 
@@ -59,6 +65,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     private var frameWidth = 0
     private var frameHeight = 0
     private var frameDensity = 0
+    private var frameRate = 0
 
     /**
      * Screen capture always begins with a consent dialog, which only an activity can show -
@@ -110,14 +117,41 @@ class GearslipActivity : ComponentActivity(), Projection {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) {
                 GearslipLog.w("accessory detached")
+                deferredAccessory = null
                 // A wireless session has no accessory to lose; leave it running.
-                if (wirelessSocket == null) closeAccessory()
+                if (wirelessSocket == null) closeAccessory("the cable was unplugged", goodbye = false)
+            }
+        }
+    }
+
+    /** A cable the car offered while wireless came first; opened if wireless gives up. */
+    private var deferredAccessory: UsbAccessory? = null
+
+    /** The last known car seen over Bluetooth, for falling back to wireless when the cable fails. */
+    private var nearbyCar: String? = null
+
+    /** Cable first: the wait for a cable before a car seen over Bluetooth goes wireless. */
+    private var cableWait: Runnable? = null
+
+    /** Android's answer to [requestCable]: open the cable if the driver allowed it. */
+    private val cablePermissionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ACTION_CABLE_PERMISSION) return
+            val accessory = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+            if (accessory != null && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                GearslipLog.i("cable: allowed")
+                start(accessory)
+            } else {
+                GearslipLog.w("cable: Android's dialog was declined")
             }
         }
     }
 
     /** Android's one-time "Allow" for a car to connect by itself; see [WirelessAuto]. */
     private var approvingCar: String? = null
+
+    /** A Works with Gearslip badge link the phone opened; its app's page shows over Home. */
+    private val badgeLink = kotlinx.coroutines.flow.MutableStateFlow<Uri?>(null)
 
     /** Whether the phone showed Gearslip when the car's intent arrived; see [stepAside]. */
     private var shownOnPhone = false
@@ -148,10 +182,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         GearslipLog.init(this)
         GearslipLog.installCrashHandler()
         GearslipLog.i("Gearslip ready")
+        app.seb3thehacker.gearslip.shizuku.ShizukuSetup.init(this)
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = { socket ->
             runOnUiThread { startWireless(socket) }
         }
         app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = { runner?.waitingForVersion == true }
+        app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = { runOnUiThread { fallBackToCable() } }
+        CableLink.connect = { runOnUiThread { connectCableByHand() } }
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = { chooser, address ->
             runOnUiThread {
                 approvingCar = address
@@ -174,7 +211,7 @@ class GearslipActivity : ComponentActivity(), Projection {
 
         setContent {
             GearslipTheme {
-                GearslipApp(onDisconnect = { closeAccessory() }, onRequestCallScreening = ::requestCallScreeningRole)
+                GearslipApp(onDisconnect = { closeAccessory("Disconnect was pressed on the phone") }, onRequestCallScreening = ::requestCallScreeningRole)
                 val offer by offerBluetooth.collectAsState()
                 if (offer) {
                     fun close() {
@@ -188,6 +225,10 @@ class GearslipActivity : ComponentActivity(), Projection {
                         },
                         onKeepAsking = ::close,
                     )
+                }
+                val link by badgeLink.collectAsState()
+                app.seb3thehacker.gearslip.ui.rememberLinkedApp(link)?.let { page ->
+                    app.seb3thehacker.gearslip.ui.AppPage(page, onDismiss = { badgeLink.value = null })
                 }
                 val micNotice by micBlockedNotice.collectAsState()
                 if (micNotice) {
@@ -207,9 +248,11 @@ class GearslipActivity : ComponentActivity(), Projection {
         PhoneMirror.onStartRequested = { runOnUiThread { requestCapture() } }
         PhoneMirror.onTokenReady = { token -> runOnUiThread { showMirror(token) } }
         PhoneMirror.onEnded = { runOnUiThread { showCarUi() } }
+        CarAudio.appContext = applicationContext
         CarAudio.onConsentRequested = { runOnUiThread { requestAudioCapture() } }
 
         registerReceiver(detachReceiver, IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED), RECEIVER_NOT_EXPORTED)
+        registerReceiver(cablePermissionReceiver, IntentFilter(ACTION_CABLE_PERMISSION), RECEIVER_NOT_EXPORTED)
         handleIntent(intent)
     }
 
@@ -251,15 +294,20 @@ class GearslipActivity : ComponentActivity(), Projection {
         super.onDestroy()
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = null
+        app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
+        CableLink.connect = null
+        cableWait?.let(mainHandler::removeCallbacks)
+        cableWait = null
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = null
         runCatching { unregisterReceiver(detachReceiver) }
+        runCatching { unregisterReceiver(cablePermissionReceiver) }
         PhoneMirror.onStartRequested = null
         PhoneMirror.onTokenReady = null
         PhoneMirror.onEnded = null
         CarAudio.onConsentRequested = null
         CarAudio.release()
         PhoneMirror.requestStop()
-        closeAccessory()
+        closeAccessory("Gearslip's screen on the phone closed")
         GearslipLog.flush()
     }
 
@@ -288,7 +336,15 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     private fun askAudioCapture() {
         val manager = getSystemService(MediaProjectionManager::class.java)
-        runCatching { audioConsent.launch(manager.createScreenCaptureIntent()) }
+        // The whole screen, so the dialog offers no app to pick: sharing one app brings that app
+        // in front, and the capture service then starts from the background, where Android won't
+        // let it claim the microphone for voice replies.
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            manager.createScreenCaptureIntent()
+        }
+        runCatching { audioConsent.launch(intent) }
             .onFailure {
                 GearslipLog.e("could not ask for audio capture", it)
                 CarAudio.denied()
@@ -317,7 +373,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         if (screenProjector != null) return
         val projector = ScreenProjector(this).also { screenProjector = it }
         // The frame's density, not frameDensity: that stays the car's own, for the phone mirror.
-        projector.start(target, frameWidth, frameHeight, CarEnvironment.frame.value.densityDpi) { CarUi() }
+        projector.start(target, frameWidth, frameHeight, CarEnvironment.frame.value.densityDpi, frameRate) { CarUi() }
     }
 
     /**
@@ -341,6 +397,10 @@ class GearslipActivity : ComponentActivity(), Projection {
     }
 
     private fun handleIntent(intent: Intent?) {
+        intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && app.seb3thehacker.gearslip.ui.WorksWith.isBadgeLink(it) }?.let {
+            badgeLink.value = it
+            return
+        }
         // Debug builds only: opens the audio choice for a look, without turning down a real prompt.
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("show_audio_choice", false) == true) offerBluetooth.value = true
         if (intent?.action == app.seb3thehacker.gearslip.wireless.WirelessAuto.ACTION_CAR_NEARBY) {
@@ -361,9 +421,65 @@ class GearslipActivity : ComponentActivity(), Projection {
             SessionStatus.failed("Accessory missing", "The system reported a USB attach but did not include the accessory.")
             return
         }
-        GearslipLog.i("accessory attached by the system - permission is implicit on this path")
+        if (!AppSettings.cableEnabled(this)) {
+            GearslipLog.i("accessory attached, but the cable is switched off - not connecting")
+            return
+        }
+        GearslipLog.i("accessory attached by the system")
+        if (AppSettings.connectionOrder(this) == AppSettings.ConnectionOrder.WIRELESS_FIRST && wirelessActive()) {
+            GearslipLog.i("wireless comes first and is on it - holding the cable back")
+            deferredAccessory = accessory
+            return
+        }
         stepAsideOnVideo = !shownOnPhone
-        start(accessory)
+        // The attach intent usually carries the permission with it, but not always: on some
+        // phones (a Samsung on Android 17, #169) a re-attach delivered to the running activity
+        // comes without it, so ask Android then instead of assuming.
+        openCable(accessory)
+    }
+
+    /** A wireless session, or its start-up, is under way. */
+    private fun wirelessActive(): Boolean =
+        wirelessSocket != null || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+
+    /** Wireless gave up before reaching the car: use the cable if there is one. */
+    private fun fallBackToCable() {
+        if (!AppSettings.gearslipEnabled(this) || !AppSettings.cableEnabled(this)) return
+        if (descriptor != null || wirelessSocket != null) return
+        val accessory = deferredAccessory ?: CableLink.attached(this) ?: return
+        deferredAccessory = null
+        GearslipLog.i("wireless gave up - trying the cable")
+        openCable(accessory)
+    }
+
+    /** Home's Connect with cable. */
+    private fun connectCableByHand() {
+        if (!AppSettings.gearslipEnabled(this)) return
+        val accessory = deferredAccessory ?: CableLink.attached(this)
+        if (accessory == null) {
+            GearslipLog.w("cable: nothing is plugged in")
+            return
+        }
+        deferredAccessory = null
+        GearslipLog.i("cable: connecting by hand")
+        openCable(accessory)
+    }
+
+    /** Opens [accessory], first asking Android when the car didn't hand it over itself. */
+    private fun openCable(accessory: UsbAccessory) {
+        val manager = getSystemService(UsbManager::class.java)
+        if (manager.hasPermission(accessory)) {
+            start(accessory)
+            return
+        }
+        GearslipLog.i("cable: asking Android for the car's USB connection")
+        val reply = android.app.PendingIntent.getBroadcast(
+            this,
+            0,
+            Intent(ACTION_CABLE_PERMISSION).setPackage(packageName),
+            android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        manager.requestPermission(accessory, reply)
     }
 
     /** A known car came up over Bluetooth: connect wirelessly, unless USB or another try is already on it. */
@@ -373,6 +489,37 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("auto-connect: Gearslip is switched off - not connecting")
             return
         }
+        nearbyCar = address
+        if (!AppSettings.wirelessAutoConnect(this)) {
+            GearslipLog.i("auto-connect: wireless auto-connect is off - leaving the car's Bluetooth alone")
+            return
+        }
+        if (descriptor != null) {
+            GearslipLog.i("auto-connect: the car is on USB already - staying on USB")
+            return
+        }
+        // Cable first: give a cable the car may be bringing up a moment to show, and take it if it does.
+        if (AppSettings.connectionOrder(this) == AppSettings.ConnectionOrder.CABLE_FIRST && AppSettings.cableEnabled(this)) {
+            CableLink.attached(this)?.let { cable ->
+                GearslipLog.i("auto-connect: cable first, and one is plugged in - using it")
+                openCable(cable)
+                return
+            }
+            cableWait?.let(mainHandler::removeCallbacks)
+            val wait = Runnable {
+                cableWait = null
+                connectWireless(address)
+            }
+            cableWait = wait
+            GearslipLog.i("auto-connect: cable first - waiting ${CABLE_GRACE_MS / 1000} s for one")
+            mainHandler.postDelayed(wait, CABLE_GRACE_MS)
+            return
+        }
+        connectWireless(address)
+    }
+
+    /** The wireless half of [connectToNearbyCar], also reached after the cable-first wait. */
+    private fun connectWireless(address: String) {
         if (descriptor != null) {
             GearslipLog.i("auto-connect: the car is on USB already - staying on USB")
             return
@@ -384,7 +531,7 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("auto-connect: a session is already running")
             return
         }
-        if (runner != null) closeAccessory(stopWireless = false)
+        if (runner != null) closeAccessory("a wireless connection takes over", stopWireless = false)
         if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             GearslipLog.w("auto-connect: needs the Nearby devices permission")
             return
@@ -406,14 +553,28 @@ class GearslipActivity : ComponentActivity(), Projection {
         // point anyway (its read loop already died when the head unit dropped the transport),
         // but the accessory it opened was never explicitly closed, which is what actually blocks
         // a re-open - a dead thread does not release the file descriptor on its own.
-        closeAccessory()
+        // The cable is here, so a cable-first wait for it is over.
+        cableWait?.let(mainHandler::removeCallbacks)
+        cableWait = null
+        closeAccessory("a new cable connection replaces it")
         describe(accessory)
 
         val manager = getSystemService(UsbManager::class.java)
-        val pfd = manager.openAccessory(accessory)
+        val pfd = try {
+            manager.openAccessory(accessory)
+        } catch (e: SecurityException) {
+            GearslipLog.e("openAccessory refused - Android hasn't given Gearslip the car's USB connection", e)
+            SessionStatus.failed("USB permission missing", "Android didn't let Gearslip open the car's USB connection. Unplug the cable and plug it in again, then allow Gearslip when asked.")
+            return
+        }
         if (pfd == null) {
             GearslipLog.e("openAccessory returned null - the session was claimed by someone else")
             SessionStatus.failed("Accessory unavailable", "Another app claimed the USB accessory before Gearslip could open it.")
+            // The cable didn't work out; a known car nearby can still go wireless.
+            nearbyCar?.takeIf { AppSettings.wirelessAutoConnect(this) }?.let {
+                GearslipLog.i("cable failed - trying wireless")
+                connectWireless(it)
+            }
             return
         }
         descriptor = pfd
@@ -433,7 +594,7 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** A wireless session: the same runner, on the socket [WirelessLink] opened to the car. */
     private fun startWireless(socket: java.net.Socket) {
-        closeAccessory(stopWireless = false)
+        closeAccessory("a wireless connection replaces it", stopWireless = false)
         if (!AppSettings.gearslipEnabled(this)) {
             GearslipLog.i("wireless: Gearslip is switched off - not connecting")
             runCatching { socket.close() }
@@ -474,11 +635,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         GearslipLog.i("           version=${accessory.version} description=${accessory.description}")
     }
 
-    private fun closeAccessory() = closeAccessory(stopWireless = true)
-
-    /** Ends the session, wired or wireless. [stopWireless] also drops the car's Bluetooth and Wi-Fi. */
-    private fun closeAccessory(stopWireless: Boolean) {
-        runner?.stop()
+    /**
+     * Ends the session, wired or wireless, for [why], which goes to the log. [goodbye] tells a car
+     * still in the session first (see [GearslipRunner.stop]); [stopWireless] also drops the car's
+     * Bluetooth and Wi-Fi.
+     */
+    private fun closeAccessory(why: String, goodbye: Boolean = true, stopWireless: Boolean = true) {
+        runner?.stop(why, goodbye)
         SessionReport.print()
         runCatching { descriptor?.close() }
         descriptor = null
@@ -507,12 +670,14 @@ class GearslipActivity : ComponentActivity(), Projection {
         moveTaskToBack(true)
     }
 
-    override fun onSurfaceReady(surface: Surface, width: Int, height: Int, densityDpi: Int) {
+    override fun onSurfaceReady(surface: Surface, width: Int, height: Int, densityDpi: Int, frameRate: Int) {
         runOnUiThread {
             this.surface = surface
             frameWidth = width
             frameHeight = height
             frameDensity = densityDpi
+            this.frameRate = frameRate
+            CarEnvironment.frameRate = frameRate
             CarEnvironment.setDisplay(width, height, densityDpi)
             CarEnvironment.start(this)
             showCarUi()

@@ -62,6 +62,7 @@ fun CarSettingsScreen() {
     val screenFit by CarSettings.screenFit.collectAsState()
     val whatsNew by CarSettings.whatsNewAfterUpdates.collectAsState()
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
+    val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
     val directionsOverMusic by CarSettings.directionsOverMusic.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
@@ -70,14 +71,11 @@ fun CarSettingsScreen() {
     val playerTitle by CarSettings.playerTitle.collectAsState()
     val playerLeft by CarSettings.playerLeft.collectAsState()
     val navMic by CarSettings.navMic.collectAsState()
+            val appColors by CarSettings.appColors.collectAsState()
     val theme by CarSettings.appTheme.collectAsState()
     val uiTheme by CarSettings.uiTheme.collectAsState()
     val darkStyle by CarSettings.darkStyle.collectAsState()
-    val experimentalFeatures by CarSettings.experimentalFeaturesEnabled.collectAsState()
-    val carSensors by CarSettings.carSensorsEnabled.collectAsState()
-    val adaptiveVideo by CarSettings.adaptiveVideoEnabled.collectAsState()
     val clusterVideo by CarSettings.clusterVideoEnabled.collectAsState()
-    val systemSpeech by CarSettings.systemSpeech.collectAsState()
     val display by CarEnvironment.display.collectAsState()
     val vehicle by CarEnvironment.vehicle.collectAsState()
     val context = LocalContext.current
@@ -110,7 +108,7 @@ fun CarSettingsScreen() {
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_size),
-                            listOf(1f to stringResource(R.string.choice_size_normal), 1.25f to stringResource(R.string.choice_size_large), 1.5f to stringResource(R.string.choice_size_xlarge)),
+                            listOf(0.65f to stringResource(R.string.choice_size_xsmall), 0.8f to stringResource(R.string.choice_size_small), 1f to stringResource(R.string.choice_size_normal), 1.25f to stringResource(R.string.choice_size_large), 1.5f to stringResource(R.string.choice_size_xlarge)),
                             scale,
                         ) { CarSettings.setScale(it) }
                     }
@@ -188,6 +186,9 @@ fun CarSettingsScreen() {
                         ) { CarSettings.setNavBarMode(it) }
                     }
                     item {
+                        SwitchRow(stringResource(R.string.car_app_colors), stringResource(R.string.car_app_colors_note), appColors) { CarSettings.setAppColors(it) }
+                    }
+                    item {
                         SwitchRow(stringResource(R.string.car_nav_mic), stringResource(R.string.car_nav_mic_note), navMic) { CarSettings.setNavMic(it) }
                     }
                     item {
@@ -214,9 +215,13 @@ fun CarSettingsScreen() {
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_audio),
-                            listOf(false to stringResource(R.string.guide_audio_bluetooth), true to stringResource(R.string.guide_audio_usb)),
-                            pipeAudio,
-                        ) { CarSettings.setPipeAudio(it) }
+                            listOf(
+                                CarSettings.AudioRoute.BLUETOOTH to stringResource(R.string.guide_audio_bluetooth),
+                                CarSettings.AudioRoute.GEARSLIP to stringResource(R.string.guide_audio_usb),
+                                CarSettings.AudioRoute.SHIZUKU to stringResource(R.string.audio_shizuku),
+                            ),
+                            CarSettings.audioRoute(pipeAudio, shizukuAudio),
+                        ) { CarSettings.setAudioRoute(it) }
                     }
                     item { Note(stringResource(R.string.carset_audio_note)) }
                     item {
@@ -224,9 +229,6 @@ fun CarSettingsScreen() {
                     }
                     if (speakDirections) item {
                         SwitchRow(stringResource(R.string.car_directions_over_music), stringResource(R.string.car_directions_over_music_note), directionsOverMusic) { CarSettings.setDirectionsOverMusic(it) }
-                    }
-                    item {
-                        SwitchRow(stringResource(R.string.car_phone_speech), stringResource(R.string.carset_phone_speech_note), systemSpeech) { CarSettings.setSystemSpeech(it) }
                     }
                 }
                 3 -> {
@@ -239,15 +241,22 @@ fun CarSettingsScreen() {
                     }
                 }
                 else -> {
+                    // Set-up settings (speech, the browser's start page, experimental features)
+                    // stay on the phone: they're set once, parked, not glanced at while driving.
                     item { Group(stringResource(R.string.car_group_more)) }
-                    item { WebPageSetting() }
                     item {
-                        SwitchRow(stringResource(R.string.car_experimental), stringResource(R.string.car_experimental_note), experimentalFeatures) { CarSettings.setExperimentalFeaturesEnabled(it) }
+                        SwitchRow(stringResource(R.string.car_cluster_video), stringResource(R.string.car_cluster_video_note), clusterVideo) { CarSettings.setClusterVideoEnabled(it) }
                     }
-                    if (experimentalFeatures) item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SubGroup(stringResource(R.string.carset_experimental_heading))
-                            ExperimentalFeaturesList(carSensors, adaptiveVideo, clusterVideo)
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SwitchRow(
+                                stringResource(R.string.carset_whats_new_after),
+                                stringResource(R.string.carset_whats_new_after_sub),
+                                whatsNew,
+                            ) { CarSettings.setWhatsNewAfterUpdates(it) }
+                            GsButton(onClick = CarSettings::openWhatsNew, tone = GsTone.Tonal, modifier = Modifier.height(56.dp)) {
+                                Text(stringResource(R.string.settings_whats_new), style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                     item {
@@ -265,18 +274,12 @@ fun CarSettingsScreen() {
                             SubGroup(stringResource(R.string.settings_about))
                             Info(stringResource(R.string.carset_version), app.seb3thehacker.gearslip.BuildConfig.VERSION_NAME)
                             Info(stringResource(R.string.carset_build), app.seb3thehacker.gearslip.BuildConfig.VERSION_CODE.toString())
-                            SwitchRow(
-                                stringResource(R.string.carset_whats_new_after),
-                                stringResource(R.string.carset_whats_new_after_sub),
-                                whatsNew,
-                            ) { CarSettings.setWhatsNewAfterUpdates(it) }
-                            GsButton(onClick = CarSettings::openWhatsNew, tone = GsTone.Tonal, modifier = Modifier.height(56.dp)) {
-                                Text(stringResource(R.string.settings_whats_new), style = MaterialTheme.typography.titleMedium)
-                            }
                         }
                     }
                 }
             }
+            // The phone app has more: connection, which apps show, the browser, the certificate.
+            item { Note(stringResource(R.string.carset_more_on_phone)) }
         }
     }
 }
@@ -296,8 +299,10 @@ private fun Note(text: String) {
 @Composable
 private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     // On a wide screen the name sits beside its choices, which halves how far there is to scroll.
+    // Every row the same way, five choices too: Size alone dropped below its name, out of line
+    // with the rows around it.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 720.dp && options.size <= 4) {
+        if (maxWidth >= 720.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(0.3f))
                 Box(Modifier.weight(0.7f)) { ChoiceButtons(options, selected, onSelect) }
@@ -396,35 +401,6 @@ private fun <T> ChoiceButtons(options: List<Pair<T, String>>, selected: T, onSel
     }
 }
 
-/**
- * Individually-switched experimental features, shown once the driver has opted into
- * experimental features as a whole. Each is its own row - a title, what it does, and a switch -
- * so the list reads fine whether there's one entry or several.
- */
-@Composable
-private fun ExperimentalFeaturesList(carSensors: Boolean, adaptiveVideo: Boolean, clusterVideo: Boolean) {
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SwitchRow(
-            title = stringResource(R.string.car_vehicle_data),
-            description = stringResource(R.string.carset_vehicle_data_note),
-            checked = carSensors,
-        ) { CarSettings.setCarSensorsEnabled(it) }
-        SwitchRow(
-            title = stringResource(R.string.car_adaptive_video),
-            description = stringResource(R.string.carset_adaptive_note),
-            checked = adaptiveVideo,
-        ) { CarSettings.setAdaptiveVideoEnabled(it) }
-        SwitchRow(
-            title = stringResource(R.string.car_cluster_video),
-            description = stringResource(R.string.car_cluster_video_note),
-            checked = clusterVideo,
-        ) { CarSettings.setClusterVideoEnabled(it) }
-    }
-}
-
 @Composable
 private fun SwitchRow(
     title: String,
@@ -455,49 +431,6 @@ private fun SwitchRow(
             }
             Spacer(Modifier.width(12.dp))
             GsSwitch(checked, onCheckedChange)
-        }
-    }
-}
-
-/** The URL (or raw HTML) the Browser app shows. Edited with [CarKeyboard] - no phone in hand needed. */
-@Composable
-private fun WebPageSetting() {
-    val context = LocalContext.current
-    var editing by remember { mutableStateOf(false) }
-    var url by remember { mutableStateOf(AppSettings.startupUrl(context)) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.web_page), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Surface(
-            onClick = { editing = !editing },
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                url.ifEmpty { stringResource(R.string.carset_web_default) },
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (url.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            )
-        }
-        Text(
-            stringResource(R.string.carset_web_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (editing) {
-            CarKeyboard(
-                url,
-                onTextChange = {
-                    url = it
-                    AppSettings.setStartupUrl(context, it)
-                },
-                onSubmit = { editing = false },
-                onDismiss = { editing = false },
-            )
         }
     }
 }

@@ -25,6 +25,8 @@ class VideoSource(
     private val mode: Mode = Mode.TEST_CARD,
     /** Over Wi-Fi: a fraction of the cable bitrate, so the link keeps up and sound isn't starved. */
     private val wireless: Boolean = false,
+    /** A fraction of the usual bitrate, for the driver's Light video quality. */
+    private val bitRateShare: Float = 1f,
     private val onCodecConfig: (ByteArray) -> Unit,
     private val onFrame: (data: ByteArray, presentationTimeUs: Long, keyFrame: Boolean) -> Unit,
     /**
@@ -33,6 +35,13 @@ class VideoSource(
      * (issue #58). Whoever draws the screen can draw it again, and that is a frame.
      */
     private val onStill: () -> Unit = {},
+    /**
+     * SURFACE mode: a [FrameStretcher] feeds the encoder, choosing when each frame goes and
+     * repeating a still screen's last one, so the encoder does neither itself. Its own repeats
+     * took the car's room like any frame and were timed ahead of a real frame that waited, which
+     * it then threw away as going back in time (239 times in one drive with a SOOEMAKA).
+     */
+    private val paced: Boolean = false,
 ) {
     private val log = GearslipLog.tagged("VIDEO")
 
@@ -63,8 +72,8 @@ class VideoSource(
     fun start() {
         val level = levelFor(width, height, frameRate)
         val bitRate = defaultBitRate(width, height, frameRate, level).let {
-            if (wireless) (it * WIRELESS_SHARE).toInt().coerceAtMost(WIRELESS_MAX_BIT_RATE) else it
-        }
+            if (wireless) it.coerceAtMost(WIRELESS_MAX_BIT_RATE) else it
+        }.let { (it * bitRateShare).toInt().coerceAtLeast(LIGHT_MIN_BIT_RATE) }
         fullBitRate = bitRate
         this.bitRate = bitRate
         fun format(tuned: Boolean) = MediaFormat.createVideoFormat(MIME, width, height).apply {
@@ -79,7 +88,8 @@ class VideoSource(
             setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
             setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
             // Drops already ask for a fresh keyframe, so a long interval costs nothing in recovery
-            // and spares the link a big frame every second.
+            // and spares the link a big frame: a SOOEMAKA's came to 87-99 KB, against about 14 KB
+            // for the frames between.
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL_S)
             if (mode == Mode.SURFACE) {
                 // A surface encoder only makes a frame when the screen changes, and many decoders
@@ -87,12 +97,12 @@ class VideoSource(
                 // screen goes still (a menu closing) sat in the car's decoder until something
                 // else moved. Repeating the last frame after a short pause pushes it through;
                 // a repeat of an unchanged screen costs a few bytes. scrcpy does the same.
-                setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, REPEAT_AFTER_US)
+                if (!paced) setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, REPEAT_AFTER_US)
                 // An app that draws nonstop (a moving map) renders at the phone's refresh rate,
                 // faster than the car acks. Every extra frame queued inside the encoder, and the
                 // car's screen fell 25 seconds behind. Capping the input drops the extras before
                 // they're encoded, so the car always gets the newest frame.
-                setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, frameRate.toFloat())
+                if (!paced) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, frameRate.toFloat())
             }
             setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
             setInteger(MediaFormat.KEY_LEVEL, level.codecLevel)
@@ -275,15 +285,22 @@ class VideoSource(
         private const val STILL_MS = 1_000L
 
         /**
-         * 800x480 at 30fps gets 8 Mbps: about the most that size can show, enough that a moving
-         * video in the browser stays sharp. Bigger screens get more, but less than in proportion,
-         * since large frames compress better: bitrate grows with pixels^0.75. 60fps gets 1.5x,
-         * because frames that close together are mostly alike.
+         * About 0.12 bits per pixel per frame, between [MIN_BIT_RATE] and a cap set by the screen's
+         * short side: 720p30 comes out near 3.3 Mbps and 1080p30 near 7.5 Mbps. A car's screen is
+         * mostly flat colour and text, which stays sharp at that. Gearslip used to send two to
+         * three times as much (20 Mbps at 1080p30), and every byte is encrypted on the phone before
+         * it goes out, so the extra only made the phone hotter.
          */
-        const val BASE_BIT_RATE = 8_000_000.0
-        const val BASE_PIXELS = 800.0 * 480
-        /** No car's decoder is asked for more than this, whatever its level allows. */
-        const val MAX_BIT_RATE = 25_000_000
+        const val BITS_PER_PIXEL = 0.12
+        /** The least Light video quality goes to: below this, text smears whenever the screen moves. */
+        const val LIGHT_MIN_BIT_RATE = 1_500_000
+        const val MIN_BIT_RATE = 2_000_000
+
+        fun capFor(width: Int, height: Int): Int = when {
+            minOf(width, height) <= 480 -> 4_000_000
+            minOf(width, height) <= 720 -> 6_000_000
+            else -> 8_000_000
+        }
 
         /**
          * The H.264 levels a car screen can need, smallest first: macroblocks a second each
@@ -303,20 +320,19 @@ class VideoSource(
             return Level.entries.firstOrNull { perSecond <= it.macroblocksPerSecond } ?: Level.L42
         }
 
-        fun defaultBitRate(width: Int, height: Int, frameRate: Int, level: Level): Int {
-            val size = Math.pow(width.toDouble() * height / BASE_PIXELS, 0.75)
-            val rate = if (frameRate > 30) 1.5 else 1.0
-            return (BASE_BIT_RATE * size * rate).toInt().coerceAtMost(minOf(level.maxBitRate, MAX_BIT_RATE))
-        }
+        fun defaultBitRate(width: Int, height: Int, frameRate: Int, level: Level): Int =
+            (width.toDouble() * height * frameRate * BITS_PER_PIXEL).toInt()
+                .coerceIn(MIN_BIT_RATE, capFor(width, height))
+                .coerceAtMost(level.maxBitRate)
+
         /**
          * A car's Wi-Fi is shared, noisy and far slower than its nominal rate, and the sound rides
-         * the same link behind the video. Real Android Auto sends a few Mbps wirelessly; at the
-         * cable rate (15-20 Mbps for 720p) a laptop hotspot fell seconds behind and the music
-         * cut in and out. 720p30 comes out near 5.4 Mbps.
+         * the same link behind the video. At the old cable rate (15-20 Mbps for 720p) a laptop
+         * hotspot fell seconds behind and the music cut in and out. The rates above already sit
+         * where real Android Auto's wireless ones do, so Wi-Fi only gets this cap.
          */
-        const val WIRELESS_SHARE = 0.35
         const val WIRELESS_MAX_BIT_RATE = 8_000_000
-        const val I_FRAME_INTERVAL_S = 5
+        const val I_FRAME_INTERVAL_S = 60
         private const val REPEAT_AFTER_US = 100_000L
 
         /** (Y, Cb, Cr) - white, yellow, cyan, green, magenta, red, blue. */

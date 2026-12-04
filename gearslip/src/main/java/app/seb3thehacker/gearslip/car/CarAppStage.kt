@@ -178,7 +178,9 @@ private fun AppSurface(
         modifier.onGloballyPositioned { bounds = it.boundsInWindow() },
     ) {
         val epoch by connection.surfaceEpoch.collectAsState()
-        androidx.compose.runtime.key(constraints.maxWidth, constraints.maxHeight, epoch) {
+        // A new size for map apps takes a new surface, as a new size of screen does.
+        val mapSize by CarSettings.mapAppSize.collectAsState()
+        androidx.compose.runtime.key(constraints.maxWidth, constraints.maxHeight, epoch, mapSize) {
             SurfaceHost(connection, frame, onSize = { size = it }, Modifier.fillMaxSize())
         }
     }
@@ -243,7 +245,15 @@ private fun SurfaceHost(
                     ) {
                         GearslipLog.i("stage: surface ready at ${width}x$height")
                         onSize(width to height)
-                        connection.attachSurface(holder.surface, width, height, frame.densityDpi)
+                        // The encoder sends the car only its own frame rate; a map app drawing at the
+                        // phone's 90 or 120 Hz spends the rest for nothing. Android passes this on to
+                        // the app's drawing as a hint, so an app may still ignore it.
+                        val fps = CarEnvironment.frameRate
+                        if (fps > 0) {
+                            runCatching { holder.surface.setFrameRate(fps.toFloat(), android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
+                                .onFailure { GearslipLog.w("stage: couldn't hold the map app to $fps fps: ${it.message}") }
+                        }
+                        connection.attachSurface(holder.surface, width, height, CarSettings.mapAppDensity(frame.densityDpi, height))
                     }
 
                     override fun surfaceDestroyed(holder: SurfaceHolder) {

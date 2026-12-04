@@ -7,7 +7,7 @@ Gearslip renders four kinds of app on a car screen. This page specifies all four
 | [Templated apps](#templated-apps) | An AndroidX Car App Library app. Gearslip hosts it. | Works today |
 | [Media apps](#media-apps) | A `MediaBrowserService` that opted in to Android Auto. | Works today |
 | [Messaging apps](#messaging-apps) | An app whose notifications opted in to Android Auto. | Works today |
-| [Gearslip apps](#gearslip-apps) | A native Gearslip screen, described over binder. | Specified here; not yet implemented |
+| [Gearslip apps](#gearslip-apps) | A native Gearslip screen, described over binder. | Works today |
 
 Write a templated app when your app fits the Car App Library's templates, because it runs today
 and it also runs on Android Auto. Write a media app when you ship audio. Write a Gearslip app
@@ -254,7 +254,7 @@ Gearslip drops these altogether:
 
 ## Gearslip apps
 
-This section specifies protocol version 1. Gearslip does not yet implement it.
+This section specifies protocol version 1.
 
 A Gearslip app describes a screen and lets Gearslip render it in Compose, using the car's theme,
 the driver's chosen scale and the current day or night state. Your app draws nothing and receives
@@ -266,12 +266,14 @@ templated app if you need to draw a map, because version 1 lends no surface.
 
 ### Discovery
 
-Export a service with the Gearslip action and declare the protocol version it speaks:
+Export a service with the Gearslip action, require Gearslip's bind permission, and declare the
+protocol version it speaks:
 
 ```xml
 <service
     android:name=".GearslipService"
-    android:exported="true">
+    android:exported="true"
+    android:permission="app.seb3thehacker.gearslip.permission.BIND_APP">
     <intent-filter>
         <action android:name="app.seb3thehacker.gearslip.APP" />
     </intent-filter>
@@ -288,13 +290,31 @@ launcher, under your application's own label and icon. To override either on the
 Gearslip binds to any app that declares this service. It asks the driver for nothing, exactly as
 a head unit asks nothing before running an Android Auto app.
 
+Only apps signed with Gearslip's key hold the bind permission, so no other app on the phone can
+bind your service and read your screens. Gearslip skips a service that doesn't require it. The
+SDK also checks that the caller is signed with the certificate in
+[Letting Gearslip in](#letting-gearslip-in). To test with a Gearslip you signed yourself, add
+your key's digest to `trustedHosts`.
+
 Gearslip binds your service when the driver opens your tile and unbinds it when they leave. Keep
 no state that a rebind cannot rebuild.
 
 ### The interface
 
-Copy these three files into `src/main/aidl/app/seb3thehacker/gearslip/api/`. A published artifact
-will replace them.
+The [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk) holds these three files, a base
+service that answers the handshake, and builders for the screen model. It is licensed under
+Apache-2.0, so a closed-source app can use it too. Add it from JitPack:
+
+```kotlin
+// settings.gradle.kts: repositories { maven("https://jitpack.io") }
+implementation("com.github.twinksoftware:gearslip-sdk:1.0.0")
+```
+
+Then extend `GearslipAppService` and return a screen from `onGetScreen`. The SDK's sample app
+uses every part of version 1.
+
+To write the binder side yourself, copy these files into
+`src/main/aidl/app/seb3thehacker/gearslip/api/`.
 
 ```aidl
 // IGearslipApp.aidl
@@ -414,8 +434,9 @@ actions and emphasises the primary one.
 `check`, `error`. Version 1 carries no images. Gearslip drops an unknown name and renders the
 row without a glyph.
 
-Gearslip truncates any list past the limits in [Content limits](#content-limits) and shortens
-long strings. Send a screen that fits, rather than one Gearslip has to cut.
+Gearslip shows at most 12 items, or 4 in a pane, and cuts the rest. It shortens a title past 80
+characters, a subtitle past 120, and a message past 500, and it ignores an answer larger than
+64 KB. Send a screen that fits, rather than one Gearslip has to cut.
 
 ### Reading the car
 
@@ -450,6 +471,8 @@ stale or missing, which includes tunnels and car parks.
 { "title": "Sleepwalk", "artist": "Santo & Johnny", "playing": true, "durationMs": 142000 }
 ```
 
+It returns `{}` when nothing is playing.
+
 `mediaCommand` sends one of `play`, `pause`, `toggle`, `next` or `previous` to that app. Both
 work regardless of which app is playing, so use them to put transport controls on your own
 screen. Ship audio through a media app instead of driving these.
@@ -468,6 +491,29 @@ the built-in glyphs. It places apps only in the launcher; contributing a dashboa
 home-screen pane comes later. Anything that needs its own rendering belongs in a templated app.
 
 ---
+
+## Sending commands to Gearslip
+
+Any app can hand Gearslip's assistant a command. Gearslip runs it as if the driver had said it
+and answers aloud in the car. Use it from Tasker, a home automation app, or another voice
+assistant. Commands reach Gearslip only while a car is connected, and only after the driver
+turns on Commands from other apps in Sound and voice. Gearslip never places a phone call this
+way, so no app can dial out through it.
+
+Send a broadcast, which suits automation apps:
+
+```
+am broadcast -a app.seb3thehacker.gearslip.action.COMMAND -e text "play jazz"
+```
+
+Or open a link, which suits assistants:
+
+```
+gearslip://command?text=navigate%20to%20work
+```
+
+The text is what the driver would say, up to 300 characters. Say "help" in the car for the
+full list of commands.
 
 ## Works with Gearslip
 
@@ -495,15 +541,29 @@ string resource for it.
 
 The flag is a label. Gearslip finds and runs your app the same way with or without it.
 
+A Gearslip app (see "Gearslip apps" above) needs no flag. Gearslip marks it on its own.
+
 ### In your README
 
-Add the badge:
+Add the badge. The wide one suits a download section or a website:
+
+[![Works with Gearslip](badge/works-with-gearslip-wide.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
 
 ```markdown
-[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip.svg)](https://github.com/twinksoftware/gearslip)
+[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip-wide.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
 ```
 
-It matches the flat badges most READMEs already show.
+The flat one fits in a row of README badges:
+
+[![Works with Gearslip](badge/works-with-gearslip.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
+
+```markdown
+[![Works with Gearslip](https://raw.githubusercontent.com/twinksoftware/gearslip/main/docs/badge/works-with-gearslip.svg)](https://twinksoftware.github.io/gearslip/works-with/?app=com.example.yourapp)
+```
+
+Put your package name after `app=`. On a phone with Gearslip, the link opens your app's page in
+Gearslip. Anywhere else, it opens a web page about Gearslip.
+
 
 ---
 

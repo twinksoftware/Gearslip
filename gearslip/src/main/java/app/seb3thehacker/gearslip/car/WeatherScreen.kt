@@ -21,6 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -65,7 +68,7 @@ private fun Forecast(w: WeatherData) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            WeatherIcon(w.code, w.isDay, size = 88.dp)
+            WeatherIcon(w.code, w.isDay, size = 88.dp, animate = true)
             Column {
                 Text("${w.temp}${w.tempUnit}", fontSize = 56.sp, fontWeight = FontWeight.Bold)
                 Text(Weather.condition(w.code), style = MaterialTheme.typography.titleLarge)
@@ -80,7 +83,26 @@ private fun Forecast(w: WeatherData) {
     }
 
     Text(stringResource(R.string.weather_next_hours), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // The hours run past the edge; a fade on the side that has more says they scroll.
+    val hoursState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val moreBefore = hoursState.canScrollBackward
+    val moreAfter = hoursState.canScrollForward
+    LazyRow(
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    0f to (if (moreBefore) Color.Transparent else Color.Black),
+                    0.07f to Color.Black,
+                    0.88f to Color.Black,
+                    1f to (if (moreAfter) Color.Transparent else Color.Black),
+                )
+                drawRect(fade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            },
+        state = hoursState,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         items(w.hours) { h ->
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
                 Column(

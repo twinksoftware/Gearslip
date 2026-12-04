@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -111,12 +112,14 @@ internal fun ChromeSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     shadowElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    /** A little of what's behind shows through, for cards that sit over the map's route. */
+    seeThrough: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Surface(
         shadowElevation = shadowElevation,
         // The nav bar's own container colour, so cards over the map match the rest of the car UI.
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = 0.88f) else it },
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = shape,
         modifier = modifier,
@@ -277,6 +280,9 @@ internal fun RightEdgeControls(
     )
     Column(
         modifier
+            // Clear of the nav bar's row even while it's hidden, so the buttons don't jump or
+            // wrap differently each time it slides in or out.
+            .padding(bottom = maxOf(0.dp, LocalNavBarRow.current - LocalNavBarInset.current))
             .alpha(alpha)
             .focusRequester(knobFocus)
             .focusGroup()
@@ -317,10 +323,13 @@ internal fun RightEdgeControls(
             }
         }
         if (mapActions.isNotEmpty() && !(folded && open)) {
-            Column(
+            // Wraps into a second column on a short screen: a 1280x480 SOOEMAKA had the last
+            // buttons under the nav bar, out of reach.
+            androidx.compose.foundation.layout.FlowColumn(
                 mapActionsModifier,
-                horizontalAlignment = alignment,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemHorizontalAlignment = alignment,
             ) {
                 mapActions.forEach { ActionButton(it) }
             }
@@ -401,8 +410,10 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
                 if (hasGlyph) CarGlyph(action.icon, Modifier.size(ICON_BUTTON_GLYPH), standardFor(action))
             }
         } else {
+            // As tall as the round icon buttons beside it, so a "Search" pill in a row of them
+            // doesn't sit a few pixels short.
             Row(
-                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.heightIn(min = ICON_BUTTON_SIZE).padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasGlyph) CarGlyph(action.icon, Modifier.size(24.dp), standardFor(action))
@@ -428,7 +439,12 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
         fired = true
         action.onClickDelegate.click("auto-start")
     }
-    androidx.compose.runtime.LaunchedEffect(action.identity()) {
+    val held = LocalAutoStartPause.current
+    // A new place or route starts counting again, whatever the last card was doing.
+    androidx.compose.runtime.LaunchedEffect(action.identity()) { held.value = false }
+    androidx.compose.runtime.LaunchedEffect(action.identity(), held.value) {
+        fraction = 0f
+        if (held.value) return@LaunchedEffect
         val steps = 60
         repeat(steps) { step ->
             kotlinx.coroutines.delay(AUTO_START_MS / steps)
@@ -443,9 +459,10 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
     val content = if (custom) Color.White else MaterialTheme.colorScheme.onPrimary
     val hasGlyph = action.icon != null
 
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     GsIconBox(
         onClick = { fire() },
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.weight(1f),
         // An unfilled track, solid, not the button's own colour dimmed with alpha - so the map
         // behind never shows through however much of the five seconds is left.
         colors = GsColors(MaterialTheme.colorScheme.surfaceContainerHighest, content),
@@ -494,9 +511,19 @@ internal fun AutoStartButton(action: Action, modifier: Modifier = Modifier) {
             }
         }
     }
+    }
 }
 
-private const val AUTO_START_MS = 5_000L
+private const val AUTO_START_MS = 6_000L
+
+/**
+ * Whether the countdown on a card is held. Any touch on the card sets it - choosing another
+ * route, scrolling, reading - because the countdown exists for a driver who has already
+ * decided, and a touch says they haven't. Once held it stays held until a new place or route comes up.
+ */
+internal val LocalAutoStartPause = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> {
+    mutableStateOf(false)
+}
 
 /** The connected app's own launcher icon, which is what the app-icon action stands for. */
 @Composable

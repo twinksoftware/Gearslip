@@ -66,7 +66,7 @@ private val REMOVE_ROOM = 10.dp
  * else, or Done, puts them away. Adding happens from the browser's star, or on the phone.
  */
 @Composable
-internal fun BrowserStartPage(onOpen: (String) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit) {
+internal fun BrowserStartPage(onOpen: (String) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit, typing: String? = null) {
     val bookmarks by BrowserSettings.bookmarks.collectAsState()
     var editing by remember { mutableStateOf(false) }
     if (bookmarks.isEmpty()) editing = false
@@ -78,7 +78,7 @@ internal fun BrowserStartPage(onOpen: (String) -> Unit, onSearch: () -> Unit, on
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        SearchBar(onSearch)
+        SearchBar(onSearch, typing)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(TILE_WIDTH),
             contentPadding = PaddingValues(bottom = 16.dp),
@@ -112,15 +112,22 @@ internal fun BrowserStartPage(onOpen: (String) -> Unit, onSearch: () -> Unit, on
     }
 }
 
-/** Looks like a text field, but opens the car keyboard: the same as the header's Search. */
+/**
+ * Looks like a text field, but opens the car keyboard: the same as the header's Search. While the
+ * keyboard is up, [typing] is what's been typed so far, shown here with a cursor.
+ */
 @Composable
-private fun SearchBar(onSearch: () -> Unit) {
+private fun SearchBar(onSearch: () -> Unit, typing: String? = null) {
     val colors = gsColors(GsTone.Neutral)
     GsIconBox(onSearch, Modifier.widthIn(max = SEARCH_MAX_WIDTH).fillMaxWidth().height(56.dp), colors, shape = CircleShape) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, Modifier.size(24.dp))
             Text(
-                stringResource(R.string.web_search),
+                when {
+                    typing.isNullOrEmpty() -> stringResource(R.string.web_search)
+                    typing.length > 60 -> "…" + typing.takeLast(59) + "|"
+                    else -> "$typing|"
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

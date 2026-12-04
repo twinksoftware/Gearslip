@@ -69,6 +69,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -277,9 +279,11 @@ private fun NavHomeButton(navigator: CarNavigator, entries: List<Entry>, running
     val selected = navigator.current == CarScreen.Home
     val navId = running.entries.firstOrNull { it.value == RunningSlot.NAV }?.key
     val navEntry = navId?.let { id -> entries.find { it.componentId == id } }
+    val backdrop = rememberBackdrop(navEntry?.icon)
     GsIconBox(
         { navigator.home() },
-        colors = navColors(selected),
+        colors = if (backdrop != null) GsColors(backdrop, if (backdrop.luminance() > 0.5f) Color.Black else Color.White)
+        else navColors(selected),
         latched = selected,
         onLongClick = navId?.let { id -> { navigator.showAppMenu(id) } },
     ) {
@@ -342,10 +346,16 @@ private fun NavAppIcon(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // The whole button wears the colour its icon is drawn on; the open app's is a little brighter.
+    val backdrop = rememberBackdrop(entry.icon)
     GsIconBox(
         onClick,
         Modifier.size(44.dp),
-        colors = if (showing) GsColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
+        colors = if (backdrop != null) GsColors(
+            if (showing) backdrop else backdrop.copy(alpha = 0.8f).compositeOver(scheme.surface),
+            if (backdrop.luminance() > 0.5f) Color.Black else Color.White,
+        )
+        else if (showing) GsColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
         else GsColors(scheme.surfaceVariant, scheme.onSurfaceVariant),
         latched = showing,
         onLongClick = onLongClick,
@@ -360,7 +370,8 @@ private fun NavAppIcon(
                     .padding(bottom = 2.dp)
                     .size(width = 12.dp, height = 3.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(scheme.primary),
+                    // Dark on a bright button, light on a dark one, so it never blends in.
+                    .background(if (backdrop != null) (if (backdrop.luminance() > 0.5f) Color.Black else Color.White) else scheme.primary),
             )
         }
     }

@@ -84,14 +84,21 @@ object CarServices {
         app.seb3thehacker.gearslip.notify.CarMotion.start(appContext)
         app.seb3thehacker.gearslip.call.CarCalls.start(appContext)
         CarAssistant.init(appContext)
+        // Lets music start through Shizuku with no phone screen up to ask for consent.
+        app.seb3thehacker.gearslip.audio.CarAudio.appContext = appContext
         DirectionsVoice.init(appContext)
         CarBluetooth.init(appContext)
         BluetoothAudioCheck.init(appContext)
         LocationCheck.init(appContext)
         CarKeys.init(appContext)
         VoiceReply.init(appContext)
-        // Loaded now, while nothing's waiting on it, so the first reply isn't slower than the rest.
-        app.seb3thehacker.gearslip.speech.SpeechEngine.warm(appContext)
+        // Only the small live model, so the first command still starts at once. The big one that
+        // rereads each phrase took hundreds of megabytes from the moment the car connected, on
+        // drives where nobody spoke; it loads when the driver first does. Nothing at all when
+        // listening goes to the driver's own server or the phone's speech service.
+        if (!CarSettings.speechServer.value.on && !CarSettings.systemSpeech.value) {
+            app.seb3thehacker.gearslip.speech.SpeechEngine.warm(appContext, final = false)
+        }
     }
 
     // --- map -----------------------------------------------------------------------------
@@ -195,9 +202,18 @@ object CarServices {
         stillPlaying = null
     }
 
-    /** Called once the media app is connected: starts playback if that was asked for. */
+    /**
+     * Called once the media app is connected, and again once the music can reach the car: starts
+     * playback if that was asked for. Not before the capture is on, when the music goes through
+     * Gearslip: a song started while the consent dialog was still up lost its first seconds.
+     */
     fun autoplayIfDue() {
         if (!autoplayPending) return
+        if (CarSettings.pipesNow && CarAudio.capture.value != CarAudio.Capture.ON) {
+            // Refused: no music for this drive, and none later from a capture the driver starts.
+            if (CarAudio.capture.value == CarAudio.Capture.DENIED) autoplayPending = false
+            return
+        }
         autoplayPending = false
         if (!media.now.value.playing) media.togglePlay()
     }
@@ -344,6 +360,8 @@ object CarServices {
         runCatching { nav.disconnect() }
         runCatching { media.disconnect() }
         runCatching { browse.disconnect() }
+        // After the map apps let go, so a hold one of them left behind can't keep the GPS on.
+        context?.let { app.seb3thehacker.gearslip.host.LocationKeepAlive.releaseAll(it) }
         CarAssistant.cancel()
         // About 900 MB that nothing needs once the car's gone.
         app.seb3thehacker.gearslip.speech.SpeechEngine.unload()

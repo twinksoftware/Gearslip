@@ -97,6 +97,9 @@ object CarEnvironment {
         refresh()
     }
 
+    /** Frames a second the car takes (30 or 60), or 0 before it says. Map apps are held to it. */
+    @Volatile var frameRate = 0
+
     fun setDisplay(width: Int, height: Int, densityDpi: Int) {
         carDensityDpi = densityDpi
         val dpi = CarSettings.effectiveDensity(densityDpi)

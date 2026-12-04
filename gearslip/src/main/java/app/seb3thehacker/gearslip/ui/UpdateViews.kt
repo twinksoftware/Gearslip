@@ -172,6 +172,12 @@ private fun UpdateDialog(
     val context = LocalContext.current
     var auto by remember { mutableStateOf(UpdateChecker.autoCheckEnabled(context)) }
     var silent by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
+    val askInstall = rememberInstallPermissionGate { allowed ->
+        auto = true
+        silent = allowed
+        UpdateChecker.setAutoCheckEnabled(context, true)
+        UpdateChecker.setSilentEnabled(context, allowed)
+    }
     val actionLabels = listOf(R.string.update_download, R.string.update_install, R.string.update_try_again, R.string.update_check_now).map { stringResource(it) }
     val action: Pair<String, () -> Unit>? = when (state) {
         State.Checking, is State.Downloading -> null
@@ -211,48 +217,45 @@ private fun UpdateDialog(
                         }
                     }
                 }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .toggleable(auto, role = Role.Switch) {
-                            auto = it
-                            UpdateChecker.setAutoCheckEnabled(context, it)
-                        }
-                        .padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.update_check_auto), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(if (BuildConfig.DEBUG) R.string.update_debug_manual else R.string.update_once_a_day),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = auto, onCheckedChange = null)
-                }
-                // Silent installs ride on the automatic check, so the switch only shows with it on.
-                if (auto && !BuildConfig.DEBUG) {
+                // Off, tell me first, or install on its own. Silent installs ride on the automatic check.
+                val mode = when { !auto -> 0; !silent -> 1; else -> 2 }
+                listOf(
+                    Triple(0, R.string.update_mode_off, R.string.update_mode_off_sub),
+                    Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
+                    Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_sub),
+                ).forEach { (value, title, sub) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .toggleable(silent, role = Role.Switch) {
-                                silent = it
-                                UpdateChecker.setSilentEnabled(context, it)
+                            .selectable(mode == value, role = Role.RadioButton) {
+                                if (value == 2) askInstall() else {
+                                    auto = value != 0
+                                    silent = false
+                                    UpdateChecker.setAutoCheckEnabled(context, auto)
+                                    UpdateChecker.setSilentEnabled(context, false)
+                                }
                             }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.update_silent), style = MaterialTheme.typography.bodyLarge)
+                        RadioButton(selected = mode == value, onClick = null)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                stringResource(R.string.update_silent_sub),
+                                stringResource(sub),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = silent, onCheckedChange = null)
                     }
+                }
+                if (BuildConfig.DEBUG) {
+                    Text(
+                        stringResource(R.string.update_debug_manual),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         },
@@ -261,4 +264,32 @@ private fun UpdateDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.guide_done)) } },
     )
+}
+
+/**
+ * Returns a function that turns on installing updates by itself. Android keeps that behind a
+ * per-app switch ("install unknown apps"), so when it's off this opens that page, and on coming
+ * back [onResult] gets whether the switch is now on. When it's already on, [onResult] runs at once.
+ */
+@Composable
+internal fun rememberInstallPermissionGate(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var waiting by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(waiting) {
+        if (waiting) {
+            waiting = false
+            onResult(context.packageManager.canRequestPackageInstalls())
+        }
+        onPauseOrDispose { }
+    }
+    return {
+        if (context.packageManager.canRequestPackageInstalls()) onResult(true)
+        else {
+            waiting = true
+            context.startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }

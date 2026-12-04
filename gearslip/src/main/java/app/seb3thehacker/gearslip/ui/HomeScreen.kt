@@ -74,11 +74,11 @@ import app.seb3thehacker.gearslip.stats.WorkedPrompt
 
 @Composable
 fun HomeScreen(
-    onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenUsageNotes: () -> Unit,
     onOpenCarPreview: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenIntro: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
 ) {
@@ -96,7 +96,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-            HomeHeader(onOpenSettings)
+            HomeHeader()
             Column(
                 Modifier
                     .weight(1f)
@@ -108,7 +108,7 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    StatusCard(status)
+                    StatusCard(status, onOpenCarGroup)
                     if (live) BluetoothMissingCard()
                     if (live) BackgroundLocationCard()
                     BluetoothAddressCard()
@@ -119,26 +119,56 @@ fun HomeScreen(
                         Spacer(Modifier.height(16.dp))
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
+                    IntroCard(onOpenIntro)
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
+                    // The preview draws the car screen on the phone, so it waits until no car is using it.
+                    if (!live) {
+                        Spacer(Modifier.height(24.dp))
+                        SettingsCard {
+                            SettingsRow(
+                                stringResource(R.string.home_preview_title),
+                                Modifier.clickable(onClick = onOpenCarPreview),
+                                subtitle = stringResource(R.string.home_preview_sub),
+                                icon = Icons.Filled.PlayArrow,
+                                trailing = { Arrow() },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
+                    Spacer(Modifier.height(24.dp))
+                    HomeAppSettings(onOpenCarGroup, onOpenIntro)
+                    Spacer(Modifier.height(24.dp))
+                    SettingsSection(
+                        stringResource(R.string.settings_support),
+                        footer = stringResource(R.string.settings_support_footer),
+                    ) { DonateRows() }
+                    Spacer(Modifier.height(24.dp))
+                    // Everything that was behind the gear: Gearslip's own settings, help and logs.
+                    SettingsCard {
+                        SettingsRow(
+                            stringResource(R.string.home_help),
+                            Modifier.clickable(onClick = onOpenHelp),
+                            subtitle = stringResource(R.string.home_help_sub),
+                            icon = Icons.Filled.Info,
+                            trailing = { Arrow() },
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            stringResource(R.string.home_logs),
+                            Modifier.clickable(onClick = onOpenLogs),
+                            subtitle = stringResource(R.string.home_logs_sub),
+                            icon = Icons.AutoMirrored.Filled.List,
+                            trailing = { Arrow() },
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                 }
 
-                // Sits at the bottom, where a thumb reaches it.
-                Column(Modifier.padding(vertical = 16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeShortcut(Icons.Filled.Info, stringResource(R.string.home_help), onOpenHelp, Modifier.weight(1f))
-                        // The preview draws the car screen on the phone, so it waits until no car is using it.
-                        if (!live) HomeShortcut(Icons.Filled.PlayArrow, stringResource(R.string.home_preview), onOpenCarPreview, Modifier.weight(1f))
-                        HomeShortcut(Icons.AutoMirrored.Filled.List, stringResource(R.string.home_logs), onOpenLogs, Modifier.weight(1f))
-                    }
-                    if (live) {
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                            Text(stringResource(R.string.home_disconnect))
-                        }
+                if (live) {
+                    Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(56.dp)) {
+                        Text(stringResource(R.string.home_disconnect))
                     }
                 }
             }
@@ -153,11 +183,29 @@ fun HomeScreen(
 
 /** Debug builds wear a yellow header, behind the status bar too, so they're never mistaken for a release install. */
 internal val DebugYellow = Color(0xFFF5C518)
-private val OnDebugYellow = Color(0xFF2A2200)
+internal val OnDebugYellow = Color(0xFF2A2200)
 
-/** The app's name, version and Settings, fixed above Home's scrolling cards. */
+/** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
 @Composable
-private fun HomeHeader(onOpenSettings: () -> Unit) {
+private fun IntroCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    remember(context) { Intro.init(context) }
+    val hidden by Intro.hidden.collectAsStateWithLifecycle()
+    if (hidden) return
+    Spacer(Modifier.height(16.dp))
+    SettingsCard {
+        SettingsRow(
+            stringResource(R.string.home_intro_title),
+            Modifier.clickable(onClick = onOpen),
+            subtitle = stringResource(R.string.home_intro_sub),
+            icon = Icons.Filled.Star,
+            trailing = { androidx.compose.material3.TextButton(onClick = { Intro.hide(context) }) { Text(stringResource(R.string.home_intro_hide)) } },
+        )
+    }
+}
+
+@Composable
+private fun HomeHeader() {
     val debug = BuildConfig.DEBUG
     val content = if (debug) OnDebugYellow else MaterialTheme.colorScheme.onBackground
     Surface(color = if (debug) DebugYellow else Color.Transparent, contentColor = content) {
@@ -167,11 +215,8 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                     "Gearslip",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                 )
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title), modifier = Modifier.size(32.dp))
-                }
             }
             val version = "v${LocalContext.current.appVersionName()}"
             Text(
@@ -179,27 +224,6 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = if (debug) content else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-/** One of Home's shortcuts at the bottom: an icon over a one-word label, small enough that all fit in a row. */
-@Composable
-private fun HomeShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 64.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Column(
-            Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -215,8 +239,8 @@ private fun BluetoothMissingCard() {
     // Yellow, not the theme's error red: music is missing, but nothing is broken. Material has no
     // warning colour, so these are fixed amber tones for light and dark.
     val dark = gearslipDark()
-    val container = if (dark) Color(0xFF4A3B00) else Color(0xFFFFE08A)
-    val content = if (dark) Color(0xFFFFE08A) else Color(0xFF3A2E00)
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
     Spacer(Modifier.height(16.dp))
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,8 +290,8 @@ private fun BackgroundLocationCard() {
         }
     }
     val dark = gearslipDark()
-    val container = if (dark) Color(0xFF4A3B00) else Color(0xFFFFE08A)
-    val content = if (dark) Color(0xFFFFE08A) else Color(0xFF3A2E00)
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
     Spacer(Modifier.height(16.dp))
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,7 +338,7 @@ private fun Arrow() = Icon(
 )
 
 @Composable
-private fun StatusCard(status: SessionStatus.Snapshot) {
+private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (status.phase) {
         SessionStatus.Phase.PROJECTING -> scheme.primaryContainer to scheme.onPrimaryContainer
@@ -384,10 +408,18 @@ private fun StatusCard(status: SessionStatus.Snapshot) {
                 runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
             }) { Text(stringResource(R.string.status_open_settings)) }
         }
+        // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
+        if (status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.status_cert_hint), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { onOpenCarGroup(CarGroup.CONNECTION) }) { Text(stringResource(R.string.status_cert_button)) }
+        }
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {
             Spacer(Modifier.height(20.dp))
             WirelessButton()
+            CableButton()
         }
       }
     }

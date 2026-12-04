@@ -14,6 +14,8 @@ import app.seb3thehacker.gearslip.car.CarAssistant
 import app.seb3thehacker.gearslip.car.CarEnvironment
 import app.seb3thehacker.gearslip.car.CarKeys
 import app.seb3thehacker.gearslip.car.ScreenFit
+import app.seb3thehacker.gearslip.car.TouchScale
+import app.seb3thehacker.gearslip.car.VideoQuality
 import app.seb3thehacker.gearslip.car.CarSensors
 import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.car.CarSettings
@@ -21,6 +23,7 @@ import java.io.IOException
 import app.seb3thehacker.gearslip.protocol.InputProtocol
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
@@ -87,6 +90,8 @@ class GearslipRunner(
     private var selectedConfigIndex: Int? = null
     private var vehicleProfile: VehicleProfile? = null
     @Volatile private var videoStarted = false
+    /** The car shows Gearslip's screen: the music asks for its speakers only from here on. */
+    @Volatile private var screenShown = false
     /** The car's screen has been asked for once, so asking again is in order. */
     @Volatile private var focusAsked = false
     private var videoSource: VideoSource? = null
@@ -101,6 +106,19 @@ class GearslipRunner(
     private val ackLock = Object()
     /** Time the encoder spent waiting for acks since the last stats line. */
     @Volatile private var ackWaitMs = 0L
+    /**
+     * When each frame given to the encoder was drawn, oldest first, until it comes out. They
+     * count against the car's window too (see [hasRoomForFrame]). Guarded by [ackLock].
+     */
+    private val inEncoder = ArrayDeque<Long>()
+    /** A frame out of the encoder is waiting for the car's room. Guarded by [ackLock]. */
+    private var waitingToSend = false
+    /** When each frame in flight was sent, oldest first, to time the car's acks. Guarded by [ackLock]. */
+    private val sentAt = ArrayDeque<Long>()
+    /** The car's acks timed since the last stats line: how many, and their total and longest. */
+    private var acksTimed = 0
+    private var ackTotalMs = 0L
+    private var ackLongestMs = 0L
     @Volatile private var maxUnacked = 4
     @Volatile private var framesSent = 0
     @Volatile private var inputChannelId: Int = -1
@@ -121,8 +139,23 @@ class GearslipRunner(
     private var touchHeight = 0
     private var touchesSeen = 0
     @Volatile private var acksSeen = 0
+    /**
+     * Frames a window reset gave up on. Their acks still come, late, and free no room: counted
+     * as fresh room, they let the car's queue grow by a window on every reset. A SOOEMAKA that
+     * stalled often ran its picture up to half a minute behind. Acks come in order, so by the
+     * next reset any still owed were lost with the frames: a reset forgets the ones before it.
+     * Acks carry no number, so owed acks that were in fact lost take the acks of the frames
+     * sent after the reset, and with no room freed the window fills and resets again, owing as
+     * many again: four frames every ten seconds for good. So a reset with no room freed since
+     * the one before owes nothing.
+     */
+    private var unackedAtReset = 0
+    /** Whether an ack has freed room since the last window reset: see [unackedAtReset]. */
+    private var freedSinceReset = true
     @Volatile private var lastAckAt = 0L
     @Volatile private var splitMessages = 0
+    /** Keyframes sent since the last stats line, to tell its windows with one from those without. */
+    @Volatile private var keyframesInWindow = 0
     @Volatile private var resyncRequested = false
     @Volatile private var resyncAttempts = 0
     @Volatile private var lastKeyframeSentAt = 0L
@@ -178,11 +211,14 @@ class GearslipRunner(
         } finally {
             // The car hung up between our service discovery request and its answer: try the
             // other kind of request with this car next time (see [ServiceDiscoveryQuirks]).
-            if (!stopped && state == State.WAIT_SDR) ServiceDiscoveryQuirks.droppedAfter(tls.headUnitKey, plainDiscovery)
+            if (!stopped && state == State.WAIT_SDR) switchDiscovery("hung up")
             running = false
             // The car is gone, but nothing calls stop() when a wireless session drops: it waits
             // for the next one. Close the music channel now, so the audio capture behind it,
             // and the screen sharing Android shows for it, stop too (issue #43).
+            // Pause the music first, as stop() does: a SOOEMAKA switched off with the car, and
+            // the song played on, out of the phone's speaker once Gearslip gave it back.
+            if (!stopped && state == State.DONE) CarServices.pausePhoneMedia()
             if (!stopped) audioLink?.close()
             writer.shutdown()
             if (drainWriterOnExit) writer.awaitTermination(2, TimeUnit.SECONDS)
@@ -191,13 +227,26 @@ class GearslipRunner(
         }
     }
 
-    fun stop() {
+    /**
+     * Ends the session from the phone's side, for [why]. With [goodbye], a car in the middle of a
+     * session is told first, as Android Auto does: a head unit that wasn't kept on sending into
+     * the next connection, which then never got its VersionRequest until the cable was pulled.
+     * No goodbye when the cable is already gone: there is nobody to tell.
+     */
+    fun stop(why: String = "Gearslip ended it", goodbye: Boolean = true) {
+        if (goodbye && running && !stopped && (state == State.DONE || state == State.WAIT_SDR)) {
+            sayGoodbye(why)
+        } else {
+            log.i("ending the session: $why")
+        }
         stopped = true
         running = false
         writer.shutdownNow()
         CarFocus.request = null
         CarFocus.set(true)
         synchronized(ackLock) { ackLock.notifyAll() } // free an encoder waiting on an ack
+        hotPhone?.stop()
+        if (hotPhone?.ranHot == true) log.i("phone heat: this drive ran hot - Video quality Light would spare the phone")
         videoSource?.stop()
         videoSource = null
         stretcher?.release()
@@ -228,12 +277,49 @@ class GearslipRunner(
         SessionStatus.disconnected()
     }
 
+    /** Set while [sayGoodbye] waits for the car's ByeByeResponse. */
+    @Volatile private var goodbyeAnswer: CountDownLatch? = null
+
+    /** ByeByeRequest(USER_SELECTION), then a short wait for the car to close its side. */
+    private fun sayGoodbye(why: String) {
+        val answer = CountDownLatch(1)
+        goodbyeAnswer = answer
+        log.i("-> ByeByeRequest(USER_SELECTION): $why")
+        send(MSG_BYEBYE_REQUEST, Protobuf.varintField(1, BYEBYE_USER_SELECTION), encrypted = true)
+        val answered = answer.await(GOODBYE_WAIT_MS, TimeUnit.MILLISECONDS)
+        goodbyeAnswer = null
+        log.i(if (answered) "<- ByeByeResponse: the car closed its side" else "no ByeByeResponse after ${GOODBYE_WAIT_MS}ms - closing anyway")
+    }
+
+    /** Frames from a connection before this one, and the goodbyes sent to end it. */
+    private var staleFrames = 0
+    private var staleGoodbyes = 0
+    private var lastStaleGoodbyeAt = 0L
+
+    /**
+     * Encrypted frames before this connection has said hello: the car is still in an older one,
+     * closed on the phone without telling it. Its keys are gone, so the car is told in the clear
+     * that it's over, a few times at most, and this connection waits for the VersionRequest the
+     * car sends when it starts again. Unplugging did the same, and an app can't unplug the cable.
+     */
+    private fun onStaleFrame() {
+        staleFrames++
+        if (staleFrames == 1) log.w("the car is still talking in an earlier connection - telling it that one is over")
+        val now = System.currentTimeMillis()
+        if (staleGoodbyes >= MAX_STALE_GOODBYES || now - lastStaleGoodbyeAt < STALE_GOODBYE_GAP_MS) return
+        staleGoodbyes++
+        lastStaleGoodbyeAt = now
+        send(MSG_BYEBYE_REQUEST, Protobuf.varintField(1, BYEBYE_USER_SELECTION), encrypted = false)
+        log.i("-> ByeByeRequest(USER_SELECTION) in the clear, for the earlier connection ($staleGoodbyes of $MAX_STALE_GOODBYES, $staleFrames old frames so far)")
+    }
+
     private fun handleFrame(frame: Frames.Frame) {
         // A rejected handshake cannot consume later messages as if authentication succeeded.
         if (authenticationFailed || stopped || !running) return
         val payload = if (frame.encrypted) {
             if (!tls.handshakeComplete) {
-                log.w("encrypted frame arrived before the handshake finished - ignoring")
+                if (state == State.WAIT_VERSION) onStaleFrame()
+                else log.w("encrypted frame arrived before the handshake finished - ignoring")
                 return
             }
             tls.decrypt(frame.payload)
@@ -299,7 +385,7 @@ class GearslipRunner(
             return
         }
         if (messageId !in setOf(MSG_VERSION_REQUEST, MSG_ENCAPSULATED_SSL, MSG_AUTH_COMPLETE,
-                MSG_BYEBYE_REQUEST, MSG_UNEXPECTED_MESSAGE, MSG_FRAMING_ERROR) &&
+                MSG_BYEBYE_REQUEST, MSG_BYEBYE_RESPONSE, MSG_UNEXPECTED_MESSAGE, MSG_FRAMING_ERROR) &&
             (!frame.encrypted || state != State.DONE && state != State.WAIT_SDR)) return
 
         when (messageId) {
@@ -310,6 +396,7 @@ class GearslipRunner(
             MSG_PING_REQUEST -> onPingRequest(body)
             MSG_PING_RESPONSE -> onPingResponse()
             MSG_BYEBYE_REQUEST -> onByeByeRequest(body)
+            MSG_BYEBYE_RESPONSE -> goodbyeAnswer?.countDown() ?: log.i("<- ByeByeResponse")
             MSG_UNEXPECTED_MESSAGE, MSG_FRAMING_ERROR -> onProtocolError(messageId)
             AudioLink.MSG_FOCUS_RESPONSE -> {
                 // One answer for both sinks: it is the directions' while they wait on one.
@@ -349,16 +436,24 @@ class GearslipRunner(
         }
         log.w("<- ByeByeRequest: reason=$reason ($name) in state $state")
         log.hex("   byebye raw", body)
+        if (System.currentTimeMillis() - restartSentAt < RESTART_HANGUP_MS) VideoRestartQuirks.hungUpAfterRestart(tls.headUnitKey)
         SessionReport.fail(SessionReport.Category.BYEBYE, "ByeByeRequest reason=$reason ($name)", state.name, "bye $reason")
         send(MSG_BYEBYE_RESPONSE, ByteArray(0), encrypted = state == State.WAIT_SDR || state == State.DONE)
         log.i("-> ByeByeResponse")
         drainWriterOnExit = true
         running = false
         SessionStatus.disconnected()
+        // The car said goodbye, so it isn't coming back in a moment: see CarAudio.carLeft.
+        app.seb3thehacker.gearslip.audio.CarAudio.carLeft("the car said goodbye")
     }
 
     private fun onVersionRequest(body: ByteArray) {
-        if (state != State.WAIT_VERSION) return
+        // Android Auto answers every version request that comes before TLS. Open Headunit asks
+        // for 6.1, then again for 1.6 when it gets 1.7 back, and both sides waited while
+        // Gearslip ignored the second one (issue #163).
+        val again = state == State.TLS_HANDSHAKE && !tlsBytesSeen
+        if (state != State.WAIT_VERSION && !again) return
+        if (again) log.i("another VersionRequest before TLS - answering it too")
         if (body.size < 4) {
             log.w("VersionRequest too short (${body.size} bytes)")
             return
@@ -383,8 +478,12 @@ class GearslipRunner(
         log.i("awaiting ClientHello - the head unit is the TLS client, we are the server")
     }
 
+    /** The car has started TLS, so a VersionRequest now would be out of turn. */
+    @Volatile private var tlsBytesSeen = false
+
     private fun onHandshake(body: ByteArray) {
         if (state != State.TLS_HANDSHAKE && state != State.WAIT_AUTH) return
+        tlsBytesSeen = true
         log.i("<- EncapsulatedSSL (${body.size} bytes)")
         val replies = try {
             val preparedTls = tls
@@ -511,7 +610,24 @@ class GearslipRunner(
             Protobuf.stringField(5, Build.MODEL) // device_name
         if (!plainDiscovery) body += Protobuf.bytesField(6, Protobuf.stringField(1, java.util.UUID.randomUUID().toString())) // session ID
         send(MSG_SERVICE_DISCOVERY_REQUEST, body, encrypted = true)
+        discoverySentAt = System.currentTimeMillis()
         log.i("-> ServiceDiscoveryRequest (encrypted, ${if (plainDiscovery) "short, as this car asked" else "${icons.size} icons"}, ${body.size} bytes)")
+    }
+
+    @Volatile private var discoverySentAt = 0L
+    @Volatile private var discoverySwitched = false
+
+    /**
+     * The car didn't answer this session's service discovery request: next time it gets the other
+     * kind. Once a session at most, so a car that goes quiet and then hangs up isn't switched twice,
+     * back to the request it ignored. A Sony XAV-AX6000 kept up its pings for over a minute
+     * without ever answering (issue #107).
+     */
+    private fun switchDiscovery(why: String) {
+        if (discoverySwitched) return
+        discoverySwitched = true
+        log.i("service discovery: the car $why without answering")
+        ServiceDiscoveryQuirks.droppedAfter(tls.headUnitKey, plainDiscovery)
     }
 
     private fun onServiceDiscoveryResponse(body: ByteArray) {
@@ -599,6 +715,7 @@ class GearslipRunner(
             inputChannelId = input.serviceId
             inputKeycodes = input.keycodesSupported
             touchWidth = input.touchWidth
+            touchPanelCoordinates = false
             touchHeight = input.touchHeight
             log.i(
                 "input service: channel=${input.serviceId} touchscreen=" +
@@ -636,6 +753,7 @@ class GearslipRunner(
             media,
             sendOnChannel = { id, body -> send(id, body, encrypted = true, channel = media.serviceId) },
             sendControl = { id, body -> send(id, body, encrypted = true) },
+            screenUp = { screenShown },
             // The driver picked the radio or another source on the car: pause the phone's music
             // as Android Auto does, instead of letting it play on to no one.
             onTakenBack = { CarServices.pausePhoneMedia("the car switched to another source") },
@@ -644,9 +762,15 @@ class GearslipRunner(
         )
         // A car known to switch Bluetooth music off gets it through Gearslip, whatever the setting.
         CarSettings.carConnected(ServiceDiscovery.findBluetoothService(serviceDiscoveryResponse)?.carAddress)
+        BluetoothAudioCheck.onCarFound()
+        app.seb3thehacker.gearslip.car.CarEnvironment.appContext?.let { app.seb3thehacker.gearslip.shizuku.ShizukuSetup.recheckOnConnect(it) }
         if (CarSettings.pipesNow) {
             if (!CarSettings.pipeAudio.value) log.i("this car turns Bluetooth music off, so music goes through Gearslip")
             openChannel(media.serviceId)
+            // Asked for here, on every connection. The car screen's own ask runs once per screen,
+            // and a screen kept from the drive before never asked again: a reconnect played
+            // nothing for minutes, until the driver flipped the audio setting.
+            CarAudio.request()
         } else {
             // Many cars switch their source to Android Auto the moment this channel opens, which
             // cut off music the driver chose to play over Bluetooth. Open it only if they switch.
@@ -711,12 +835,12 @@ class GearslipRunner(
         openChannel(channel)
     }
 
-    /** The turn card on the instrument cluster, for a car with a cluster screen: experimental, off by default. */
+    /** The turn card on the instrument cluster, for a car with a cluster screen: off by default. */
     private fun startClusterVideo(serviceDiscoveryResponse: ByteArray) {
         val sink = ServiceDiscovery.findClusterVideoService(serviceDiscoveryResponse) ?: return
         log.i("cluster video sink: channel=${sink.serviceId} display=${sink.displayId} type=${sink.displayType}")
-        if (!CarSettings.experimentalFeaturesEnabled.value || !CarSettings.clusterVideoEnabled.value) {
-            log.i("cluster screen is off in the car's Settings (experimental) - leaving that sink alone")
+        if (!CarSettings.clusterVideoEnabled.value) {
+            log.i("cluster screen is off in the car's Settings - leaving that sink alone")
             return
         }
         val context = app.seb3thehacker.gearslip.car.CarEnvironment.appContext ?: return
@@ -977,11 +1101,11 @@ class GearslipRunner(
         // 130 margin. Without this every tap landed 120 px too high.
         val shift = config?.let(::marginsFor) ?: Insets.NONE
         val size = config?.pixelSize()
-        // A stretched frame (see [screenShape]): the car's tap is on the frame, the UI is drawn smaller.
+        // A stretched frame (see [squashSize]): the car's tap is on the frame, the UI is drawn smaller.
         val drawn = drawSize
-        val stretched = drawn != null && size != null
+        val (scaleX, scaleY) = touchScaleFor(config, touch)
         val (action, actionIndex, raw) =
-            (if (stretched) InputProtocol.touch(touch, size) else InputProtocol.touch(touch, size, shift.left, shift.top)) ?: return
+            InputProtocol.touch(touch, size, shift.left, shift.top, scaleX, scaleY) ?: return
         val points = if (drawn != null && size != null) {
             raw.map { TouchPoint(it.id, it.x * drawn.first / size.first, it.y * drawn.second / size.second) }
         } else {
@@ -998,7 +1122,48 @@ class GearslipRunner(
         }
         // Time the next frame against this tap: see [reportTouchLatency].
         if (action == ACTION_DOWN || action == ACTION_UP) touchAtUs = System.nanoTime() / 1000
-        projection?.onTouch(action, actionIndex, points)
+        val before = touchSequence.fixed
+        val sent = touchSequence.next(InputProtocol.Touch(action, actionIndex, points))
+        if (touchSequence.fixed > before && touchSequence.fixed <= 3) {
+            log.i("touch: the car's gesture had no press, sent as ${sent.joinToString { it.action.toString() }}")
+        }
+        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points) }
+    }
+
+    /** Repairs gestures from cars that never send a press (issue #81). */
+    private val touchSequence = app.seb3thehacker.gearslip.protocol.TouchSequence()
+
+    /** This drive's taps came in past the edge of the picture, so the car reports in its panel's size. */
+    @Volatile private var touchPanelCoordinates = false
+
+    /**
+     * How much to scale the car's taps by. Most cars map their panel onto our picture before
+     * reporting (the 2018 Uconnect does, and scaling broke it), but some report in the panel's own
+     * size; on those a 1920-wide panel over a 1280-wide picture put every tap on the right third
+     * against the edge. In Auto, the first tap past the picture's edge gives that away, and the
+     * rest of the drive is scaled. Only a panel bigger than the picture can be told apart this way;
+     * Scaled in Settings covers the other kind.
+     */
+    private fun touchScaleFor(config: ServiceDiscovery.VideoConfig?, touch: ByteArray): Pair<Float, Float> {
+        val visible = config?.visibleSize() ?: return 1f to 1f
+        if (touchWidth <= 0 || touchHeight <= 0 || visible.first <= 0 || visible.second <= 0) return 1f to 1f
+        val scale = visible.first.toFloat() / touchWidth to visible.second.toFloat() / touchHeight
+        when (CarSettings.touchScale.value) {
+            TouchScale.AS_SENT -> return 1f to 1f
+            TouchScale.SCALED -> return scale
+            TouchScale.AUTO -> Unit
+        }
+        if (!touchPanelCoordinates && (touchWidth > visible.first || touchHeight > visible.second)) {
+            val (x, y) = InputProtocol.extent(touch) ?: return 1f to 1f
+            if (x >= visible.first || y >= visible.second) {
+                touchPanelCoordinates = true
+                log.i(
+                    "touch: a tap at $x,$y is past the ${visible.first}x${visible.second} picture, so the car " +
+                        "reports in its ${touchWidth}x$touchHeight panel's size - scaling taps from now on",
+                )
+            }
+        }
+        return if (touchPanelCoordinates) scale else 1f to 1f
     }
 
     /**
@@ -1110,11 +1275,23 @@ class GearslipRunner(
                 val fields = Wire.fields(body)
                 val acked = Wire.varint(fields, 2)?.toInt() ?: 1
                 synchronized(ackLock) {
-                    inFlight = maxOf(0, inFlight - maxOf(1, acked))
+                    val count = maxOf(1, acked)
+                    val late = minOf(unackedAtReset, count)
+                    unackedAtReset -= late
+                    inFlight = maxOf(0, inFlight - (count - late))
+                    if (count > late) freedSinceReset = true
                     acksSeen++
                     lastAckAt = System.currentTimeMillis()
+                    repeat(count - late) {
+                        val sent = sentAt.removeFirstOrNull() ?: return@repeat
+                        val took = lastAckAt - sent
+                        acksTimed++
+                        ackTotalMs += took
+                        ackLongestMs = maxOf(ackLongestMs, took)
+                    }
                     ackLock.notifyAll()
                 }
+                stretcher?.wake()
                 if (framesSent <= 3 || framesSent % 60 == 0) {
                     log.i("<- MediaAck(ack=$acked) inFlight=$inFlight after $framesSent frames")
                 }
@@ -1128,6 +1305,8 @@ class GearslipRunner(
                 log.hex("   ui config", body, limit = 64)
                 lastCodecConfig?.let { send(MSG_MEDIA_CODEC_CONFIG, it, encrypted = true, channel = videoChannelId) }
                 videoSource?.requestSyncFrame()
+                // A still screen has no new frame to carry the keyframe; this is one.
+                stretcher?.redraw()
             }
 
             else -> log.i("<- unhandled video message id=$messageId (${body.size} bytes)")
@@ -1142,21 +1321,42 @@ class GearslipRunner(
     //   <- Ack { session_id, ack }   - at most max_unacked frames may be outstanding
 
     /**
-     * The offered config that best fills the car's screen: the smallest whose visible width
-     * reaches most of the touchscreen's, else the largest there is. Always taking the smallest
-     * put 800x480 on a 1540x720 Audi screen and stretched it. A car that gives no touchscreen
-     * size gets the largest up to 1080p: a car only offers sizes it can show, and the 2024 VW
-     * (touchscreen 0x0) blurred 800x480 across a 1080p screen.
+     * The largest offered size within the driver's video quality (up to 1080p by default), of the
+     * screen's own shape. A car only offers sizes it can show, so the biggest one is the sharpest.
+     * An earlier choice, the smallest whose width reached most of the touch panel's, could send
+     * 720p where the car offered 1080p, and a driver found the picture softer than another app's
+     * on the same car.
+     * A car that offers nothing small enough gets its smallest.
      */
     private fun fitToScreen(offered: List<Int>): Int? {
-        val known = offered.filter { videoConfigs.getOrNull(it)?.pixelSize() != null }
+        val known = sameShape(offered.filter { videoConfigs.getOrNull(it)?.pixelSize() != null })
         fun pixels(idx: Int) = videoConfigs[idx].pixelCount()
-        if (touchWidth <= 0) {
-            return known.filter { pixels(it) <= 1920 * 1080 }.maxByOrNull(::pixels)
-                ?: known.minByOrNull(::pixels)
-        }
-        val wide = known.filter { (videoConfigs[it].visibleSize()?.first ?: 0) >= touchWidth * 8 / 10 }
-        return wide.minByOrNull(::pixels) ?: known.maxByOrNull(::pixels)
+        fun shortSide(idx: Int) = videoConfigs[idx].pixelSize()?.let { minOf(it.first, it.second) } ?: Int.MAX_VALUE
+        val quality = CarSettings.videoQuality.value
+        val fits = known.filter { shortSide(it) <= quality.maxShortSide }
+        // Of two the same size, the 60 fps one when it'd be used.
+        fun fps60(idx: Int) = videoConfigs[idx].frameRate == 1
+        val wants60 = quality == VideoQuality.HIGH || (quality == VideoQuality.STANDARD && !wireless)
+        val best = fits.maxWithOrNull(compareBy<Int>(::pixels).thenBy { if (fps60(it) == wants60) 1 else 0 })
+        if (best != null) log.i("video: ${quality.name.lowercase()} quality takes ${videoConfigs[best].resolutionName}")
+        return best ?: known.minByOrNull(::pixels)
+    }
+
+    /**
+     * The offered sizes whose visible part has the same shape as the largest one's. A Peugeot's
+     * Marelli unit shows 3:1 at 1920x1080 and 1280x720, but its 800x480 leaves an 800x320 strip,
+     * 2.5:1, which it stretched to full height with a black bar beside it (issue #127). All of
+     * them, when none match.
+     */
+    private fun sameShape(known: List<Int>): List<Int> {
+        fun shape(idx: Int): Double? = videoConfigs[idx].visibleSize()
+            ?.takeIf { it.first > 0 && it.second > 0 }
+            ?.let { it.first.toDouble() / it.second }
+        val largest = known.maxByOrNull { videoConfigs[it].pixelCount() } ?: return known
+        val want = shape(largest) ?: return known
+        val alike = known.filter { idx -> shape(idx)?.let { kotlin.math.abs(it / want - 1) < 0.05 } ?: false }
+        if (alike.size < known.size) log.i("video: leaving out sizes whose visible part isn't shaped like the largest one's")
+        return alike.ifEmpty { known }
     }
 
     /**
@@ -1177,6 +1377,21 @@ class GearslipRunner(
     }
 
     /**
+     * What the car UI draws at when the car squashes the frame: shaped like the screen size set in
+     * Settings once the car's margins are cut off, so the part the car shows comes out the right
+     * shape. A SOOEMAKA cut 88 rows off 800x480 and spread the rest over 1280x480; shaping the whole
+     * frame left circles a third too wide.
+     */
+    private fun squashSize(config: ServiceDiscovery.VideoConfig): Pair<Int, Int>? {
+        val (width, height) = config.pixelSize() ?: return null
+        val (w, h) = config.visibleSize() ?: return null
+        val (shapeW, shapeH) = screenShape(w, h) ?: return null
+        val drawW = (shapeW.toLong() * width / w).toInt() / 2 * 2
+        val drawH = (shapeH.toLong() * height / h).toInt() / 2 * 2
+        return (drawW to drawH).takeIf { it != (width to height) }
+    }
+
+    /**
      * The strips of the frame the car doesn't show: the head unit's own margins, or, when a screen
      * size is set to crop, whatever lies outside [screenShape]. The UI keeps out of them and taps
      * are measured from inside them.
@@ -1192,6 +1407,8 @@ class GearslipRunner(
 
     private fun startVideoSource() {
         lastKeyframeSentAt = System.currentTimeMillis() // frame #1 is always a keyframe
+        // From the start of the stream, not 1970: the first full window reset at once.
+        synchronized(ackLock) { lastAckAt = System.currentTimeMillis() }
         val index = selectedConfigIndex ?: 0
         val config = videoConfigs.getOrNull(index)
         if (config == null) {
@@ -1213,16 +1430,32 @@ class GearslipRunner(
         stretcher?.release()
         stretcher = null
         drawSize = null
-        val shape = screenShape(width, height)
-        val squash = shape != null && CarSettings.screenFit.value == ScreenFit.SQUASH
-        if (shape != null) {
+        val squashing = CarSettings.screenFit.value == ScreenFit.SQUASH
+        // A screen size set in Settings wins over the car's own pixel shape.
+        val pixelShape = if (CarSettings.screenSize.value == null) config.pixelShapeSize() else null
+        val shape = pixelShape ?: if (squashing) squashSize(config) else screenShape(width, height)
+        val squash = shape != null && (squashing || pixelShape != null)
+        if (pixelShape != null) {
+            log.i(
+                "the car shows each pixel ${config.pixelAspectE4 / 10_000.0} times as wide as it is tall: " +
+                    "drawing ${pixelShape.first}x${pixelShape.second} for the ${width}x$height frame",
+            )
+        } else if (shape != null) {
             log.i(
                 "screen size set to ${CarSettings.screenSize.value} in Settings: " +
                     "${if (squash) "drawing" else "cropping to"} ${shape.first}x${shape.second} of the ${width}x$height frame",
             )
         }
         if (squash) {
-            CarEnvironment.setInsets(Insets.NONE)
+            // The car still cuts its margins off the stretched frame: keep the UI out of them.
+            val (drawW, drawH) = shape
+            val margins = config.marginInsets()
+            CarEnvironment.setInsets(
+                Insets(
+                    top = margins.top * drawH / height, bottom = margins.bottom * drawH / height,
+                    left = margins.left * drawW / width, right = margins.right * drawW / width,
+                ),
+            )
         } else if (vehicleProfile?.insets.let { it == null || it == Insets.NONE }) {
             val insets = marginsFor(config)
             CarEnvironment.setInsets(insets)
@@ -1230,19 +1463,29 @@ class GearslipRunner(
         }
 
         val useProjection = projection != null
-        // 60fps only over a cable: over Wi-Fi it doubles the data for little the driver sees.
-        videoFrameRate = if (config.frameRate == 1 && !wireless) 60 else 30
+        // 60fps only over a cable: over Wi-Fi it doubles the data for little the driver sees. Light
+        // quality never, High always when the car offers it.
+        val quality = CarSettings.videoQuality.value
+        videoFrameRate = when {
+            config.frameRate != 1 || quality == VideoQuality.LIGHT -> 30
+            quality == VideoQuality.HIGH -> 60
+            wireless -> 30
+            else -> 60
+        }
         smoothWindows = 0
         lastCut = null
         decoderBound = false
-        adaptiveVideo = CarSettings.experimentalFeaturesEnabled.value && CarSettings.adaptiveVideoEnabled.value
+        adaptiveVideo = CarSettings.adaptiveVideoEnabled.value
         if (adaptiveVideo) log.i("video: adaptive bitrate on (experimental)")
-        videoSource = VideoSource(
+        // Paced, the FrameStretcher below holds each picture until the car has room and repeats a
+        // still screen's last one, so the encoder does neither. Without a stretcher it must.
+        fun newSource(paced: Boolean) = VideoSource(
             width = width,
             height = height,
             frameRate = videoFrameRate,
             mode = if (useProjection) VideoSource.Mode.SURFACE else VideoSource.Mode.TEST_CARD,
             wireless = wireless,
+            bitRateShare = if (quality == VideoQuality.LIGHT) LIGHT_BIT_RATE_SHARE else 1f,
             onCodecConfig = { csd ->
                 lastCodecConfig = csd
                 send(MSG_MEDIA_CODEC_CONFIG, csd, encrypted = true, channel = videoChannelId)
@@ -1253,28 +1496,51 @@ class GearslipRunner(
                 sendVideoFrame(data, presentationTimeUs, keyFrame)
             },
             onStill = { projection?.onStill() },
-        ).also { source ->
+            paced = paced,
+        )
+        val source = newSource(paced = true)
+        videoSource = source
+        run {
             runCatching {
                 source.start()
                 val surface = source.inputSurface
                 if (projection != null && surface != null) {
-                    val stretch = shape?.takeIf { squash }?.let { (w, h) ->
-                        FrameStretcher(surface, w, h, width, height).takeIf { it.start() }
-                    }
+                    // Squashed or not, the picture goes through it, which holds it until the car
+                    // has room for another frame.
+                    val (drawW, drawH) = shape?.takeIf { squash } ?: (width to height)
+                    val stretch = FrameStretcher(
+                        surface, drawW, drawH, width, height, videoFrameRate, ::hasRoomForFrame, ::onFrameDrawn,
+                    ).takeIf { it.start() }
                     stretcher = stretch
                     if (stretch != null) {
                         drawSize = stretch.width to stretch.height
-                        projection.onSurfaceReady(stretch.input, stretch.width, stretch.height, config.density)
+                        projection.onSurfaceReady(stretch.input, stretch.width, stretch.height, config.density, videoFrameRate)
                     } else {
-                        projection.onSurfaceReady(surface, width, height, config.density)
+                        // No stretcher (EGL refused it): an unpaced encoder takes the display.
+                        log.w("stretch: could not start - the encoder paces the frames itself")
+                        source.stop()
+                        val plain = newSource(paced = false).also { it.start() }
+                        videoSource = plain
+                        plain.inputSurface?.let { projection.onSurfaceReady(it, width, height, config.density, videoFrameRate) }
                     }
                     SessionStatus.projecting()
+                    screenShown = true
+                    audioLink?.mayAskForSpeakers()
                     BluetoothAudioCheck.onProjecting()
                     LocationCheck.onProjecting()
                 }
             }.onFailure { e -> log.e("encoder start failed", e) }
         }
+        if (hotPhone == null) {
+            hotPhone = app.seb3thehacker.gearslip.car.CarEnvironment.appContext
+                ?.let { HotPhone(it) { videoSource } }
+                ?.also { it.start() }
+        }
+        hotPhone?.apply()
     }
+
+    /** Lowers the bitrate while the phone is hot: see [HotPhone]. */
+    @Volatile private var hotPhone: HotPhone? = null
 
     /**
      * Flow control: the head unit allows max_unacked frames in flight (LIVI allows one). When
@@ -1285,23 +1551,27 @@ class GearslipRunner(
      * makes it produce fewer frames, each one whole.
      */
     private fun sendVideoFrame(data: ByteArray, presentationTimeUs: Long, keyFrame: Boolean) {
-        // The car is showing its own screen and would throw these away.
-        if (!videoProjected) return
+        // Out of the encoder, so no longer counted there: while it waits here for room it is
+        // [waitingToSend]. Left in [inEncoder], it aged out after 250 ms of a long stall and let
+        // a fresh frame into the encoder every 250 ms, a backlog of old frames for the car.
         synchronized(ackLock) {
-            val waitStart = System.currentTimeMillis()
-            while (running && inFlight >= maxUnacked) {
-                // A lost ack would otherwise hold the stream forever, which looks like a frozen
-                // picture. After a long silence, assume the window cleared and carry on.
-                val since = System.currentTimeMillis() - lastAckAt
-                if (since > ACK_STALL_MS) {
-                    log.w("no ack for ${since}ms with $inFlight in flight - resetting the window")
-                    inFlight = 0
-                    lastAckAt = System.currentTimeMillis() // one warning per stall, not one per frame
-                    break
+            inEncoder.removeFirstOrNull()
+            waitingToSend = true
+        }
+        try {
+            // The car is showing its own screen and would throw these away.
+            if (!videoProjected) return
+            synchronized(ackLock) {
+                val waitStart = System.currentTimeMillis()
+                while (running && inFlight >= maxUnacked) {
+                    val left = ackWaitLeftLocked()
+                    if (left == 0L) break
+                    ackLock.wait(left)
                 }
-                ackLock.wait(ACK_STALL_MS - since + 1)
+                ackWaitMs += System.currentTimeMillis() - waitStart
             }
-            ackWaitMs += System.currentTimeMillis() - waitStart
+        } finally {
+            if (!running || !videoProjected) synchronized(ackLock) { waitingToSend = false }
         }
         if (!running) return
         val timestamp = ByteArray(8)
@@ -1315,10 +1585,16 @@ class GearslipRunner(
             resyncRequested = false
             resyncAttempts = 0
             lastKeyframeSentAt = System.currentTimeMillis()
+            keyframesInWindow++
         }
         // Counted before it's queued: the writer may send it and the ack come back before this
         // thread runs again, and an ack counted ahead of its frame would leave the window full.
-        synchronized(ackLock) { inFlight++ }
+        synchronized(ackLock) {
+            waitingToSend = false
+            inFlight++
+            val now = System.currentTimeMillis()
+            sentAt.addLast(now)
+        }
         send(MSG_MEDIA_DATA, timestamp + data, encrypted = true, channel = videoChannelId)
         reportTouchLatency(presentationTimeUs)
         framesSent++
@@ -1330,8 +1606,50 @@ class GearslipRunner(
         }
     }
 
+    /**
+     * A lost ack would otherwise hold the stream forever, which looks like a frozen picture.
+     * After a long silence, assume the window cleared and carry on. A car that has acked is slow
+     * rather than losing them, so it gets a longer wait: each early reset sent a stalled SOOEMAKA
+     * frames it had no room for. Returns how much longer to wait for an ack, or 0 once it has
+     * given up and emptied the window. The caller holds [ackLock].
+     */
+    private fun ackWaitLeftLocked(): Long {
+        val since = System.currentTimeMillis() - lastAckAt
+        val stallMs = if (acksSeen > 0) ACK_LOST_MS else ACK_STALL_MS
+        if (since <= stallMs) return stallMs - since + 1
+        log.w("no ack for ${since}ms with $inFlight in flight - resetting the window")
+        unackedAtReset = if (freedSinceReset) inFlight else 0
+        freedSinceReset = false
+        inFlight = 0
+        sentAt.clear()
+        lastAckAt = System.currentTimeMillis() // one warning per stall, not one per frame
+        return 0
+    }
+
+    /**
+     * Whether another frame may go to the encoder: as many as the car's window holds, and one
+     * more, which waits in the encoder for the next ack so the car never waits on the encoder.
+     * More would wait there through several acks and reach the car stale. A frame the encoder
+     * never hands back would hold its place for good, so one drawn long ago no longer counts.
+     * A [repeat] of a still screen's last frame waits until the car has none at all.
+     */
+    private fun hasRoomForFrame(repeat: Boolean): Boolean = synchronized(ackLock) {
+        val now = System.currentTimeMillis()
+        while (inEncoder.isNotEmpty() && now - inEncoder.first() > ENCODE_LOST_MS) inEncoder.removeFirst()
+        if (inFlight >= maxUnacked) ackWaitLeftLocked() // empties the window after a long silence
+        val held = inFlight + inEncoder.size + (if (waitingToSend) 1 else 0)
+        if (repeat) held == 0 else held <= maxUnacked
+    }
+
+    private fun onFrameDrawn() {
+        synchronized(ackLock) { inEncoder.addLast(System.currentTimeMillis()) }
+    }
+
     /** Whether the car is showing Gearslip; false while it shows its own interface. */
     @Volatile private var videoProjected = true
+    /** When the stream was last restarted after the car handed its screen back; 0 for never. */
+    @Volatile private var restartSentAt = 0L
+
     /** The encoder's SPS/PPS, resent when the car hands its screen back. */
     @Volatile private var lastCodecConfig: ByteArray? = null
 
@@ -1360,14 +1678,27 @@ class GearslipRunner(
             // Frames sent just before the car took over may never be acked.
             synchronized(ackLock) {
                 inFlight = 0
+                unackedAtReset = 0
+                freedSinceReset = true
+                inEncoder.clear()
+                sentAt.clear()
                 ackLock.notifyAll()
             }
-            val start = Protobuf.varintField(1, SESSION_ID.toLong()) +
-                Protobuf.varintField(2, (selectedConfigIndex ?: 0).toLong())
-            send(MSG_MEDIA_START, start, encrypted = true, channel = videoChannelId)
-            log.i("-> Start(session_id=$SESSION_ID)")
+            if (VideoRestartQuirks.pausesOnly(tls.headUnitKey)) {
+                log.i("   resuming without a new Start, as this car asked")
+            } else {
+                val index = selectedConfigIndex ?: 0
+                val start = Protobuf.varintField(1, SESSION_ID.toLong()) + Protobuf.varintField(2, index.toLong())
+                send(MSG_MEDIA_START, start, encrypted = true, channel = videoChannelId)
+                restartSentAt = System.currentTimeMillis()
+                log.i("-> Start(session_id=$SESSION_ID, configuration_index=$index)")
+            }
             lastCodecConfig?.let { send(MSG_MEDIA_CODEC_CONFIG, it, encrypted = true, channel = videoChannelId) }
             videoSource?.requestSyncFrame()
+            // A still screen draws nothing new, and the keyframe needs a frame to be made from.
+            stretcher?.redraw()
+        } else if (VideoRestartQuirks.pausesOnly(tls.headUnitKey)) {
+            log.i("the car is showing its own screen - video paused, audio carries on")
         } else {
             // A phone ends the stream when the car takes its screen. LIVI switches on the focus
             // answer alone, but the 2018 Uconnect kept showing our last frame until it got Stop.
@@ -1422,6 +1753,8 @@ class GearslipRunner(
             // Give the car the channels' open responses before it hears the request again.
             if (open != null || toldBluetooth) Thread.sleep(1_000)
             if (running && !videoStarted) requestProjectedFocus(withDisplay = true)
+            // A car keeping its own screen may still play the music: stop holding it back.
+            if (running && !screenShown) audioLink?.mayAskForSpeakers(screenOrNot = true)
         }, "gearslip-focus-fallback").apply { isDaemon = true }.start()
     }
 
@@ -1596,6 +1929,11 @@ class GearslipRunner(
                     val idle = System.currentTimeMillis() - lastProgress
                     if (idle > 10_000) log.w("stalled in state $state for ${idle / 1000}s")
                 }
+                if (state == State.WAIT_SDR && discoverySentAt > 0 &&
+                    System.currentTimeMillis() - discoverySentAt > DISCOVERY_STALL_MS
+                ) {
+                    switchDiscovery("went ${DISCOVERY_STALL_MS / 1000}s")
+                }
                 if (!videoStarted && !toldStuck && System.currentTimeMillis() - startedAt > STUCK_MS) {
                     toldStuck = true
                     log.w("still not on the car's screen after ${STUCK_MS / 1000}s, in state $state")
@@ -1608,14 +1946,31 @@ class GearslipRunner(
                     val sent = framesSent
                     val fps = (sent - lastFrames) / 5.0
                     lastFrames = sent
-                    // Time the encoder spent held back waiting for acks: near 5000ms means the
-                    // head unit's acks, not the phone, set the frame rate.
-                    val waited = ackWaitMs
+                    // Time frames spent held back waiting for acks: near 5000ms means the head
+                    // unit's acks, not the phone, set the frame rate.
+                    // The encoder's wait and the frames held back overlap: the longer of the two.
+                    val waited = maxOf(ackWaitMs, stretcher?.takeHeldMs() ?: 0L)
                     ackWaitMs = 0
+                    val keys = keyframesInWindow
+                    keyframesInWindow = 0
+                    // A wireless drive stays noted as running, for a restart after a crash.
+                    if (wireless && System.currentTimeMillis() - liveNotedAt >= LIVE_NOTE_MS) {
+                        liveNotedAt = System.currentTimeMillis()
+                        app.seb3thehacker.gearslip.wireless.WirelessAuto.driveStillRunning()
+                    }
+                    // From a frame's send to its ack: the car's own delay, plus the Wi-Fi's.
+                    val ack = synchronized(ackLock) {
+                        val average = if (acksTimed > 0) ackTotalMs / acksTimed else 0L
+                        "$average/$ackLongestMs".also {
+                            acksTimed = 0
+                            ackTotalMs = 0L
+                            ackLongestMs = 0L
+                        }
+                    }
                     SessionReport.stream("${"%.1f".format(fps)} fps, sent=$sent acked=$acksSeen")
                     log.i(
                         "video: ${"%.1f".format(fps)} fps over 5s | sent=$sent waited=${waited}ms " +
-                            "acked=$acksSeen inFlight=$inFlight split=$splitMessages " +
+                            "acked=$acksSeen inFlight=$inFlight ack=${ack}ms split=$splitMessages keys=$keys " +
                             "kbps=${(videoSource?.bitRate ?: 0) / 1000}",
                     )
                     adaptBitRate(fps, waited)
@@ -1676,7 +2031,7 @@ class GearslipRunner(
                     log.i("video: car falling behind - bitrate ${before / 1000} -> ${source.bitRate / 1000} kbps")
                 }
             }
-            easy && source.bitRate < source.fullBitRate -> {
+            easy && source.bitRate < minOf(source.fullBitRate, hotPhone?.cap ?: Int.MAX_VALUE) -> {
                 lastCut = null
                 if (++smoothWindows >= 2) {
                     smoothWindows = 0
@@ -1689,12 +2044,26 @@ class GearslipRunner(
         }
     }
 
+    private var liveNotedAt = 0L
+
     internal companion object {
+        /** Light video quality's share of the usual bitrate: still sharp for text, far less work. */
+        const val LIGHT_BIT_RATE_SHARE = 0.6f
+
+        /** How often a running wireless drive is noted as still running. */
+        const val LIVE_NOTE_MS = 60_000L
+
         /** The stats window adaptive bitrate reads, matching the watchdog's sleep. */
         const val ADAPT_WINDOW_MS = 5_000L
 
         /** A car shows its screen within seconds; this long without one, Home says what to try. */
         const val STUCK_MS = 45_000L
+
+        /** A car answers service discovery within a second; this long silent means it never will. */
+        const val DISCOVERY_STALL_MS = 10_000L
+
+        /** A goodbye this soon after a restarted stream is the car refusing it (issue #115). */
+        const val RESTART_HANGUP_MS = 2_000L
 
         // protobuf/aap_protobuf/service/control/ControlMessageType.proto:7-17
         const val MSG_VERSION_REQUEST = 1
@@ -1709,6 +2078,12 @@ class GearslipRunner(
         private const val PING_LOG_EVERY = 60
         const val MSG_BYEBYE_REQUEST = 15
         const val MSG_BYEBYE_RESPONSE = 16
+        const val BYEBYE_USER_SELECTION = 1L
+        /** How long a goodbye waits for the car's answer; the phone's screen waits with it. */
+        const val GOODBYE_WAIT_MS = 400L
+        /** Goodbyes to a car stuck in an earlier connection, and the gap between them. */
+        const val MAX_STALE_GOODBYES = 3
+        const val STALE_GOODBYE_GAP_MS = 3_000L
         const val MSG_VOICE_SESSION_NOTIFICATION = 17
         const val MSG_UNEXPECTED_MESSAGE = 255
         const val MSG_FRAMING_ERROR = 65535
@@ -1752,9 +2127,12 @@ class GearslipRunner(
         const val ACTION_UP = 1
 
         const val ACK_STALL_MS = 2_000L
+        const val ACK_LOST_MS = 10_000L
+        /** A frame given to the encoder that hasn't come out after this long never will. */
+        const val ENCODE_LOST_MS = 250L
         const val WITHHELD_SCREEN_MS = 5_000L
         const val AUDIO_TRACE_MESSAGES = 6
         const val GUIDANCE_SESSION_ID = 1
-        const val PERIODIC_KEYFRAME_MS = 5_000L
+        const val PERIODIC_KEYFRAME_MS = 15_000L
     }
 }

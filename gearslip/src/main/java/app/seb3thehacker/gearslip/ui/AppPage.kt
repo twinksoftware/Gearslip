@@ -58,7 +58,7 @@ class PageApp(val name: String, val packageName: String, val url: String?, val a
 fun AppPage(app: PageApp, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val icon = remember(app.packageName) { runCatching { context.packageManager.getApplicationIcon(app.packageName) }.getOrNull() }
-    val declares = remember(app.packageName) { WorksWith.declares(context.packageManager, app.packageName) }
+    val declares = remember(app.packageName) { WorksWith.declares(context, app.packageName) }
     val about = remember(app.packageName) { app.about ?: WorksWith.about(context.packageManager, app.packageName) }
     val installed = icon != null
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -44,7 +44,22 @@ object CarApps {
         },
     )
 
-    fun find(id: String): CarApp? = all.firstOrNull { it.id == id }
+    fun find(id: String): CarApp? = all.firstOrNull { it.id == id } ?: nativeApp(id) ?: gearslipApp(id)
+
+    /** A phone app shown through Shizuku, known by [NATIVE_APP_PREFIX] and its package (issue #124). */
+    private fun nativeApp(id: String): CarApp? {
+        val pkg = id.removePrefix(NATIVE_APP_PREFIX).takeIf { id.startsWith(NATIVE_APP_PREFIX) && it.isNotEmpty() } ?: return null
+        val label = app.seb3thehacker.gearslip.mirror.PhoneApps.cached()?.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        return CarApp(id, label, 0, Icons.Filled.Share) { NativePhoneAppScreen(pkg) }
+    }
+
+    /** An app that speaks the Gearslip app protocol, known by [GEARSLIP_APP_PREFIX] and its service. */
+    private fun gearslipApp(id: String): CarApp? {
+        if (!id.startsWith(GEARSLIP_APP_PREFIX)) return null
+        val component = android.content.ComponentName.unflattenFromString(id.removePrefix(GEARSLIP_APP_PREFIX)) ?: return null
+        val label = LauncherCache.entries?.firstOrNull { it.componentId == id }?.label ?: component.packageName
+        return CarApp(id, label, 0, Icons.Filled.Share) { GearslipAppScreen(component, label) }
+    }
 
     /** The screens [BuiltInApps.entries] offers here, so a choice list never names a hidden one. */
     fun shown(launcher: Boolean, canCall: Boolean): List<CarApp> {

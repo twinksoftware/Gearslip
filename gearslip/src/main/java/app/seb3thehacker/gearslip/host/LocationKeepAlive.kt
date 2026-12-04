@@ -127,6 +127,22 @@ class LocationKeepAlive : Service() {
             }
         }
 
+        /**
+         * Lets go of every hold, for when the car is gone. A hold left behind kept the GPS on and
+         * the "sharing location" notice up with no car around, which drained the battery
+         * (issues #106, #160). The count goes back to zero too, so the next drive starts it again.
+         */
+        fun releaseAll(context: Context) {
+            val app = context.applicationContext
+            main.post {
+                if (holders > 0) GearslipLog.w("location keep-alive: $holders hold(s) left at car shutdown, stopping it")
+                holders = 0
+                waiting.clear()
+                app.stopService(Intent(app, LocationKeepAlive::class.java))
+                state = State.OFF
+            }
+        }
+
         private fun begin(context: Context) {
             val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED

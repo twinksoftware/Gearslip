@@ -53,6 +53,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.layout.fillMaxWidth
+import app.seb3thehacker.gearslip.car.theme.GsButton
 
 /**
  * A browser inside the car UI. [content] is a URL, or raw HTML when it does not look like one;
@@ -90,7 +94,8 @@ fun WebApp(content: String) {
     // An address being typed to save as a bookmark, from the start page's Add tile.
     var newBookmark by remember { mutableStateOf<String?>(null) }
     // The start page covers the WebView until something is opened.
-    var atStart by remember { mutableStateOf(content.isBlank()) }
+    // Coming back to the browser in the same drive picks up the page that was open.
+    var atStart by remember { mutableStateOf(content.isBlank() && BrowserMemory.lastUrl == null) }
     var pageUrl by remember { mutableStateOf<String?>(null) }
     val bookmarks by BrowserSettings.bookmarks.collectAsState()
     val context = LocalContext.current
@@ -104,11 +109,18 @@ fun WebApp(content: String) {
     }
     val goHome: () -> Unit = {
         if (content.isBlank()) {
+            BrowserMemory.lastUrl = null
             atStart = true
             pageTitle = ""
         } else {
             web?.let { view -> loadContent(view, content) }
         }
+    }
+
+    // Remembers the page for next time the browser opens, until Home goes back to the start page.
+    LaunchedEffect(pageUrl, atStart) {
+        val url = pageUrl
+        if (content.isBlank() && !atStart && url != null && url.startsWith("http")) BrowserMemory.lastUrl = url
     }
 
     // Leaving the browser ends full screen, whoever started it.
@@ -142,8 +154,18 @@ fun WebApp(content: String) {
 
     Column(Modifier.fillMaxSize()) {
         // Back steps through the page's history first (the interceptor above), then leaves.
-        if (!fullscreen) {
-            ScreenHeader(pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        // While the car keyboard is up for an address or a search, the header is where the
+        // typing shows, fullscreen or not: the keyboard draws no field of its own, so the words
+        // were invisible until Enter loaded the search.
+        val typing = address ?: newBookmark
+        if (!fullscreen || typing != null) {
+            val heading = when {
+                // The end of what's typed, where the next letter goes, not the start.
+                typing != null -> typing.ifEmpty { stringResource(R.string.web_search) }
+                    .let { if (it.length > 40) "…" + it.takeLast(39) else it } + "|"
+                else -> pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }
+            }
+            ScreenHeader(heading, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 val url = pageUrl
                 if (!atStart && url != null && url.startsWith("http")) {
                     val saved = remember(bookmarks, url) { BrowserSettings.isBookmarked(url) }
@@ -164,7 +186,8 @@ fun WebApp(content: String) {
                         )
                     }
                 }
-                GsIconButton(androidx.compose.material.icons.Icons.Filled.Search, stringResource(R.string.web_search), {
+                // The start page has its own search bar: one is enough.
+                if (!atStart) GsIconButton(androidx.compose.material.icons.Icons.Filled.Search, stringResource(R.string.web_search), {
                     fieldText = null
                     address = ""
                 })
@@ -178,6 +201,7 @@ fun WebApp(content: String) {
                 }
             }
         }
+        if (!fullscreen && !atStart) PlainHttpBanner(pageUrl)
         Box(Modifier.weight(1f).fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -230,6 +254,7 @@ fun WebApp(content: String) {
                         "GearslipField",
                     )
                     if (content.isNotBlank()) loadContent(this, content)
+                    else BrowserMemory.lastUrl?.let { loadUrl(it) }
                     web = this
                 }
             },
@@ -246,6 +271,7 @@ fun WebApp(content: String) {
                         address = ""
                     },
                     onAdd = { newBookmark = "https://" },
+                    typing = address,
                 )
             }
         }
@@ -309,6 +335,47 @@ fun WebApp(content: String) {
                     web?.evaluateJavascript(BLUR_FIELD_JS, null)
                 },
             )
+        }
+    }
+}
+
+/** Sites whose warning was hidden since Gearslip started, so it doesn't return on every page of them. */
+private val hiddenForNow = mutableStateOf(emptySet<String>())
+
+/**
+ * A strip under the header while the page came over plain http, which Gearslip opens so a home
+ * server like Jellyfin works on its local address (issue #121). Close hides it for that site until
+ * Gearslip next starts; the other button stops it for that site for good.
+ */
+@Composable
+private fun PlainHttpBanner(url: String?) {
+    val site = BrowserSettings.plainHttpSite(url) ?: return
+    val ok by BrowserSettings.plainHttpOk.collectAsState()
+    var hidden by hiddenForNow
+    if (site in ok || site in hidden) return
+    // The same yellow as the debug build's header, which reads as "careful" in both themes.
+    val ink = app.seb3thehacker.gearslip.ui.OnDebugYellow
+    val buttons = app.seb3thehacker.gearslip.car.theme.GsColors(ink.copy(alpha = 0.12f), ink)
+    androidx.compose.material3.Surface(
+        color = app.seb3thehacker.gearslip.ui.DebugYellow,
+        contentColor = ink,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Warning, null, Modifier.size(24.dp))
+            androidx.compose.material3.Text(
+                stringResource(R.string.web_plain_http),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            GsButton({ BrowserSettings.stopPlainHttpWarning(site) }, colors = buttons) {
+                androidx.compose.material3.Text(stringResource(R.string.web_plain_http_stop))
+            }
+            GsIconButton(androidx.compose.material.icons.Icons.Filled.Close, stringResource(R.string.web_plain_http_hide), { hidden = hidden + site }, colors = buttons)
         }
     }
 }
@@ -449,3 +516,11 @@ private const val FOCUS_TRACKING_JS = """
         });
     })();
 """
+
+/**
+ * The page the browser last showed, kept while Gearslip runs. Leaving the browser for the map and
+ * coming back used to start over at the start page, as if its one tab had been closed.
+ */
+internal object BrowserMemory {
+    @Volatile var lastUrl: String? = null
+}

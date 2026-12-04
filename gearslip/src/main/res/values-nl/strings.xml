@@ -296,8 +296,7 @@
     <string name="update_dialog_status">Versie %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Geef wekelijks of maandelijks</string>
-    <string name="about_bmac_sub" formatted="false">Geef één keer of maandelijks, per kaart. Buy Me a Coffee houdt 5% in</string>
+    <string name="about_bmac_sub" formatted="false">Geef één keer of maandelijks, per kaart</string>
     <string name="about_give_once">Eén keer geven</string>
     <string name="about_any_amount">Elk bedrag, per kaart</string>
     <string name="about_monero_sub">Open je wallet of kopieer het adres</string>
@@ -357,7 +356,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Fijn dat die rit lukte</string>
-    <string name="donate_liberapay">Steun via Liberapay</string>
     <string name="donate_bmac">Trakteer me op koffie</string>
     <string name="donate_card">Eén keer geven per kaart</string>
 
