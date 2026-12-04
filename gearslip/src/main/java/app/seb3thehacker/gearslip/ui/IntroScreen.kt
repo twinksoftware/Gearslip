@@ -24,13 +24,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +68,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -84,7 +94,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.car.CarWallpaper
-import app.seb3thehacker.gearslip.car.VideoQuality
+import app.seb3thehacker.gearslip.call.Favourites
+import app.seb3thehacker.gearslip.shizuku.ShizukuSetup
 import app.seb3thehacker.gearslip.update.UpdateChecker
 import kotlin.math.PI
 import kotlin.math.cos
@@ -119,10 +130,30 @@ object Intro {
     }
 }
 
-private enum class IntroStep { WELCOME, VOICE, WALLPAPER, SOUND, CALLS, PICTURE, UPDATES, DEV, THANKS, DONE }
+private enum class IntroStep { WELCOME, VOICE, WALLPAPER, SOUND, CALLS, UPDATES, DEV, DONE }
 
-/** Pages the people behind the app suggest, tagged so they read as optional. */
-private val suggested = setOf(IntroStep.PICTURE)
+/**
+ * A soft shadow along the bottom edge while the list can still scroll down, so it's clear there
+ * is more below. Put it before `verticalScroll`, on the same [state].
+ */
+internal fun Modifier.moreBelow(state: androidx.compose.foundation.ScrollState): Modifier = composed {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
+    val shadow = Color.Black.copy(alpha = if (dark) .55f else .2f)
+    val amount by androidx.compose.animation.core.animateFloatAsState(if (state.canScrollForward) 1f else 0f, label = "moreBelow")
+    drawWithContent {
+        drawContent()
+        if (amount > 0f) {
+            val h = 36.dp.toPx()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.Transparent, shadow.copy(alpha = shadow.alpha * amount)),
+                    startY = size.height - h, endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height - h), size = Size(size.width, h),
+            )
+        }
+    }
+}
 
 private val Rise = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
@@ -136,7 +167,10 @@ private class Ui(
 }
 
 @Composable
-fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, onOpenCarGroup: (CarGroup) -> Unit) {
+fun IntroScreen(
+    index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit,
+    onOpenCarGroup: (CarGroup) -> Unit, onOpenWhatsNew: () -> Unit,
+) {
     val c = introColors()
     val m = MaterialTheme.colorScheme
     val steps = remember { IntroStep.entries.toList() }
@@ -172,17 +206,13 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                             "Each car remembers its own choice, so your car and a rental can differ.") { SoundCard() }
                         IntroStep.CALLS -> Page(step, Icons.Filled.Call, "Calls", "Your people, one tap away.",
                             "Up to eight favourites sit at the top of the car's Phone app. Calls also ring on the car when another app screens them.") { CallsCard() }
-                        IntroStep.PICTURE -> Page(step, Icons.Filled.Search, "Picture", "Sharper picture, cooler phone.",
-                            "The car now gets its sharpest size, up to 1080p. When your phone runs hot, Gearslip lowers the quality until it cools.") { PictureCard() }
                         IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "Updates", "You decide when Gearslip updates.",
                             "Pick how you hear about new versions.") { UpdatesCard() }
                         IntroStep.DEV -> Page(step, null, "For developers", "Make an app for the car.",
                             "Add a small library, describe each screen, and Gearslip draws it in the car's own style.",
                             custom = { GearslipLogo(Modifier.size(cq(24f))) }) { DevCard() }
-                        IntroStep.THANKS -> Page(step, Icons.Filled.Star, "A milestone", "Thank you.",
-                            "Gearslip has been downloaded 10,000 times. Every one of you who tried it, reported a bug, or sent a trace from your car made it better. You made this possible.") { ThanksCard() }
-                        IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Let's drive.",
-                            "Everything you picked here can change later on Home. The full list of changes is under What's new in General.") { DoneCard() }
+                        IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Thank you. Let's drive.",
+                            "Gearslip has been downloaded 10,000 times. Everyone who tried it, reported a bug, or sent a trace from your car made it better. Everything you picked here can change later on Home.") { DoneCard(onOpenWhatsNew) }
                     }
                 }
                 Spacer(Modifier.height(cq(3f)))
@@ -193,7 +223,6 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                     horizontalArrangement = Arrangement.spacedBy(cq(2f)), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${index + 1} of ${steps.size}", color = c.onVariant, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.SemiBold))
-                    if (step in suggested) Chip("Suggested", tone, onTone)
                 }
                 Spacer(Modifier.height(cq(3.4f)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(cq(3f))) {
@@ -214,7 +243,10 @@ fun IntroScreen(index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit, on
                             .padding(vertical = cq(3.8f)),
                     )
                 }
+                // Clear of the gesture bar or three-button nav bar, plus a little air.
                 Spacer(Modifier.height(cq(5f)))
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                Spacer(Modifier.height(cq(4f)))
             }
         }
     }
@@ -238,7 +270,8 @@ private fun Ui.Page(
     val spin by rememberInfiniteTransition(label = "spin").animateFloat(
         0f, 360f, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "spin",
     )
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().moreBelow(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
         Row(Modifier.up(entrance(key, 0, 500), cq(5f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(cq(24f)).pop(entrance(key, 50, 800)), contentAlignment = Alignment.Center) {
                 if (custom != null) custom() else {
@@ -262,7 +295,10 @@ private fun Ui.Page(
         Column(
             Modifier.fillMaxWidth().up(entrance(key, 320, 600), cq(5f)).clip(RoundedCornerShape(cq(7f))).background(card).padding(cq(4.2f)),
             verticalArrangement = Arrangement.spacedBy(cq(3f)),
-        ) { content() }
+        ) {
+            // Plain text in these cards (Shizuku's messages, say) follows the theme, not black.
+            CompositionLocalProvider(LocalContentColor provides c.onVariant) { content() }
+        }
         Spacer(Modifier.height(cq(2f)))
     }
 }
@@ -375,10 +411,10 @@ private fun Ui.WallpaperCard() {
     ) { CarWallpaper.setMode(context, it) }
     if (mode == CarWallpaper.Mode.PHOTO) {
         SwitchRow(
-            "One photo for day and night",
-            if (same) "Turn this off to pick a second photo for when the car's screen is dark." else "The car switches photos with its light and dark mode.",
-            same,
-        ) { CarWallpaper.setSamePhoto(context, it) }
+            "Different photo at night",
+            if (same) "Turn this on to pick a second photo for when the car's screen is dark." else "The car switches photos with its light and dark mode.",
+            !same,
+        ) { CarWallpaper.setSamePhoto(context, !it) }
         PhotoPick(if (same) "Choose photo" else "Day photo", false, version)
         if (!same) PhotoPick("Night photo", true, version)
     } else {
@@ -415,51 +451,60 @@ private fun Ui.SoundCard() {
         Option(
             route == CarSettings.AudioRoute.SHIZUKU, "Through Gearslip with Shizuku",
             "No question each drive, and your map app's voice comes through too. The free Shizuku app has to be running.", tag = "Optional",
-        ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU) }
+        ) {
+            CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU)
+            // Ask Shizuku for its permission right here, then do the one-time steps, if it's running.
+            if (!ShizukuSetup.granted.value) ShizukuSetup.setUp()
+        }
         if (route == CarSettings.AudioRoute.SHIZUKU) ShizukuGrantButton(required = true)
     }
 }
 
 @Composable
 private fun Ui.CallsCard() {
-    Row(horizontalArrangement = Arrangement.spacedBy(cq(2f))) {
-        listOf("M", "JD", "K", "Al", "R").forEachIndexed { i, name ->
-            Box(
-                Modifier.size(cq(9.4f)).pop(entrance("calls$i", 150 + i * 100, 500)).clip(CircleShape).background(tone),
-                contentAlignment = Alignment.Center,
-            ) { Text(name, color = onTone, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.Bold)) }
-        }
-        Box(
-            Modifier.size(cq(9.4f)).border(BorderStroke(1.5.dp, c.outline), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.Add, null, tint = c.onVariant, modifier = Modifier.size(cq(4.6f))) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Favourites.load(context) }
+    val people by Favourites.list.collectAsState()
+    // Android's own contact picker hands over only the one contact chosen, so no permission is asked.
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        Favourites.addFromPicker(context, uri)
     }
-    Label("Add favourites", "You pick each number, so Gearslip never reads your contacts.") { Chip("Up to 8", tone, onTone) }
-}
-
-@Composable
-private fun Ui.PictureCard() {
-    val quality by CarSettings.videoQuality.collectAsState()
-    val adaptive by CarSettings.adaptiveVideoEnabled.collectAsState()
-    Label("Video quality", null)
-    Pills(
-        listOf(VideoQuality.LIGHT to "Light", VideoQuality.STANDARD to "Standard", VideoQuality.HIGH to "High"),
-        quality,
-    ) { CarSettings.setVideoQuality(it) }
-    Text(
-        when (quality) {
-            VideoQuality.LIGHT -> "720p at 30 fps with a lower bitrate. Kind to phones that run hot."
-            VideoQuality.STANDARD -> "The car's sharpest size, up to 1080p, at 60 fps over a cable."
-            VideoQuality.HIGH -> "The largest size the car offers, up to 4K, at 60 fps."
-        },
-        color = c.onVariant, style = TextStyle(fontSize = sp(3.15f), lineHeight = sp(4.3f)),
-    )
-    Rule()
-    Label(
-        "Change quality while driving",
-        "Lowers the picture when the car or its Wi-Fi can't keep up, and raises it again once it can. Applies on the next connection.",
-    ) { Chip("Experimental", tone, onTone) }
-    SwitchRow("Turn it on", null, adaptive) { CarSettings.setAdaptiveVideoEnabled(it) }
+    val add = {
+        runCatching {
+            pick.launch(android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+        }
+        Unit
+    }
+    val size = cq(11f)
+    if (people.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(cq(2.4f))) {
+            people.forEach { person ->
+                Column(Modifier.width(size + cq(4f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(cq(.8f))) {
+                    Box(Modifier.size(size).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) {
+                        Text(Favourites.initials(person.name), color = onTone, style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.Bold))
+                    }
+                    Text(
+                        person.name.ifBlank { person.number }, color = c.onVariant, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontSize = sp(2.8f)),
+                    )
+                }
+            }
+        }
+    }
+    if (people.size < Favourites.MAX) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(cq(3f))).clickable(onClick = add),
+            horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(size).border(BorderStroke(1.5.dp, c.outline), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Add, "Add a favourite", tint = c.primary, modifier = Modifier.size(cq(5f)))
+            }
+            Label("Add a favourite", "You pick each number, so Gearslip never reads your contacts. ${Favourites.MAX - people.size} spots left.")
+        }
+    } else {
+        Text("That's all eight. Change them later in the car settings.", color = c.onVariant, style = TextStyle(fontSize = sp(3.15f)))
+    }
 }
 
 @Composable
@@ -538,19 +583,19 @@ private fun Ui.WideBadge() {
 private fun Ui.FlatBadge() {
     val gear = remember { PathParser().parsePathString(GEAR_PATH).toPath().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd } }
     val w = cq(44f)
-    Box(Modifier.width(w).height(w * 20f / 147f).clip(RoundedCornerShape(w * 3f / 147f)), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.width(w).height(w * 20f / 140f).clip(RoundedCornerShape(w * 3f / 140f)), contentAlignment = Alignment.CenterStart) {
         Canvas(Modifier.fillMaxSize()) {
-            val k = size.width / 147f
-            drawRect(Color(0xFF131415), Offset.Zero, Size(88f * k, size.height))
-            drawRect(Color(0xFF8C1F1F), Offset(88f * k, 0f), Size(59f * k, size.height))
+            val k = size.width / 140f
+            drawRect(Color(0xFF131415), Offset.Zero, Size(85f * k, size.height))
+            drawRect(Color(0xFF8C1F1F), Offset(85f * k, 0f), Size(55f * k, size.height))
             translate(5f * k, 3.5f * k) {
                 scale(.228f * k, .228f * k, Offset.Zero) {
                     translate(-29.5f, -25.5f) { drawPath(gear, Color.White) }
                 }
             }
         }
-        Text("works with", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (22f / 147f)))
-        Text("Gearslip", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (94f / 147f)))
+        Text("works with", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (21f / 140f)))
+        Text("Gearslip", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (90f / 140f)))
     }
 }
 
@@ -598,7 +643,7 @@ private fun Ui.DevCard() {
             AGENT_PROMPT, color = c.onSurface,
             style = TextStyle(fontSize = sp(2.6f), lineHeight = sp(3.6f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
             modifier = Modifier.fillMaxWidth().height(cq(60f)).clip(RoundedCornerShape(cq(3f))).background(c.surface)
-                .verticalScroll(rememberScrollState()).padding(cq(2.4f)),
+                .let { m -> val s = rememberScrollState(); m.moreBelow(s).verticalScroll(s) }.padding(cq(2.4f)),
         )
         OutlineButton(if (copied) "Copied" else "Copy prompt") {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -622,8 +667,13 @@ private fun Ui.ThanksCard() {
 }
 
 @Composable
-private fun Ui.DoneCard() {
-    Label("What's new", "Every change in 0.5, and in each release before it.") { Chip("General", tone, onTone) }
+private fun Ui.DoneCard(onOpenWhatsNew: () -> Unit) {
+    ThanksCard()
+    Rule()
+    // Padded inside the rounded clip, so the words and chip never touch the edge.
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(cq(3f))).clickable(onClick = onOpenWhatsNew).padding(horizontal = cq(2.4f), vertical = cq(2f))) {
+        Label("What's new", "Every change in 0.5, and in each release before it.") { Chip("Open", tone, onTone) }
+    }
 }
 
 // The welcome page: a big spinning cookie, a tilted ticker, the version, and a burst of confetti.
@@ -665,7 +715,7 @@ private fun Ui.Welcome() {
                 modifier = Modifier.offset(x = -cq(1.5f)).pop(entrance(key, 250, 900)),
             )
             Text(
-                "alpha · your car, your rules", color = c.onTertiaryC,
+                "alpha", color = c.onTertiaryC,
                 style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(top = cq(3f)).up(entrance(key, 700), cq(7f))
                     .clip(CircleShape).background(c.tertiaryC).padding(horizontal = cq(4f), vertical = cq(1.8f)),

@@ -138,7 +138,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
                     Spacer(Modifier.height(24.dp))
-                    HomeAppSettings(onOpenCarGroup)
+                    HomeAppSettings(onOpenCarGroup, onOpenIntro)
                     Spacer(Modifier.height(24.dp))
                     SettingsSection(
                         stringResource(R.string.settings_support),

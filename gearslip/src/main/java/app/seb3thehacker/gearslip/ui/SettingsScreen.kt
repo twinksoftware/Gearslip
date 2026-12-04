@@ -92,7 +92,7 @@ import kotlinx.coroutines.withContext
  * updates sit in it, and the bigger pieces open a group screen of their own.
  */
 @Composable
-internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, onOpenIntro: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -108,6 +108,15 @@ internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                 Modifier.clickable { GearslipLinks.open(context, GearslipLinks.RELEASE_NOTES) },
                 subtitle = stringResource(R.string.settings_whats_new_sub, BuildConfig.VERSION_NAME),
                 icon = Icons.Filled.Star,
+                trailing = { Arrow() },
+            )
+            // The intro's card on Home can be hidden; this keeps a way back to it.
+            SettingsDivider()
+            SettingsRow(
+                stringResource(R.string.settings_intro),
+                Modifier.clickable(onClick = onOpenIntro),
+                subtitle = stringResource(R.string.settings_intro_sub),
+                icon = Icons.Filled.PlayArrow,
                 trailing = { Arrow() },
             )
             LanguageRow()

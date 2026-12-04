@@ -285,6 +285,8 @@
     <string name="home_intro_title">What\'s new in 0.5</string>
     <string name="home_intro_sub">A short tour of the changes, with the settings worth a look</string>
     <string name="home_intro_hide">Hide</string>
+    <string name="settings_intro">Welcome tour</string>
+    <string name="settings_intro_sub">Replay the walk through the new features and their settings</string>
     <string name="car_adaptive_video">Adaptive video quality</string>
     <string name="car_adaptive_video_note">Lowers the picture\'s quality when the car or its Wi-Fi can\'t keep up, and raises it again once it can. Applies on the next connection.</string>
     <string name="web_page_note">Shown by the Browser app in the car. Empty opens the start page with your bookmarks. Applies on the next connection.</string>

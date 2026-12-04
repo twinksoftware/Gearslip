@@ -144,6 +144,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onIndexChange = { introPage = it },
                     onDone = { screen = Screen.HOME },
                     onOpenCarGroup = { carGroup = it; carGroupFromIntro = true; screen = Screen.CAR_GROUP },
+                    // Closes the intro and lands on What's new; back goes to Home.
+                    onOpenWhatsNew = { backTo = Screen.HOME; screen = Screen.WHATS_NEW },
                 )
                 Screen.CAR_GROUP -> CarGroupScreen(
                     carGroup,
