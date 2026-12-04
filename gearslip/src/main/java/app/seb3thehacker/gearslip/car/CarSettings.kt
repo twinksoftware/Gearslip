@@ -12,8 +12,53 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class NightMode { AUTO, DAY, NIGHT }
 
-/** Distances and temperatures. [AUTO] goes by the phone's region. */
-enum class Units { AUTO, IMPERIAL, METRIC }
+/**
+ * Distances, speeds and temperatures. [AUTO] goes by the phone's region. [UK] is the British
+ * mix: miles and mph on the road, yards for the last stretch, but °C for the weather.
+ */
+enum class Units { AUTO, IMPERIAL, UK, METRIC }
+
+/** What each kind of reading is shown in, once [Units.AUTO] has been settled. */
+data class UnitSystem(
+    /** Miles and mph rather than km and km/h. */
+    val miles: Boolean,
+    /** Short distances in yards rather than feet. Only means anything with [miles]. */
+    val yards: Boolean,
+    val fahrenheit: Boolean,
+) {
+    companion object {
+        val METRIC = UnitSystem(miles = false, yards = false, fahrenheit = false)
+        val US = UnitSystem(miles = true, yards = false, fahrenheit = true)
+        val UK = UnitSystem(miles = true, yards = true, fahrenheit = false)
+
+        /** Countries that still drive in miles with feet and °F. */
+        private val US_REGIONS = setOf("US", "LR", "MM")
+
+        /** The UK and the Crown Dependencies: miles and yards on the road signs, °C on the forecast. */
+        private val UK_REGIONS = setOf("GB", "IM", "JE", "GG")
+
+        /**
+         * The units for a [country] (ISO 3166 code). [temperaturePref] is the locale's "mu"
+         * extension ("celsius", "fahrenhe"), which Android 14's regional preferences set when
+         * the user picks a temperature unit; it wins over the region's own habit.
+         */
+        fun forRegion(country: String, temperaturePref: String? = null): UnitSystem {
+            val base = when (country.uppercase()) {
+                in US_REGIONS -> US
+                in UK_REGIONS -> UK
+                else -> METRIC
+            }
+            return when (temperaturePref?.lowercase()) {
+                "celsius", "kelvin" -> base.copy(fahrenheit = false)
+                "fahrenhe" -> base.copy(fahrenheit = true)
+                else -> base
+            }
+        }
+
+        fun forLocale(locale: java.util.Locale): UnitSystem =
+            forRegion(locale.country, runCatching { locale.getUnicodeLocaleType("mu") }.getOrNull())
+    }
+}
 
 /** Where a new message shows: [NAV_BAR] turns the clock button into it, [CARD] floats a card top right. */
 
@@ -348,11 +393,12 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
 
 
 
-    /** Whether to show miles, feet and °F; [Units.AUTO] follows the countries that still use them. */
-    fun imperial(): Boolean = when (unitsFlow.value) {
-        Units.IMPERIAL -> true
-        Units.METRIC -> false
-        Units.AUTO -> java.util.Locale.getDefault().country in setOf("US", "LR", "MM")
+    /** The units to show things in; [Units.AUTO] follows the phone's region. */
+    fun unitSystem(): UnitSystem = when (unitsFlow.value) {
+        Units.IMPERIAL -> UnitSystem.US
+        Units.UK -> UnitSystem.UK
+        Units.METRIC -> UnitSystem.METRIC
+        Units.AUTO -> UnitSystem.forLocale(java.util.Locale.getDefault())
     }
 
     fun setUnits(units: Units) {

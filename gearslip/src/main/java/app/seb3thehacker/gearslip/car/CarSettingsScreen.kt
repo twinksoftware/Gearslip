@@ -148,7 +148,7 @@ fun CarSettingsScreen() {
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_units),
-                            listOf(Units.AUTO to stringResource(R.string.choice_auto), Units.IMPERIAL to stringResource(R.string.carset_imperial), Units.METRIC to stringResource(R.string.carset_metric)),
+                            listOf(Units.AUTO to stringResource(R.string.choice_auto), Units.IMPERIAL to stringResource(R.string.carset_imperial), Units.UK to stringResource(R.string.carset_uk), Units.METRIC to stringResource(R.string.carset_metric)),
                             units,
                         ) { CarSettings.setUnits(it) }
                     }
