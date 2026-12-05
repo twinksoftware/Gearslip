@@ -208,8 +208,6 @@
     <string name="car_right">Δεξιά</string>
     <string name="car_left">Αριστερά</string>
     <string name="car_autoplay">Αυτόματη αναπαραγωγή κατά τη σύνδεση</string>
-    <string name="car_more_lyrics">Πιο πολλές πηγές στίχων</string>
-    <string name="car_more_lyrics_note">Ζητά επίσης BetterLyrics και KuGou, που τότε παίρνουν το όνομα και τον καλλιτέχνη. Ανενεργό ζητά μόνο LRCLIB.</string>
     <string name="car_spoken_directions">Προφορικές οδηγίες</string>
     <string name="car_spoken_directions_note">Το απενεργοποιήστε αν η φωνή της εφαρμογής χάρτη σας παίζει ήδη στο αυτοκίνητο.</string>
     <string name="car_phone_speech">Χρήση αναγνώρισης ομιλίας του τηλεφώνου</string>
@@ -312,7 +310,6 @@
     <string name="update_dialog_status">Έκδοση %1$s. %2$s.</string>
 
     <!-- About and support -->
-    <string name="about_give_regularly">Κάντε δωρεές εβδομαδιαία ή μηνιαία</string>
     <string name="about_bmac_sub" formatted="false">Κάντε δωρεά μία φορά ή μηνιαία, με κάρτα</string>
     <string name="about_give_once">Κάντε δωρεά μία φορά</string>
     <string name="about_any_amount">Οποιοδήποτε ποσό, με κάρτα</string>
@@ -376,7 +373,6 @@
 
     <!-- Donate prompt -->
     <string name="donate_title">Χαιρόμαστε που λειτούργησε</string>
-    <string name="donate_liberapay">Υποστήριξη στο Liberapay</string>
     <string name="donate_bmac">Πάρε μου έναν καφέ</string>
     <string name="donate_card">Μια δωρεά με κάρτα</string>
 
@@ -393,8 +389,6 @@
     <string name="wireless_auto_off">Χωρίς αυτόματη σύνδεση</string>
     <string name="wireless_auto_turn_on">Αυτόματη σύνδεση</string>
     <string name="bluetooth_settings">Ρυθμίσεις Bluetooth</string>
-    <string name="Wifi_not_enabled">Ενεργοποιήστε το Wi-Fi για ασύρματη σύνδεση</string>
-    <string name="Wifi_off">Το Wi-Fi είναι απενεργοποιημένο</string>
 
     <!-- Voice models -->
     <string name="voice_live_title">Φωνή: ζωντανά λόγια</string>
@@ -455,8 +449,6 @@
     <string name="carset_fit">Προσαρμογή στην οθόνη</string>
     <string name="off">Ανενεργό</string>
     <string name="on">Ενεργό</string>
-    <string name="carset_lyrics_from">Στίχοι από</string>
-    <string name="carset_more_sources">Πιο πολλές πηγές</string>
     <string name="carset_hide">Απόκρυψη</string>
     <string name="carset_show">Εμφάνιση</string>
     <string name="carset_phone">Τηλέφωνο</string>
@@ -488,7 +480,6 @@
     <string name="carset_px">%1$dpx</string>
 
     <!-- Car media app -->
-    <string name="media_open_on_phone">Άνοιγμα στο τηλέφωνο</string>
     <string name="media_now_playing">Αναπαραγωγή τώρα</string>
     <string name="media_up_next">Επόμενο</string>
     <string name="media_browse">Περιήγηση</string>
