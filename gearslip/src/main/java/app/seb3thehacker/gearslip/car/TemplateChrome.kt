@@ -273,7 +273,7 @@ private fun NavigationBars(
                     }
                     estimate?.let {
                         ChromeSurface(Modifier.fillMaxWidth().padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
-                            TripRow(it, showStop = !template.actionStrip.hasStop(), Modifier.fillMaxWidth())
+                            TripRow(it, showStop = !template.actionStrip.hasStop(LocalContext.current), Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -597,12 +597,29 @@ private fun TripFigure(value: String, label: String?, color: Color, style: andro
 }
 
 /**
- * Whether the app shows buttons of its own over the drive. A nav app is expected to put its stop
- * among them, and actions carry nothing that says which one it is: an icon-only stop, as Vela's
- * is, looked like any other button, and the car showed two. Gearslip's own stop is for an app
- * that shows none.
+ * Whether one of the app's own buttons over the drive is its stop. Actions carry nothing that
+ * says which one ends the route, so it goes by look: a primary or red button (Vela's red "End"),
+ * a stop-like word in the title, or a close/stop icon. Counting any button as a
+ * stop hid Gearslip's X under Waze, whose buttons over the drive have no stop among them; a second
+ * X next to an app's unrecognised stop is the lesser harm than none at all.
  */
-private fun androidx.car.app.model.ActionStrip?.hasStop(): Boolean = this?.actions.orEmpty().isNotEmpty()
+private fun androidx.car.app.model.ActionStrip?.hasStop(context: android.content.Context): Boolean =
+    this?.actions.orEmpty().any { it.looksLikeStop(context) }
+
+private val STOP_WORDS = Regex("""\b(stop|end|exit|quit|cancel|close)\b""", RegexOption.IGNORE_CASE)
+private val STOP_ICON = Regex("""close|stop|cancel|exit|end_?nav|clear""", RegexOption.IGNORE_CASE)
+
+private fun androidx.car.app.model.Action.looksLikeStop(context: android.content.Context): Boolean {
+    if (flags and androidx.car.app.model.Action.FLAG_PRIMARY != 0) return true
+    if (backgroundColor?.type == androidx.car.app.model.CarColor.TYPE_RED) return true
+    if (STOP_WORDS.containsMatchIn(title?.toString().orEmpty())) return true
+    val icon = icon?.icon ?: return false
+    if (icon.type != androidx.core.graphics.drawable.IconCompat.TYPE_RESOURCE) return false
+    val name = runCatching {
+        context.packageManager.getResourcesForApplication(icon.resPackage).getResourceEntryName(icon.resId)
+    }.getOrNull() ?: return false
+    return STOP_ICON.containsMatchIn(name)
+}
 
 // --- map with a side pane ----------------------------------------------------------------------
 
