@@ -259,21 +259,30 @@ private fun NavigationBars(
                 // The turn at the top and the trip in a card of its own at the bottom, with the
                 // map showing between them. The trip is measured first, so the turn card shrinks
                 // (dropping parts, see NavigationCard) rather than run into it on a short screen.
-                // The column is as wide as the wider card's words need, between two thirds of the
-                // usual width and all of it, and both cards share that width so their edges line
-                // up. A short street name left half the turn card empty; the map gets it back.
+                // The turn card is as wide as its words need, between two thirds of the usual
+                // width and all of it: a short street name left half of it empty, and the map gets
+                // that back. The trip card keeps one width whatever it says, room for the longest
+                // drive, so it doesn't jump about as the minutes and the roads change.
+                val tripWidth = tripCardWidth().coerceAtMost(column - 24.dp)
                 Column(
                     Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-                        .widthIn(min = column * 2 / 3, max = column)
+                        .widthIn(max = column)
                         .fillMaxHeight().covers("nav-cards", cardEdge).padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
+                    // The narrower card lines up with the screen's edge, not out over the map.
+                    horizontalAlignment = if (atEnd) Alignment.End else Alignment.Start,
                 ) {
                     if (routing != null) {
-                        NavigationCard(routing, Modifier.fillMaxWidth().weight(1f, fill = false))
+                        NavigationCard(
+                            routing,
+                            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                .widthIn(min = column * 2 / 3 - 24.dp, max = column - 24.dp)
+                                .weight(1f, fill = false),
+                        )
                     }
                     estimate?.let {
-                        ChromeSurface(Modifier.fillMaxWidth().padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
-                            TripRow(it, showStop = !template.actionStrip.hasStop(LocalContext.current), Modifier.fillMaxWidth())
+                        ChromeSurface(Modifier.width(tripWidth).padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
+                            TripRow(it, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -520,11 +529,12 @@ private fun JunctionImage(icon: CarIcon, modifier: Modifier = Modifier) {
 /**
  * The trip along the bottom of the card: time left, coloured as the app colours it (by traffic,
  * in Vela), then the arrival and the distance, each with what it is under it. Gearslip's stop
- * button sits at the end unless the app shows its own ([hasStop]). It ends navigation the way
- * going Home does: the connection stays up and the app decides its own next screen.
+ * button always sits at the end, in the same place in every app, as Google Maps keeps its X on
+ * Android Auto's arrival bar; an app's own stop may show too. It ends navigation the way going
+ * Home does: the connection stays up and the app decides its own next screen.
  */
 @Composable
-private fun TripRow(estimate: TravelEstimate, showStop: Boolean, modifier: Modifier) {
+private fun TripRow(estimate: TravelEstimate, modifier: Modifier) {
     val connection = LocalCarAppConnection.current
     val scheme = MaterialTheme.colorScheme
     val time = remainingTime(estimate.remainingTimeSeconds)
@@ -542,17 +552,15 @@ private fun TripRow(estimate: TravelEstimate, showStop: Boolean, modifier: Modif
                 TripFigure(time, null, estimate.remainingTimeColor.color(dark, scheme.onSurface), ChromeType.headline, Modifier)
                 TripFigure(listOf(arrival, distance).filter { it.isNotEmpty() }.joinToString("  ·  "), null, scheme.onSurfaceVariant, ChromeType.body, Modifier, bold = false)
             }
-            if (showStop) {
-                GsIconButton(
-                    Icons.Filled.Close,
-                    stringResource(R.string.nav_stop),
-                    { connection.stopNavigating() },
-                    colors = GsColors(scheme.surfaceContainerHighest, scheme.onSurface),
-                    size = 46.dp,
-                    iconSize = 24.dp,
-                    shape = CircleShape,
-                )
-            }
+            GsIconButton(
+                Icons.Filled.Close,
+                stringResource(R.string.nav_stop),
+                { connection.stopNavigating() },
+                colors = GsColors(scheme.surfaceContainerHighest, scheme.onSurface),
+                size = 46.dp,
+                iconSize = 24.dp,
+                shape = CircleShape,
+            )
         }
         if (trip.isNotEmpty()) {
             Text(
@@ -564,6 +572,23 @@ private fun TripRow(estimate: TravelEstimate, showStop: Boolean, modifier: Modif
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * The trip card's one width: the longest time left ("88 hr 59 min") or arrival line it can
+ * show, its padding, and the stop button, whether or not the button shows this time.
+ */
+@Composable
+private fun tripCardWidth(): androidx.compose.ui.unit.Dp {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val headline = ChromeType.headline.copy(fontWeight = FontWeight.Bold)
+    val body = ChromeType.body
+    return androidx.compose.runtime.remember(headline, body, density) {
+        val time = measurer.measure(remainingTime(88 * 3600L + 59 * 60L), headline).size.width
+        val line = measurer.measure("12:59 PM  ·  888 km", body).size.width
+        with(density) { maxOf(time, line).toDp() } + 18.dp + 12.dp + 12.dp + 46.dp
     }
 }
 
@@ -595,31 +620,6 @@ private fun TripFigure(value: String, label: String?, color: Color, style: andro
             )
         }
     }
-}
-
-/**
- * Whether one of the app's own buttons over the drive is its stop. Actions carry nothing that
- * says which one ends the route, so it goes by look: a primary or red button (Vela's red "End"),
- * a stop-like word in the title, or a close/stop icon. Counting any button as a
- * stop hid Gearslip's X under Waze, whose buttons over the drive have no stop among them; a second
- * X next to an app's unrecognised stop is the lesser harm than none at all.
- */
-private fun androidx.car.app.model.ActionStrip?.hasStop(context: android.content.Context): Boolean =
-    this?.actions.orEmpty().any { it.looksLikeStop(context) }
-
-private val STOP_WORDS = Regex("""\b(stop|end|exit|quit|cancel|close)\b""", RegexOption.IGNORE_CASE)
-private val STOP_ICON = Regex("""close|stop|cancel|exit|end_?nav|clear""", RegexOption.IGNORE_CASE)
-
-private fun androidx.car.app.model.Action.looksLikeStop(context: android.content.Context): Boolean {
-    if (flags and androidx.car.app.model.Action.FLAG_PRIMARY != 0) return true
-    if (backgroundColor?.type == androidx.car.app.model.CarColor.TYPE_RED) return true
-    if (STOP_WORDS.containsMatchIn(title?.toString().orEmpty())) return true
-    val icon = icon?.icon ?: return false
-    if (icon.type != androidx.core.graphics.drawable.IconCompat.TYPE_RESOURCE) return false
-    val name = runCatching {
-        context.packageManager.getResourcesForApplication(icon.resPackage).getResourceEntryName(icon.resId)
-    }.getOrNull() ?: return false
-    return STOP_ICON.containsMatchIn(name)
 }
 
 // --- map with a side pane ----------------------------------------------------------------------
