@@ -21,21 +21,22 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * -1 for a turn to the left, 1 to the right, 0 for straight on or a turn with no plain side
- * (a roundabout, arriving), from the same reading of the manoeuvre the turn card's arrow uses.
+ * -1 for a turn to the left, 1 to the right, 0 for anything that isn't a real turn: straight on,
+ * a slight turn, keeping to one side at a fork, a merge, a roundabout, or arriving. Read from the
+ * same angle the turn card's arrow uses; only a turn of 90 degrees or more counts.
  */
 internal fun turnSide(type: Int?): Int {
     val angle = turnAngle(type ?: return 0) ?: return 0
     return when {
-        angle < 0f -> -1
-        angle > 0f -> 1
+        angle <= -90f -> -1
+        angle >= 90f -> 1
         else -> 0
     }
 }
 
 /** Which side glows and how brightly, 0 to 1: brighter in steps as the turn comes closer. */
 private fun turnCue(): Pair<Int, Float>? {
-    val turn = NavTurn.current() ?: return null
+    val turn = NavTurn.current(routeOnly = true) ?: return null
     if (turn.rerouting) return null
     val side = turnSide(turn.step.maneuver?.type)
     if (side == 0) return null

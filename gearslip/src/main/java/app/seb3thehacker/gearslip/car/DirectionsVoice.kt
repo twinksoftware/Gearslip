@@ -217,11 +217,13 @@ object DirectionsVoice {
             return
         }
         // The side chime has its own switch, and plays whoever speaks the turn, or nobody.
-        if (CarSettings.turnChime.value && !turn.rerouting) {
-            val side = turnSide(turn.step.maneuver?.type)
-            val m = turn.distance?.let(NavTurn::toMeters)
-            val near = (turn.seconds != null && turn.seconds <= NEAR_SECONDS) || (m != null && m <= NEAR_METERS)
-            val key = "${turn.step.road.text()}|${turn.step.maneuver?.type}"
+        // Only for a route that's running, as the edge glow: a leftover routing card doesn't chime.
+        val routed = if (CarSettings.turnChime.value) NavTurn.current(routeOnly = true) else null
+        if (routed != null && !routed.rerouting) {
+            val side = turnSide(routed.step.maneuver?.type)
+            val m = routed.distance?.let(NavTurn::toMeters)
+            val near = (routed.seconds != null && routed.seconds <= NEAR_SECONDS) || (m != null && m <= NEAR_METERS)
+            val key = "${routed.step.road.text()}|${routed.step.maneuver?.type}"
             if (side != 0 && near && key != chimedKey) {
                 chimedKey = key
                 turnChime(side)

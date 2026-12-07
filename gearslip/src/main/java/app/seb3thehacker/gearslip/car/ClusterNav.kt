@@ -198,10 +198,14 @@ class ClusterNav(
 /** One turn as the car wants it, from whichever source the map app fills. */
 internal class NavTurn(val step: Step, val distance: Distance?, val seconds: Long?, val rerouting: Boolean) {
     companion object {
-        /** The map app's next turn: from its trip (what clusters get), or its routing card. */
-        fun current(): NavTurn? {
+        /**
+         * The map app's next turn: from its trip (what clusters get), or its routing card. With
+         * [routeOnly], a map in the car that hasn't said a route is running gives none, so a
+         * routing card left over from an ended route isn't taken for a turn ahead.
+         */
+        fun current(routeOnly: Boolean = false): NavTurn? {
             val nav = CarServices.navOrNull() ?: return null
-            hosted(nav)?.let { return it }
+            if (!routeOnly || nav.navigating) hosted(nav)?.let { return it }
             // Google Maps or Waze guiding on the phone, when no map in the car is.
             val phone = PhoneNavigation.turn.value ?: return null
             val step = Step.Builder(phone.road).setManeuver(Maneuver.Builder(phone.maneuver).build()).build()
