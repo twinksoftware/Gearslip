@@ -399,7 +399,9 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
             androidx.compose.material3.LocalContentColor provides scheme.onPrimaryContainer,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CarGlyph(step.maneuver?.icon, Modifier.size(52.dp))
+                // As tall as the distance and the road beside it: apps draw thin arrows with room
+                // around them, and at 52 dp Vela's arrowhead was hard to make out.
+                CarGlyph(step.maneuver?.icon, Modifier.size(72.dp))
                 Spacer(Modifier.width(14.dp))
                 Column {
                     val distance = info.currentDistance.display()
@@ -451,7 +453,8 @@ private fun NextTurn(next: Step, modifier: Modifier) {
             maxLines = 1,
         )
         Spacer(Modifier.width(10.dp))
-        CarGlyph(next.maneuver?.icon, Modifier.size(30.dp))
+        // Its old size: smaller, the arrowhead was lost.
+        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp))
         val text = next.road.text().ifEmpty { next.cue.text() }
         if (text.isNotEmpty()) {
             Spacer(Modifier.width(10.dp))
