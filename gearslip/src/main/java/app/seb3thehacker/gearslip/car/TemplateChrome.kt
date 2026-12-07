@@ -425,8 +425,8 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
 }
 
 /**
- * The turn after this one on a single line, as Android Auto shows it: "Then", its arrow and the
- * road. The arrow keeps the size it needs to read at a glance; the words give way first.
+ * The turn after this one, as Android Auto shows it: "Then", its arrow and the road, on one line
+ * when the road fits and wrapping to a second rather than cutting the name short.
  */
 @Composable
 private fun NextTurn(next: Step, modifier: Modifier) {
@@ -449,7 +449,7 @@ private fun NextTurn(next: Step, modifier: Modifier) {
             Text(
                 text,
                 style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -471,10 +471,10 @@ private fun FitColumn(
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
         val ranks = measurables.map { it.layoutId as? Int ?: 0 }
-        // The tab is only as wide as it needs, and never as wide as the card, so it reads as a tab.
-        // Unbounded while the column asks how wide its words want to be; 80% of that overflows.
+        // The tab is only as wide as its words need, up to the card's width. Capped at 80% to look
+        // like a tab, it cut the next road to "Longf…" on a card sized for a short street.
         val bounded = constraints.hasBoundedWidth
-        val tabMax = if (bounded) (constraints.maxWidth * 0.8f).toInt() else constraints.maxWidth
+        val tabMax = constraints.maxWidth
         val parts = measurables.mapIndexed { i, m ->
             m.measure(if (ranks[i] == tabId) loose.copy(minWidth = 0, maxWidth = tabMax) else loose)
         }
