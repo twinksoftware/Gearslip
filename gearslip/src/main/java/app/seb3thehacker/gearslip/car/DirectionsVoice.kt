@@ -216,6 +216,7 @@ object DirectionsVoice {
             turnKey = null
             return
         }
+        logLanes(turn.step)
         // The side chime has its own switch, and plays whoever speaks the turn, or nobody.
         // Only for a route that's running, as the edge glow: a leftover routing card doesn't chime.
         val routed = if (CarSettings.turnChime.value) NavTurn.current(routeOnly = true) else null
@@ -414,6 +415,24 @@ object DirectionsVoice {
             }.onFailure { GearslipLog.w("guidance: could not play the chime: ${it.message}") }
         }
         return true
+    }
+
+    /** The lanes last written to the log, so each set is written once. */
+    private var loggedLanes: String? = null
+
+    /**
+     * The lanes as the map app sends them, left to right, each direction's shape with a * on the
+     * ones it says to use: a log then shows whether a lane the card lights was the app's choice
+     * (issue #172, where the card said "Any lane" for a left turn).
+     */
+    private fun logLanes(step: androidx.car.app.navigation.model.Step) {
+        val lanes = step.lanes.orEmpty()
+        val text = if (lanes.isEmpty()) "" else lanes.joinToString(" ") { lane ->
+            lane.directions.orEmpty().joinToString(",", "[", "]") { d -> "${d.shape}${if (d.isRecommended) "*" else ""}" }
+        }
+        if (text == loggedLanes) return
+        loggedLanes = text
+        if (text.isNotEmpty()) GearslipLog.i("guidance: lanes $text (shape per LaneDirection, * = use)")
     }
 
     /** The turn the side chime last played for, so each turn chimes once. */
