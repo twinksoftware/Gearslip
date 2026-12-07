@@ -289,9 +289,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setAudioRoute(route: AudioRoute) {
         applyRoute(route)
         // Chosen with a car connected: that car keeps this choice for next time.
-        currentCar?.let { key ->
+        val key = currentCar
+        if (key != null) {
             val routes = carRoutes() + (key to route.name)
             AppSettings.putString(app, KEY_CAR_ROUTES, routes.entries.joinToString(",") { "${it.key}=${it.value}" })
+        } else if (carRoutes().isNotEmpty()) {
+            // Chosen with no car: it's for every car. A choice a car saved on an earlier drive
+            // would otherwise come back at connect, and Bluetooth picked at home went on sharing
+            // the screen in the car.
+            AppSettings.putString(app, KEY_CAR_ROUTES, "")
+            GearslipLog.i("audio: ${route.name.lowercase()} chosen with no car connected - every car's own choice forgotten")
         }
     }
 
