@@ -297,6 +297,8 @@ private fun NavigationBars(
                 Modifier.padding(12.dp),
                 mapActionsModifier = Modifier.covers("nav-buttons", buttonEdge),
                 alignment = if (atEnd) Alignment.Start else Alignment.End,
+                // Gearslip's X on the trip card ends the route; the app's own would be a second one.
+                hideStop = estimate != null,
             )
         }
         Row(Modifier.fillMaxSize()) {
@@ -488,7 +490,7 @@ private fun TurnGlyph(maneuver: androidx.car.app.navigation.model.Maneuver?, siz
 }
 
 /** Where the turn goes, in degrees from straight ahead, right positive; ±180 is a U-turn. Null: no plain direction. */
-private fun turnAngle(type: Int): Float? {
+internal fun turnAngle(type: Int): Float? {
     return when (type) {
         Maneuver.TYPE_STRAIGHT, Maneuver.TYPE_DEPART, Maneuver.TYPE_NAME_CHANGE -> 0f
         Maneuver.TYPE_KEEP_LEFT, Maneuver.TYPE_TURN_SLIGHT_LEFT, Maneuver.TYPE_ON_RAMP_SLIGHT_LEFT, Maneuver.TYPE_OFF_RAMP_SLIGHT_LEFT,

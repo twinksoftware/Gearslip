@@ -242,9 +242,12 @@ internal fun RightEdgeControls(
     mapActionsModifier: Modifier = Modifier,
     /** End normally; Start when the app's cards have moved to the far edge and these to the near one. */
     alignment: Alignment.Horizontal = Alignment.End,
+    /** Leaves out the app's own button that ends the route, for when Gearslip shows its own. */
+    hideStop: Boolean = false,
 ) {
     val connection = LocalCarAppConnection.current
-    val actions = actionStrip?.actions.orEmpty().filter { it.isDrawable() }
+    val context = LocalContext.current
+    val actions = actionStrip?.actions.orEmpty().filter { it.isDrawable() && !(hideStop && it.looksLikeStop(context)) }
     val mapActions = mapActionStrip?.actions.orEmpty().filter { it.isDrawable() }
     if (actions.isEmpty() && mapActions.isEmpty()) return
     // A template that stops offering Pan must not leave the screen stuck in pan mode.
@@ -634,3 +637,23 @@ private fun androidx.compose.ui.graphics.ImageBitmap.isPlainWhite(): Boolean {
 
 internal val ICON_BUTTON_SIZE = 54.dp
 private val ICON_BUTTON_GLYPH = 30.dp
+
+/**
+ * Whether one of the app's own buttons over the drive ends the route. Actions carry nothing that
+ * says so, so it goes by look: a red button (Vela's), a stop-like word in its title, or a close or
+ * stop icon. Only a clear match counts: hiding any other button would take away something the app
+ * needs, and a second X is the lesser harm.
+ */
+internal fun androidx.car.app.model.Action.looksLikeStop(context: android.content.Context): Boolean {
+    if (backgroundColor?.type == androidx.car.app.model.CarColor.TYPE_RED) return true
+    if (STOP_WORDS.containsMatchIn(title?.toString().orEmpty())) return true
+    val icon = icon?.icon ?: return false
+    if (icon.type != IconCompat.TYPE_RESOURCE) return false
+    val name = runCatching {
+        context.packageManager.getResourcesForApplication(icon.resPackage).getResourceEntryName(icon.resId)
+    }.getOrNull() ?: return false
+    return STOP_ICON.containsMatchIn(name)
+}
+
+private val STOP_WORDS = Regex("""\b(stop|end|exit|quit|cancel)\b""", RegexOption.IGNORE_CASE)
+private val STOP_ICON = Regex("""close|stop|cancel|exit|end_?nav""", RegexOption.IGNORE_CASE)

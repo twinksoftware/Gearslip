@@ -854,6 +854,10 @@
     <!-- Car app navigation -->
     <string name="nav_finding_route">Finding a route…</string>
     <string name="nav_then">Then</string>
+    <string name="car_turn_glow">Glow on the turn\'s side</string>
+    <string name="car_turn_glow_note">The edge of the screen on the side you turn to lights up as the turn comes, brighter the closer it is.</string>
+    <string name="car_turn_chime">Chime from the turn\'s side</string>
+    <string name="car_turn_chime_note">A short chime just before each turn, from the speakers on that side. Cars that play in mono hear it rise for right and fall for left.</string>
     <string name="nav_stop">Stop navigating</string>
     <string name="nav_finding_routes">Finding routes…</string>
 

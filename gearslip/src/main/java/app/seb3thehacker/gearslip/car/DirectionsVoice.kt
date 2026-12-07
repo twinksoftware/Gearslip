@@ -216,6 +216,17 @@ object DirectionsVoice {
             turnKey = null
             return
         }
+        // The side chime has its own switch, and plays whoever speaks the turn, or nobody.
+        if (CarSettings.turnChime.value && !turn.rerouting) {
+            val side = turnSide(turn.step.maneuver?.type)
+            val m = turn.distance?.let(NavTurn::toMeters)
+            val near = (turn.seconds != null && turn.seconds <= NEAR_SECONDS) || (m != null && m <= NEAR_METERS)
+            val key = "${turn.step.road.text()}|${turn.step.maneuver?.type}"
+            if (side != 0 && near && key != chimedKey) {
+                chimedKey = key
+                turnChime(side)
+            }
+        }
         if (!CarSettings.speakDirections.value) return quiet("Spoken directions is off in the car's Settings")
         if (appVoiceHeard) return quiet("the map app speaks its own directions")
         if (turn.rerouting) return quiet("the map app is rerouting")
@@ -401,6 +412,61 @@ object DirectionsVoice {
             }.onFailure { GearslipLog.w("guidance: could not play the chime: ${it.message}") }
         }
         return true
+    }
+
+    /** The turn the side chime last played for, so each turn chimes once. */
+    private var chimedKey: String? = null
+
+    /**
+     * Just before a turn, a two-note chime that says which way without words. Over the car's
+     * stereo music channel it comes from that side's speakers; on a mono channel (the
+     * directions channel nearly always is) it rises for right and falls for left.
+     */
+    private fun turnChime(side: Int) {
+        speaker.execute {
+            runCatching {
+                val music = musicSink()
+                if (music != null && music.channels == 2) {
+                    GearslipLog.i("guidance: turn chime from the ${if (side < 0) "left" else "right"}")
+                    speakOverMusic(music, chimePcm(music.sampleRate, 2, side))
+                    return@runCatching
+                }
+                val sink = link ?: return@runCatching
+                val pcm = chimePcm(16_000, 1, side)
+                val samples = ShortArray(pcm.size / 2) { i -> ((pcm[2 * i].toInt() and 0xFF) or (pcm[2 * i + 1].toInt() shl 8)).toShort() }
+                speakWav(sink, Wav.Pcm(samples, 16_000, 1), "the turn chime (${if (side < 0) "falling" else "rising"})")
+            }.onFailure { GearslipLog.w("guidance: could not play the turn chime: ${it.message}") }
+        }
+    }
+
+    /**
+     * Two short notes, rising for right and falling for left, then a little silence. In stereo
+     * the turn's side gets them at full level and the other side faintly, so the sound comes
+     * from where the car is going rather than from one speaker alone.
+     */
+    private fun chimePcm(rate: Int, channels: Int, side: Int): ByteArray {
+        val note = rate * 120 / 1000
+        val (first, second) = if (side > 0) 660.0 to 990.0 else 990.0 to 660.0
+        val frames = note * 2 + rate / 10
+        val out = ByteBuffer.allocate(frames * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until frames) {
+            val v = if (i >= note * 2) 0.0 else {
+                val pos = i % note
+                val f = if (i < note) first else second
+                // A quick fade in and a longer one out, so each note starts and ends without a click.
+                val env = minOf(pos / (rate * 0.008), 1.0) * (1.0 - 0.7 * pos / note)
+                kotlin.math.sin(2 * Math.PI * f * i / rate) * 9_000 * env
+            }
+            if (channels == 1) {
+                out.putShort(v.roundToInt().toShort())
+            } else {
+                val left = if (side < 0) 1.0 else 0.15
+                val right = if (side > 0) 1.0 else 0.15
+                out.putShort((v * left).roundToInt().toShort())
+                out.putShort((v * right).roundToInt().toShort())
+            }
+        }
+        return out.array()
     }
 
     private fun speakWav(sink: AudioLink, wav: Wav.Pcm, what: String) {

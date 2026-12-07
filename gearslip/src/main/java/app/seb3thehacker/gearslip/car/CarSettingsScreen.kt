@@ -64,6 +64,8 @@ fun CarSettingsScreen() {
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
     val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
+    val turnGlow by CarSettings.turnGlow.collectAsState()
+    val turnChime by CarSettings.turnChime.collectAsState()
     val directionsOverMusic by CarSettings.directionsOverMusic.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
     val locationWarning by CarSettings.locationWarning.collectAsState()
@@ -229,6 +231,12 @@ fun CarSettingsScreen() {
                     }
                     if (speakDirections) item {
                         SwitchRow(stringResource(R.string.car_directions_over_music), stringResource(R.string.car_directions_over_music_note), directionsOverMusic) { CarSettings.setDirectionsOverMusic(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_turn_chime), stringResource(R.string.car_turn_chime_note), turnChime) { CarSettings.setTurnChime(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_turn_glow), stringResource(R.string.car_turn_glow_note), turnGlow) { CarSettings.setTurnGlow(it) }
                     }
                 }
                 3 -> {
