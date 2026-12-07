@@ -32,8 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -71,17 +69,17 @@ import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
 
-/** What "Calls, map and music" asks for: the phone, contacts, location, the car's Bluetooth and the microphone. */
-private val BASICS = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
+/** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
+private val CALLS = arrayOf(
     Manifest.permission.READ_PHONE_STATE,
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.ANSWER_PHONE_CALLS,
     Manifest.permission.CALL_PHONE,
     Manifest.permission.BLUETOOTH_CONNECT,
-    Manifest.permission.RECORD_AUDIO,
 )
+private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+private val MIC = arrayOf(Manifest.permission.RECORD_AUDIO)
 
 private fun allowed(context: Context, vararg permissions: String) =
     permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -91,11 +89,11 @@ private fun activeAndroidAuto(context: Context): String? =
     AndroidAuto.installedPackage(context)?.takeIf { AndroidAuto.isActive(context, it) }
 
 /** The steps a first drive needs, in the order the footer's button works through them. */
-private enum class Needed { CERT, ANDROID_AUTO, BASICS }
+private enum class Needed { CERT, ANDROID_AUTO, CALLS, LOCATION }
 
 /**
  * First-run setup on one page: a checklist with the steps a first drive needs at the top, the
- * extras folded under More, and a footer whose button always does the next step. Each step checks
+ * optional extras below them, and a footer whose button always does the next step. Each step checks
  * itself again whenever the app comes back to the front, so a permission granted in Android's own
  * settings ticks off here too.
  */
@@ -124,11 +122,15 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     // Re-read on each tick; the reads are cheap system lookups.
     val hasCert = remember(tick) { CertProvider.hasAnyCert(context) }
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
-    val basics = remember(tick) { allowed(context, *BASICS) }
+    val calls = remember(tick) { allowed(context, *CALLS) }
+    val location = remember(tick) { allowed(context, *LOCATION) }
+    val mic = remember(tick) { allowed(context, *MIC) }
+    // The microphone is only for voice and music through Gearslip, so it isn't counted here.
     val needed = buildList {
         if (!hasCert) add(Needed.CERT)
         if (androidAuto != null) add(Needed.ANDROID_AUTO)
-        if (!basics) add(Needed.BASICS)
+        if (!calls) add(Needed.CALLS)
+        if (!location) add(Needed.LOCATION)
     }
     val next = needed.firstOrNull()
 
@@ -138,7 +140,8 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         }
         Unit
     }
-    val askBasics = { permissionAsk.launch(BASICS) }
+    val askCalls = { permissionAsk.launch(CALLS) }
+    val askLocation = { permissionAsk.launch(LOCATION) }
 
     fun finish() {
         AppSettings.setSeenPermissionsSetup(context)
@@ -176,11 +179,25 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
 
             GroupLabel(c, stringResource(R.string.setup_for_drive))
             Step(
-                c, done = basics, current = next == Needed.BASICS,
-                title = stringResource(R.string.setup_basics_title),
+                c, done = calls, current = next == Needed.CALLS,
+                title = stringResource(R.string.guide_calls_title).removeSuffix("."),
                 doneLine = stringResource(R.string.setup_allowed),
-                body = stringResource(R.string.setup_basics_body),
-                action = stringResource(R.string.guide_allow) to askBasics,
+                body = stringResource(R.string.guide_calls_body),
+                action = stringResource(R.string.guide_allow) to askCalls,
+            )
+            Step(
+                c, done = location, current = next == Needed.LOCATION,
+                title = stringResource(R.string.guide_location_title).removeSuffix("."),
+                doneLine = stringResource(R.string.setup_allowed),
+                body = stringResource(R.string.guide_location_body),
+                action = stringResource(R.string.guide_allow) to askLocation,
+            )
+            Step(
+                c, done = mic, current = false,
+                title = stringResource(R.string.guide_mic_title).removeSuffix("."),
+                doneLine = stringResource(R.string.setup_allowed),
+                body = stringResource(R.string.guide_mic_body),
+                action = stringResource(R.string.guide_allow) to { permissionAsk.launch(MIC) },
             )
             Step(
                 c, done = CarSettings.pipeAudioChosen, current = false,
@@ -204,7 +221,8 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             val (label, act) = when (next) {
                 Needed.CERT -> stringResource(R.string.setup_cert_action) to onOpenCertSetup
                 Needed.ANDROID_AUTO -> stringResource(R.string.guide_open_android_auto) to openAndroidAuto
-                Needed.BASICS -> stringResource(R.string.setup_basics_action) to askBasics
+                Needed.CALLS -> stringResource(R.string.setup_calls_action) to askCalls
+                Needed.LOCATION -> stringResource(R.string.setup_location_action) to askLocation
                 null -> stringResource(R.string.guide_done) to ::finish
             }
             Box(
@@ -222,14 +240,13 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     }
 }
 
-/** The extras: each works later too, so they start folded away. */
+/** The extras, under their own heading: each works later too, so none is counted as left to do. */
 @Composable
 private fun MoreSteps(
     c: IntroColors, tick: Int, usbAudio: Boolean,
     onRequestCallScreening: () -> Unit, ask: (Array<String>) -> Unit,
 ) {
     val context = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(false) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
     val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
@@ -238,17 +255,9 @@ private fun MoreSteps(
     val projectMedia = remember(tick) { hasProjectMediaOp(context) }
     val readable = remember(tick) { allowed(context, Manifest.permission.WRITE_SECURE_SETTINGS) }
     val usage = remember(tick) { UsageStats.asked(context) }
-    val count = 6 + if (usbAudio) 2 else 0
 
-    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { open = !open }.padding(vertical = 10.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.setup_more, count), color = c.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = c.primary)
-        }
-        if (!open) return@Column
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GroupLabel(c, stringResource(R.string.setup_extras))
         Text(stringResource(R.string.setup_more_note), color = c.onVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
         val done = stringResource(R.string.setup_done)
         Step(
