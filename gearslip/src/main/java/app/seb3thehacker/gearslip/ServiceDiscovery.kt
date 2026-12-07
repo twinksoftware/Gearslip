@@ -64,7 +64,9 @@ object ServiceDiscovery {
         }
 
         /** The margins as the strips of the frame the car UI keeps clear. */
-        fun marginInsets(): Insets = displayInsets ?: Insets(
+        fun marginInsets(): Insets = displayInsets
+            // A car that sends the field with every side 0 still means the plain margins, if any.
+            ?.takeIf { it.top > 0 || it.bottom > 0 || it.left > 0 || it.right > 0 } ?: Insets(
             top = heightMargin / 2, bottom = heightMargin - heightMargin / 2,
             left = widthMargin / 2, right = widthMargin - widthMargin / 2,
         )
