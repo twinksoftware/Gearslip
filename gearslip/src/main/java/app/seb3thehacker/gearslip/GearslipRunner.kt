@@ -838,7 +838,7 @@ class GearslipRunner(
         openChannel(channel)
     }
 
-    /** The turn card on the instrument cluster, for a car with a cluster screen: off by default. */
+    /** The turn card on the instrument cluster, for a car with a cluster screen: on by default. */
     private fun startClusterVideo(serviceDiscoveryResponse: ByteArray) {
         val sink = ServiceDiscovery.findClusterVideoService(serviceDiscoveryResponse) ?: return
         log.i("cluster video sink: channel=${sink.serviceId} display=${sink.displayId} type=${sink.displayType}")

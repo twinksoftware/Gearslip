@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   -> VideoFocusRequest      <- VideoFocusNotification { projected }
  *   -> Start, CodecConfig, Data...   <- Ack
  *
- * No touch: a cluster has none. Experimental, behind [car.CarSettings.clusterVideoEnabled].
+ * No touch: a cluster has none. On by default, behind [car.CarSettings.clusterVideoEnabled].
  *
  * Gearslip holds the cluster only while there's a route, as the card has nothing else to show.
  * Otherwise the car keeps its own picture there: an Audi's virtual cockpit went black instead of
