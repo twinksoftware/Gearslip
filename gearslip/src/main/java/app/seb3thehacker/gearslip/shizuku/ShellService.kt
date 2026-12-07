@@ -108,7 +108,8 @@ class ShellService() : IShellService.Stub() {
     @SuppressLint("MissingPermission", "WrongConstant")
     override fun startAudio(sampleRate: Int, channels: Int): ParcelFileDescriptor? {
         stopAudio()
-        val base = context ?: return null
+        audioError = null
+        val base = context ?: return null.also { audioError = "the shell service has no context" }
         return runCatching {
             val mask = if (channels == 1) AudioFormat.CHANNEL_IN_MONO else AudioFormat.CHANNEL_IN_STEREO
             val format = AudioFormat.Builder()
@@ -146,10 +147,16 @@ class ShellService() : IShellService.Stub() {
             read
         }.getOrElse {
             System.err.println("gearslip shell: startAudio failed: $it")
+            // The app's log can't see the shell's stderr: keep the reason for it to ask.
+            audioError = it.toString()
             stopAudio()
             null
         }
     }
+
+    @Volatile private var audioError: String? = null
+
+    override fun audioError(): String? = audioError
 
     override fun stopAudio() {
         val r = record ?: return

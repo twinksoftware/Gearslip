@@ -33,4 +33,7 @@ interface IShellService {
     ParcelFileDescriptor startAudio(int sampleRate, int channels) = 8;
 
     void stopAudio() = 9;
+
+    // Why the last startAudio returned null, or null when it didn't.
+    String audioError() = 10;
 }

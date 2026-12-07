@@ -43,11 +43,16 @@ internal object ShellAudio {
         val rate = CarAudio.sampleRate
         val channels = CarAudio.channels
         ShellBridge.call { shell ->
-            val pipe = runCatching { shell.startAudio(rate, channels) }.getOrNull()
+            val started = runCatching { shell.startAudio(rate, channels) }
+            val pipe = started.getOrNull()
             if (pipe == null || !reading) {
                 pipe?.close()
                 if (reading) {
-                    log.w("Shizuku couldn't record the phone's sound - asking for the usual capture instead")
+                    // A Pixel 8 Pro on Android 17 failed here every drive, and the log never said why.
+                    val why = started.exceptionOrNull()?.toString()
+                        ?: runCatching { shell.audioError() }.getOrElse { "can't ask the shell: $it" }
+                        ?: "no reason given"
+                    log.w("Shizuku couldn't record the phone's sound ($why) - asking for the usual capture instead")
                     stop()
                     main.post(onFailed)
                 }
