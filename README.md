@@ -2,11 +2,8 @@
 
 # Gearslip
 
-An Android Auto alternative built for everyone.
-
-**Why "Gearslip"?** The Android Auto app's package name is
-`com.google.android.projection.gearhead`. Gearslip keeps the gear and adds slip, for slipping
-into a spot only Google's own app was meant to fill.
+Gearslip is an Android app that puts your phone's maps, music, calls, and messages on your
+car's screen, in place of Android Auto. An Android Auto alternative built for everyone.
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/twinksoftware/gearslip)
 
@@ -225,6 +222,10 @@ of Google's Android Auto code.
 Gearslip ships without a certificate. On first launch you choose where yours comes from:
 download the one the aasdk project publishes, or import a file of your own. The
 certificate stays on your phone. Gearslip never uploads, backs up, or logs it.
+
+**Why "Gearslip"?** The Android Auto app's package name is
+`com.google.android.projection.gearhead`. Gearslip keeps the gear and adds slip, for slipping
+into a spot only Google's own app was meant to fill.
 
 ## Trademarks
 
