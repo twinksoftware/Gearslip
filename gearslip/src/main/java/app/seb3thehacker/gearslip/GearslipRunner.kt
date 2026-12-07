@@ -775,6 +775,9 @@ class GearslipRunner(
             // Many cars switch their source to Android Auto the moment this channel opens, which
             // cut off music the driver chose to play over Bluetooth. Open it only if they switch.
             log.i("music goes over Bluetooth: the media channel stays closed, so the car keeps its own source")
+            app.seb3thehacker.gearslip.car.CarEnvironment.appContext?.let {
+                app.seb3thehacker.gearslip.audio.AudioCaptureService.restoreSpeakerIfLeftMuted(it)
+            }
             CarAudio.openSink = {
                 CarAudio.openSink = null
                 openChannel(media.serviceId)
