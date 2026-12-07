@@ -103,13 +103,19 @@ object DirectionsVoice {
         this.link = link
         this.musicIsOurs = musicIsOurs
         this.musicSink = musicSink
+        appVoiceHeard = false
         GearslipLog.i("guidance: the car offered a directions sink at ${link.sampleRate}Hz x${link.channels}")
+        // Music already coming through Shizuku: the map app's own voice can come with it now.
+        if (app.seb3thehacker.gearslip.audio.ShellAudio.running) {
+            appContext?.let { app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance(it) }
+        }
         if (running) return
         running = true
         turnKey = null
         Thread({
             while (running) {
                 runCatching { tick() }.onFailure { GearslipLog.w("guidance: ${it.message}") }
+                runCatching { closeQuietVoice() }
                 Thread.sleep(TICK_MS)
             }
         }, "gearslip-directions-watch").apply { isDaemon = true }.start()
@@ -119,6 +125,80 @@ object DirectionsVoice {
         if (this.link !== link) return
         this.link = null
         running = false
+        voiceOn = false
+    }
+
+    /** The directions sink's rate and channels, for recording the map app's voice to fit it. */
+    fun sinkFormat(): Pair<Int, Int>? = link?.let { it.sampleRate to it.channels }
+
+    /**
+     * The map app has spoken its own directions this connection (through Shizuku, see
+     * [app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance]), so Gearslip's spoken turns
+     * stay quiet: the two would say every turn twice.
+     */
+    @Volatile private var appVoiceHeard = false
+    /** The map app's voice is on its way to the car now, in a stream of its own. */
+    private var voiceOn = false
+    private var lastVoiceAt = 0L
+
+    /**
+     * A piece of the map app's own voice, as the phone played it. Sound opens the directions
+     * stream, asking the car for its speakers when the music isn't Gearslip's, as a spoken turn
+     * does; a moment of silence closes it again, so the car's music comes back to full volume.
+     * Called on the thread reading the voice, in the sink's own format.
+     */
+    fun appVoice(buffer: ByteArray, n: Int): Unit = synchronized(voiceLock) {
+        val sink = link ?: return
+        if (!CarSettings.speakDirections.value) return
+        // The Nissan that drops the link over a directions stream (see speakOverMusic) keeps
+        // Gearslip's own turns, which can ride in the music.
+        if (CarSettings.directionsOverMusic.value) return
+        var peak = 0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = ((buffer[i].toInt() and 0xFF) or (buffer[i + 1].toInt() shl 8)).toShort().toInt()
+            peak = maxOf(peak, kotlin.math.abs(sample))
+            i += 2
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (peak > VOICE_FLOOR) lastVoiceAt = now
+        if (!voiceOn) {
+            if (peak <= VOICE_FLOOR) return
+            voiceOn = true
+            if (!appVoiceHeard) {
+                appVoiceHeard = true
+                GearslipLog.i("guidance: the map app speaks its own directions - Gearslip's spoken turns stay quiet this drive")
+            }
+            latest++ // a spoken turn still waiting would only repeat it
+            GearslipLog.i("guidance: passing on the map app's voice")
+            if (!musicIsOurs()) sink.askForSpeakers()
+            sink.start()
+        }
+        sink.write(buffer.copyOf(n), n)
+        if (now - lastVoiceAt > VOICE_TAIL_MS) endVoice(sink)
+    }
+
+    /** The map app's voice stopped coming altogether: close a stream it left open. */
+    fun appVoiceEnded(): Unit = synchronized(voiceLock) {
+        if (!voiceOn) return
+        link?.let(::endVoice) ?: run { voiceOn = false }
+    }
+
+    /** From the watch loop: a recording that stops sending in silence still closes the stream. */
+    private fun closeQuietVoice(): Unit = synchronized(voiceLock) {
+        if (voiceOn && SystemClock.elapsedRealtime() - lastVoiceAt > VOICE_TAIL_MS + TICK_MS) {
+            link?.let(::endVoice) ?: run { voiceOn = false }
+        }
+    }
+
+    private val voiceLock = Object()
+
+    private fun endVoice(sink: AudioLink) {
+        voiceOn = false
+        sink.stop()
+        val turn = ++spoken
+        speaker.schedule({ if (turn == spoken) sink.handBackSpeakers() }, HOLD_MS, TimeUnit.MILLISECONDS)
+        GearslipLog.i("guidance: the map app finished speaking")
     }
 
     /** Why the last turn wasn't spoken, so the log says it once rather than every tick. */
@@ -137,6 +217,7 @@ object DirectionsVoice {
             return
         }
         if (!CarSettings.speakDirections.value) return quiet("Spoken directions is off in the car's Settings")
+        if (appVoiceHeard) return quiet("the map app speaks its own directions")
         if (turn.rerouting) return quiet("the map app is rerouting")
         val step = turn.step
         val instruction = instruction(step) ?: return quiet("the map app gave this turn no words")
@@ -457,6 +538,10 @@ object DirectionsVoice {
     }
 
     private const val TICK_MS = 500L
+    /** Peaks at or under this are silence: about -50 dB, under the hiss of a quiet recording. */
+    private const val VOICE_FLOOR = 100
+    /** Silence this long ends one prompt from the map app; pauses between its words are shorter. */
+    private const val VOICE_TAIL_MS = 800L
     private const val NEAR_SECONDS = 12L
     private const val NEAR_METERS = 120
     private const val PREPARE_FROM_METERS = 2_500
