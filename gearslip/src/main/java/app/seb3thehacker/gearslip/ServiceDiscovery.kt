@@ -21,7 +21,9 @@ object ServiceDiscovery {
     /**
      * [widthMargin]/[heightMargin] are the head unit's own numbers (VideoConfiguration fields 3
      * and 4): pixels of the frame it crops away, split evenly between the two edges, to fit the
-     * frame to a screen of a different shape. A matched vehicle profile's insets override them.
+     * frame to a screen of a different shape. Newer units can say which edges are cropped in
+     * [displayInsets] (AdditionalVideoConfig field 1); those explicit sides take precedence. A
+     * matched vehicle profile's insets override both.
      * [pixelAspectE4] is field 8: how many times wider than tall the car shows each pixel, times
      * 10,000, or 0 when it leaves the field out. A SOOEMAKA sends 14000 with an 800x480 frame.
      */
@@ -32,6 +34,7 @@ object ServiceDiscovery {
         val widthMargin: Int = 0,
         val heightMargin: Int = 0,
         val pixelAspectE4: Int = 0,
+        val displayInsets: Insets? = null,
     ) {
         val resolutionName: String get() = RESOLUTIONS[resolution] ?: "unknown($resolution)"
         val frameRateName: String get() = if (frameRate == 1) "60fps" else "30fps"
@@ -42,7 +45,10 @@ object ServiceDiscovery {
         fun pixelCount(): Int = pixelSize()?.let { it.first * it.second } ?: Int.MAX_VALUE
 
         /** What's left on the car's screen once the margins are cropped off. */
-        fun visibleSize(): Pair<Int, Int>? = pixelSize()?.let { (w, h) -> (w - widthMargin) to (h - heightMargin) }
+        fun visibleSize(): Pair<Int, Int>? = pixelSize()?.let { (w, h) ->
+            val margins = marginInsets()
+            (w - margins.left - margins.right) to (h - margins.top - margins.bottom)
+        }
 
         /**
          * What the car UI draws at when the car shows each pixel wider or narrower than tall: the
@@ -58,14 +64,15 @@ object ServiceDiscovery {
         }
 
         /** The margins as the strips of the frame the car UI keeps clear. */
-        fun marginInsets(): Insets = Insets(
+        fun marginInsets(): Insets = displayInsets ?: Insets(
             top = heightMargin / 2, bottom = heightMargin - heightMargin / 2,
             left = widthMargin / 2, right = widthMargin - widthMargin / 2,
         )
 
         override fun toString() =
             "$resolutionName @ $frameRateName, density=$density, margin=${widthMargin}x$heightMargin" +
-                if (pixelAspectE4 != 0) ", pixel aspect=${pixelAspectE4 / 10_000.0}" else ""
+                (if (displayInsets != null) ", insets=$displayInsets" else "") +
+                (if (pixelAspectE4 != 0) ", pixel aspect=${pixelAspectE4 / 10_000.0}" else "")
     }
 
     /**
@@ -345,6 +352,11 @@ object ServiceDiscovery {
             val codecType = Wire.varint(sinkFields, 1)?.toInt() ?: 0
             val configs = videoConfigs.map {
                 val f = Wire.fields(it)
+                val additional = Wire.bytes(f, 11)?.let(Wire::fields).orEmpty()
+                val displayInsets = Wire.bytes(additional, 1)?.let(Wire::fields)?.let { insets ->
+                    fun side(number: Int) = Wire.varint(insets, number)?.toInt() ?: 0
+                    Insets(top = side(1), bottom = side(2), left = side(3), right = side(4))
+                }
                 VideoConfig(
                     resolution = Wire.varint(f, 1)?.toInt() ?: 0,
                     frameRate = Wire.varint(f, 2)?.toInt() ?: 0,
@@ -352,6 +364,7 @@ object ServiceDiscovery {
                     widthMargin = Wire.varint(f, 3)?.toInt() ?: 0,
                     heightMargin = Wire.varint(f, 4)?.toInt() ?: 0,
                     pixelAspectE4 = Wire.varint(f, 8)?.toInt() ?: 0,
+                    displayInsets = displayInsets,
                 )
             }
             add(VideoService(id, codecType, configs, Wire.varint(sinkFields, 6)?.toInt() ?: 0, Wire.varint(sinkFields, 7)?.toInt()))
