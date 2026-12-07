@@ -47,6 +47,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.car.app.navigation.model.Maneuver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -401,7 +403,7 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // As tall as the distance and the road beside it: apps draw thin arrows with room
                 // around them, and at 52 dp Vela's arrowhead was hard to make out.
-                CarGlyph(step.maneuver?.icon, Modifier.size(72.dp), bold = 2.5.dp)
+                TurnGlyph(step.maneuver, 72.dp, bold = 2.5.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     val distance = info.currentDistance.display()
@@ -454,7 +456,7 @@ private fun NextTurn(next: Step, modifier: Modifier) {
         )
         Spacer(Modifier.width(10.dp))
         // Its old size: smaller, the arrowhead was lost.
-        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp), bold = 1.5.dp)
+        TurnGlyph(next.maneuver, 44.dp, bold = 1.5.dp)
         val text = next.road.text().ifEmpty { next.cue.text() }
         if (text.isNotEmpty()) {
             Spacer(Modifier.width(10.dp))
@@ -466,6 +468,115 @@ private fun NextTurn(next: Step, modifier: Modifier) {
             )
         }
     }
+}
+
+/**
+ * The turn's arrow, drawn by Gearslip from the kind of turn the app names: a thick stem and a
+ * big head, as Android Auto draws its own. Apps' arrows are often a thin line with a small head
+ * (Vela's), which no size or thickening made easy to read at a glance. Roundabouts and anything
+ * without a plain direction keep the app's own picture, thickened by [bold].
+ */
+@Composable
+private fun TurnGlyph(maneuver: androidx.car.app.navigation.model.Maneuver?, size: androidx.compose.ui.unit.Dp, bold: androidx.compose.ui.unit.Dp) {
+    val angle = maneuver?.type?.let(::turnAngle)
+    if (angle == null) {
+        CarGlyph(maneuver?.icon, Modifier.size(size), bold = bold)
+        return
+    }
+    val color = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.Canvas(Modifier.size(size)) { drawTurnArrow(angle, color) }
+}
+
+/** Where the turn goes, in degrees from straight ahead, right positive; ±180 is a U-turn. Null: no plain direction. */
+private fun turnAngle(type: Int): Float? {
+    return when (type) {
+        Maneuver.TYPE_STRAIGHT, Maneuver.TYPE_DEPART, Maneuver.TYPE_NAME_CHANGE -> 0f
+        Maneuver.TYPE_KEEP_LEFT, Maneuver.TYPE_TURN_SLIGHT_LEFT, Maneuver.TYPE_ON_RAMP_SLIGHT_LEFT, Maneuver.TYPE_OFF_RAMP_SLIGHT_LEFT,
+        Maneuver.TYPE_FORK_LEFT, Maneuver.TYPE_MERGE_LEFT -> -45f
+        Maneuver.TYPE_KEEP_RIGHT, Maneuver.TYPE_TURN_SLIGHT_RIGHT, Maneuver.TYPE_ON_RAMP_SLIGHT_RIGHT, Maneuver.TYPE_OFF_RAMP_SLIGHT_RIGHT,
+        Maneuver.TYPE_FORK_RIGHT, Maneuver.TYPE_MERGE_RIGHT -> 45f
+        Maneuver.TYPE_TURN_NORMAL_LEFT, Maneuver.TYPE_ON_RAMP_NORMAL_LEFT, Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT -> -90f
+        Maneuver.TYPE_TURN_NORMAL_RIGHT, Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT, Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT -> 90f
+        Maneuver.TYPE_TURN_SHARP_LEFT, Maneuver.TYPE_ON_RAMP_SHARP_LEFT -> -135f
+        Maneuver.TYPE_TURN_SHARP_RIGHT, Maneuver.TYPE_ON_RAMP_SHARP_RIGHT -> 135f
+        Maneuver.TYPE_U_TURN_LEFT, Maneuver.TYPE_ON_RAMP_U_TURN_LEFT -> -180f
+        Maneuver.TYPE_U_TURN_RIGHT, Maneuver.TYPE_ON_RAMP_U_TURN_RIGHT -> 180f
+        else -> null
+    }
+}
+
+/**
+ * The arrow in a unit space with the stem starting at the origin and going up (y negative), then
+ * fitted and centred in the box. The head is a filled triangle a good deal wider than the stem.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTurnArrow(angle: Float, color: Color) {
+    val stemWidth = 0.17f
+    val headLength = 0.30f
+    val headWidth = 0.50f
+    val stem = androidx.compose.ui.graphics.Path()
+    val points = mutableListOf(Offset(0f, 0f))
+    val base: Offset
+    val dir: Offset
+    stem.moveTo(0f, 0f)
+    if (kotlin.math.abs(angle) >= 180f) {
+        // Up, over in a half circle to the side it turns to, and back down.
+        val side = if (angle < 0) -1f else 1f
+        val across = side * 0.42f
+        val top = -0.55f
+        stem.lineTo(0f, top)
+        stem.cubicTo(0f, top - 0.30f, across, top - 0.30f, across, top)
+        stem.lineTo(across, -0.30f)
+        points += listOf(Offset(0f, top - 0.30f), Offset(across, top - 0.30f))
+        base = Offset(across, -0.30f)
+        dir = Offset(0f, 1f)
+    } else if (angle == 0f) {
+        stem.lineTo(0f, -0.62f)
+        base = Offset(0f, -0.62f)
+        dir = Offset(0f, -1f)
+    } else {
+        // Up to the junction, then off at the turn's angle; the round join keeps the bend smooth.
+        val rad = Math.toRadians(angle.toDouble())
+        dir = Offset(kotlin.math.sin(rad).toFloat(), -kotlin.math.cos(rad).toFloat())
+        val corner = Offset(0f, -0.42f)
+        val arm = 0.30f
+        stem.lineTo(corner.x, corner.y)
+        base = Offset(corner.x + dir.x * arm, corner.y + dir.y * arm)
+        stem.lineTo(base.x, base.y)
+        points += corner
+    }
+    val across = Offset(-dir.y, dir.x)
+    val tip = Offset(base.x + dir.x * headLength, base.y + dir.y * headLength)
+    val wingA = Offset(base.x + across.x * headWidth / 2, base.y + across.y * headWidth / 2)
+    val wingB = Offset(base.x - across.x * headWidth / 2, base.y - across.y * headWidth / 2)
+    points += listOf(base, tip, wingA, wingB)
+    val head = androidx.compose.ui.graphics.Path().apply {
+        moveTo(tip.x, tip.y)
+        lineTo(wingA.x, wingA.y)
+        lineTo(wingB.x, wingB.y)
+        close()
+    }
+
+    val pad = stemWidth / 2
+    val minX = points.minOf { it.x } - pad
+    val maxX = points.maxOf { it.x } + pad
+    val minY = points.minOf { it.y } - pad
+    val maxY = points.maxOf { it.y } + pad
+    val scale = minOf(size.width / (maxX - minX), size.height / (maxY - minY)) * 0.92f
+    val offsetX = (size.width - (maxX - minX) * scale) / 2 - minX * scale
+    val offsetY = (size.height - (maxY - minY) * scale) / 2 - minY * scale
+    drawContext.transform.translate(offsetX, offsetY)
+    drawContext.transform.scale(scale, scale, Offset.Zero)
+    drawPath(
+        stem, color,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = stemWidth,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        ),
+    )
+    drawPath(head, color)
+    drawContext.transform.scale(1 / scale, 1 / scale, Offset.Zero)
+    drawContext.transform.translate(-offsetX, -offsetY)
 }
 
 /**
