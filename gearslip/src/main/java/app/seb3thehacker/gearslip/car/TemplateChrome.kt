@@ -403,7 +403,7 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // As tall as the distance and the road beside it: apps draw thin arrows with room
                 // around them, and at 52 dp Vela's arrowhead was hard to make out.
-                TurnGlyph(step.maneuver, 72.dp, bold = 2.5.dp)
+                TurnGlyph(step.maneuver, 72.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     val distance = info.currentDistance.display()
@@ -455,8 +455,8 @@ private fun NextTurn(next: Step, modifier: Modifier) {
             maxLines = 1,
         )
         Spacer(Modifier.width(10.dp))
-        // Its old size: smaller, the arrowhead was lost.
-        TurnGlyph(next.maneuver, 44.dp, bold = 1.5.dp)
+        // Smaller than the turn's: it only has to say which way, beside the road's name.
+        TurnGlyph(next.maneuver, 32.dp)
         val text = next.road.text().ifEmpty { next.cue.text() }
         if (text.isNotEmpty()) {
             Spacer(Modifier.width(10.dp))
@@ -474,13 +474,13 @@ private fun NextTurn(next: Step, modifier: Modifier) {
  * The turn's arrow, drawn by Gearslip from the kind of turn the app names: a thick stem and a
  * big head, as Android Auto draws its own. Apps' arrows are often a thin line with a small head
  * (Vela's), which no size or thickening made easy to read at a glance. Roundabouts and anything
- * without a plain direction keep the app's own picture, thickened by [bold].
+ * without a plain direction keep the app's own picture.
  */
 @Composable
-private fun TurnGlyph(maneuver: androidx.car.app.navigation.model.Maneuver?, size: androidx.compose.ui.unit.Dp, bold: androidx.compose.ui.unit.Dp) {
+private fun TurnGlyph(maneuver: androidx.car.app.navigation.model.Maneuver?, size: androidx.compose.ui.unit.Dp) {
     val angle = maneuver?.type?.let(::turnAngle)
     if (angle == null) {
-        CarGlyph(maneuver?.icon, Modifier.size(size), bold = bold)
+        CarGlyph(maneuver?.icon, Modifier.size(size))
         return
     }
     val color = androidx.compose.material3.LocalContentColor.current
@@ -507,10 +507,10 @@ private fun turnAngle(type: Int): Float? {
 
 /**
  * The arrow in a unit space with the stem starting at the origin and going up (y negative), then
- * fitted and centred in the box. The head is a filled triangle a good deal wider than the stem.
+ * fitted and centred in the box. The head is a filled triangle several times as wide as the stem, so the direction reads first.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTurnArrow(angle: Float, color: Color) {
-    val stemWidth = 0.17f
+    val stemWidth = 0.11f
     val headLength = 0.30f
     val headWidth = 0.50f
     val stem = androidx.compose.ui.graphics.Path()
