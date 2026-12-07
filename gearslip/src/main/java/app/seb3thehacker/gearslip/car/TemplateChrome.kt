@@ -374,43 +374,45 @@ private data class TabbedCardShape(val body: Int, val tab: Int, val radius: Floa
     }
 }
 
-/** The manoeuvre on the theme's colour: the arrow and the distance to it, what to do, onto which road. */
+/**
+ * The manoeuvre on the theme's colour, as compact as Android Auto's: the arrow beside the distance
+ * and the road. The arrow already says "turn left", so the road is enough; the app's own words
+ * show only when it names no road. Half the height of the old card, so more of the map shows.
+ */
 @Composable
 private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH)).padding(16.dp),
+        modifier.background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH)).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides scheme.onPrimaryContainer,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CarGlyph(step.maneuver?.icon, Modifier.size(64.dp))
+                CarGlyph(step.maneuver?.icon, Modifier.size(52.dp))
                 Spacer(Modifier.width(14.dp))
-                val distance = info.currentDistance.display()
-                if (distance.isNotEmpty()) {
-                    Text(
-                        distance,
-                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                    )
+                Column {
+                    val distance = info.currentDistance.display()
+                    if (distance.isNotEmpty()) {
+                        Text(
+                            distance,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                        )
+                    }
+                    val road = step.road.text()
+                    val words = road.ifEmpty { step.cue.text() }
+                    if (words.isNotEmpty()) {
+                        Text(
+                            words,
+                            style = ChromeType.title,
+                            // A road is one line; an app's sentence, with no road to give, may need two.
+                            maxLines = if (road.isNotEmpty()) 1 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-            val cue = step.cue.text()
-            if (cue.isNotEmpty()) {
-                Text(cue, style = ChromeType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            val road = step.road.text()
-            // "Turn left onto Queensberry Drive" already says the road; saying it twice is noise.
-            if (road.isNotEmpty() && !cue.contains(road, ignoreCase = true)) {
-                Text(
-                    road,
-                    style = ChromeType.body,
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
             // An app that sends only its own picture of the lanes gets it shown as it is.
             if (step.lanes.orEmpty().isEmpty()) {
@@ -423,34 +425,33 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
 }
 
 /**
- * The turn after this one, as large as the instruction above it and wrapping rather than cut
- * short: leaving a motorway, the next move comes quickly and has to read in a glance.
+ * The turn after this one on a single line, as Android Auto shows it: "Then", its arrow and the
+ * road. The arrow keeps the size it needs to read at a glance; the words give way first.
  */
 @Composable
 private fun NextTurn(next: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Large enough to read at a glance; the app's arrow at its old size was easy to miss.
-        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp))
-        Spacer(Modifier.width(12.dp))
-        Column {
+        Text(
+            stringResource(R.string.nav_then),
+            style = ChromeType.body.copy(fontWeight = FontWeight.Bold),
+            color = scheme.primary,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(10.dp))
+        CarGlyph(next.maneuver?.icon, Modifier.size(30.dp))
+        val text = next.road.text().ifEmpty { next.cue.text() }
+        if (text.isNotEmpty()) {
+            Spacer(Modifier.width(10.dp))
             Text(
-                stringResource(R.string.nav_then).uppercase(java.util.Locale.getDefault()),
-                style = ChromeType.label.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
-                color = scheme.primary,
+                text,
+                style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            val text = next.cue.text().ifEmpty { next.road.text() }
-            if (text.isNotEmpty()) {
-                Text(
-                    text,
-                    style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
