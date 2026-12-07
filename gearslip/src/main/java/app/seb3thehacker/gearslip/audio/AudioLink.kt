@@ -86,6 +86,13 @@ class AudioLink(
     private var unackedAtReset = 0
     /** Whether an ack has freed room since the last reopen: see [unackedAtReset]. */
     private var freedSinceReset = true
+    /**
+     * The car acks many chunks at once, more than [MAX_HELD_MS] would let be in flight: a head
+     * unit that says Jetta and Desktop Head Unit acks 4096 chunks every 90 seconds. Capped, it
+     * got 23 chunks after each ack and then 10 seconds of silence. Such a car gets its own window.
+     * Kept for the whole connection, since a new stream starts out not knowing.
+     */
+    @Volatile private var batchAcks = false
     private var chunks = 0
     private var bytes = 0L
     private var dropped = 0
@@ -255,6 +262,10 @@ class AudioLink(
                     }
                     lastAckFull = full
                     val count = maxOf(1, acked)
+                    if (!batchAcks && count > heldWindow()) {
+                        batchAcks = true
+                        GearslipLog.i("$tag: the car acks $count chunks at once - keeping its whole window of $maxUnacked")
+                    }
                     val late = minOf(unackedAtReset, count)
                     unackedAtReset -= late
                     inFlight = maxOf(0, inFlight - (count - late))
@@ -347,7 +358,8 @@ class AudioLink(
      * like the car's own buffer. A car that keeps up never fills the window, so it never gets here.
      */
     private fun adaptChunkSize() {
-        if (aac != null) return
+        // One ack for a whole batch says nothing of how fast the car plays each chunk.
+        if (aac != null || batchAcks) return
         val interval = synchronized(ackLock) {
             if (slowAcks < ADAPT_ACKS) return
             (slowAckMs.toDouble() / slowAcks).also {
@@ -381,7 +393,13 @@ class AudioLink(
      */
     private fun window(): Int {
         // AAC chunks are compressed, so their bytes say nothing of how long they play.
-        if (acksSeen == 0 || aac != null) return maxUnacked
+        if (acksSeen == 0 || aac != null || batchAcks) return maxUnacked
+        return heldWindow()
+    }
+
+    /** The chunks that hold [MAX_HELD_MS] of audio, no more than the car's window. */
+    private fun heldWindow(): Int {
+        if (aac != null) return maxUnacked
         // What is in flight, not what is planned: bigger chunks wait for their turn.
         val chunk = if (lastPayloadBytes > 0) lastPayloadBytes else chunkBytes
         if (chunk <= 0) return maxUnacked
