@@ -70,6 +70,12 @@ object SessionReport {
 
     private var appContext: Context? = null
 
+    /**
+     * The app's context from the first log line on, so per-car notes (the quirks) can be saved
+     * before the car UI starts: a car that never answers service discovery never starts it.
+     */
+    val context: Context? get() = appContext
+
     fun init(context: Context) {
         appContext = context.applicationContext
         val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()

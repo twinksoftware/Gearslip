@@ -1,7 +1,5 @@
 package app.seb3thehacker.gearslip
 
-import app.seb3thehacker.gearslip.car.CarEnvironment
-
 /**
  * Which cars hang up when the video restarts. When a car takes its screen (the reverse camera,
  * its own menus) Gearslip sends Stop, and when the screen comes back it sends Start again with a
@@ -18,7 +16,7 @@ object VideoRestartQuirks {
 
     /** The car hung up right after a restarted stream: pause and resume it from now on. */
     fun hungUpAfterRestart(car: String?) {
-        val context = CarEnvironment.appContext ?: return
+        val context = SessionReport.context ?: return
         car ?: return
         val now = cars()
         if (car in now) return
@@ -27,7 +25,7 @@ object VideoRestartQuirks {
     }
 
     private fun cars(): Set<String> {
-        val context = CarEnvironment.appContext ?: return emptySet()
+        val context = SessionReport.context ?: return emptySet()
         return AppSettings.getString(context, KEY, "").split(",").filter { it.isNotEmpty() }.toSet()
     }
 }
