@@ -328,7 +328,10 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
                 shape = TabbedCardShape(outline.body.intValue, outline.tab.intValue, radius)
                 clip = true
             }
-            .drawBehind { drawRect(fill) },
+            .drawBehind { drawRect(fill) }
+            // Takes the touches on it, as the trip card's Surface does: a swipe on the turn card
+            // fell through to the map and panned it (issue #182).
+            .pointerInput(Unit) {},
     ) {
         FitColumn(tabId = NEXT_TURN_ID, outline = outline) {
             if (info.isLoading) {
