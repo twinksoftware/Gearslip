@@ -90,11 +90,12 @@
       whether it holds this permission (HostValidator.isValidHost checks it before falling back
       to a signature allow-list containing Android Auto's). It is defined by the car framework
       on Android Automotive, which does not exist on a phone, so nothing else defines it here
-      and Gearslip has to define it to be able to hold it.
+      and Gearslip has to define it to be able to hold it. Signature, so no other app on the
+      phone can hold it too and pass as a trusted host to every templated app.
     -->
     <permission
         android:name="android.car.permission.TEMPLATE_RENDERER"
-        android:protectionLevel="normal" />
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
     <!--
