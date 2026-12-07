@@ -401,7 +401,7 @@ private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // As tall as the distance and the road beside it: apps draw thin arrows with room
                 // around them, and at 52 dp Vela's arrowhead was hard to make out.
-                CarGlyph(step.maneuver?.icon, Modifier.size(72.dp))
+                CarGlyph(step.maneuver?.icon, Modifier.size(72.dp), bold = 2.5.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     val distance = info.currentDistance.display()
@@ -454,7 +454,7 @@ private fun NextTurn(next: Step, modifier: Modifier) {
         )
         Spacer(Modifier.width(10.dp))
         // Its old size: smaller, the arrowhead was lost.
-        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp))
+        CarGlyph(next.maneuver?.icon, Modifier.size(44.dp), bold = 1.5.dp)
         val text = next.road.text().ifEmpty { next.cue.text() }
         if (text.isNotEmpty()) {
             Spacer(Modifier.width(10.dp))

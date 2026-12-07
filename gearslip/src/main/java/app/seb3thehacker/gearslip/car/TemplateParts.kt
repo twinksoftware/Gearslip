@@ -558,13 +558,40 @@ private const val ACTION_TYPE_NOW_PLAYING = 65542
 
 // --- icons ----------------------------------------------------------------------------------
 
+/** Draws the content again around a ring of [by] and one of half that, then itself: a fake bold. */
+private fun Modifier.thickened(by: androidx.compose.ui.unit.Dp): Modifier =
+    drawWithContent {
+        val r = by.toPx()
+        for (ring in floatArrayOf(r, r / 2)) {
+            for (step in 0 until 12) {
+                val a = step * Math.PI / 6
+                val dx = ring * kotlin.math.cos(a).toFloat()
+                val dy = ring * kotlin.math.sin(a).toFloat()
+                drawContext.transform.translate(dx, dy)
+                drawContent()
+                drawContext.transform.translate(-dx, -dy)
+            }
+        }
+        drawContent()
+    }
+
 /**
  * Draws an icon the app described, falling back to our own glyph for the standard types the
  * host owns. A custom icon that fails to load leaves the space empty rather than a placeholder,
  * since a wrong glyph on a map control is worse than none.
  */
 @Composable
-internal fun CarGlyph(icon: CarIcon?, modifier: Modifier = Modifier, standard: Int? = null) {
+internal fun CarGlyph(
+    icon: CarIcon?,
+    modifier: Modifier = Modifier,
+    standard: Int? = null,
+    /**
+     * Thickens an app's drawn glyph by this much on every side, drawing it again shifted around
+     * a small circle, the way bold is faked for a typeface. For turn arrows: Vela draws a thin
+     * stem with a small head, which no size made easy to read at a glance.
+     */
+    bold: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+) {
     val context = LocalContext.current
     // Off the main thread and cached per icon: loadDrawable() is a Binder round trip into the
     // app's own process for a content:// icon, plus a bitmap decode - done synchronously on the
@@ -590,8 +617,13 @@ internal fun CarGlyph(icon: CarIcon?, modifier: Modifier = Modifier, standard: I
         // buttons. Android Auto drops colours that fail contrast the same way.
         val tint = icon?.tint?.color(dark, content)?.takeIf { it.readableOn(content) }
             ?: content.takeIf { white || icon?.tint != null }
+        val thicken = if (bold.value > 0f) {
+            Modifier.thickened(bold)
+        } else {
+            Modifier
+        }
         Image(
-            bitmap, contentDescription = null, modifier = modifier,
+            bitmap, contentDescription = null, modifier = modifier.then(thicken),
             colorFilter = tint?.let { ColorFilter.tint(it) },
         )
         return
