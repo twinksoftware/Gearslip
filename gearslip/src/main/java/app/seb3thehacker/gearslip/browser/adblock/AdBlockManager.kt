@@ -297,7 +297,7 @@ object AdBlockManager {
         val count = checkedCount.getAndSet(0)
         val ms = checkedNanos.getAndSet(0) / 1_000_000
         val blocked = blockedSincePage.getAndSet(0)
-        if (count > 0) GearslipLog.i("adblock: $count requests checked in ${ms}ms, $blocked blocked, for ${url?.substringBefore('?')}")
+        if (count > 0) GearslipLog.i("adblock: $count requests checked in ${ms}ms, $blocked blocked, for ${url?.let { android.net.Uri.parse(it).host }}")
     }
 
     private fun decide(request: WebResourceRequest, pageUrl: String?): WebResourceResponse? {
