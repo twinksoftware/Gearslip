@@ -5,11 +5,10 @@
     <!-- The projected WebView loads real pages; without this every load fails silently. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!--
-      Shizuku's library adds this for Shizuku older than v11. Newer Shizuku keeps its own list of
-      allowed apps and never grants it, so Android's settings showed Shizuku as "not allowed" even
-      while it worked.
+      Shizuku's library adds moe.shizuku.manager.permission.API_V23. Keep it: newer Shizuku never
+      grants it, but its server only hands its binder to apps whose manifest asks for it, so
+      without it Gearslip sees Shizuku as stopped while it runs.
     -->
-    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets an update Gearslip installed itself skip Android's prompt. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
