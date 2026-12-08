@@ -1,40 +1,33 @@
-Gearslip 0.5.0 lets developers build apps for the car, puts every setting on Home, and makes updates slower to arrive and easier to check.
-
-## New
-- Gearslip apps: apps written for Gearslip's own protocol show up in the launcher and run on the car's screen. Developers can start with the [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk) and the guide in `docs/BUILDING_APPS.md`. Apps are locked to Gearslip's key.
-- Works with Gearslip badges link to the app's page inside Gearslip.
-- Favourites: up to eight people sit as bubbles at the top of the car's Phone app.
-- A What's new card on Home plays a short intro and lets you pick settings, such as favourites and how updates arrive.
-- Each car remembers its own sound choice, Bluetooth or Through Gearslip.
-- The clock pill shows how the phone reaches the internet, with its Wi-Fi signal or mobile network.
-- The phone's own speech recognition is used by default when it works on your phone.
-- A media app's own actions on its songs and albums, such as Play next, show in the car.
-- The browser picks up where you left off, and shows what you type in the search bar and in fullscreen.
-- Calls ring in the car even when another app screens calls.
+Gearslip 0.5.1 brings a slimmer turn card with cues at the screen's edge, a four-page setup, and a round of fixes for calls, music, and security.
 
 ## Maps and the car screen
-- The next turn hangs under the turn card as a narrower tab, and the turn after it shows a bigger arrow.
-- Search results show open or closed beside the distance.
-- Map apps' short menus draw as big tiles.
-- Drives are lighter: the map app hears about the visible area only when it changes.
-- The car gets the newest picture whenever it has room for a frame, and a car that stretches its pixels gets a picture shaped for its screen.
-- The car's message card counts down along its bottom edge.
-- App buttons and app screens take the colour of their icon.
+- The turn card is about half as tall. Gearslip draws its arrows itself, and the next turn wraps to a second line instead of being cut off.
+- The screen's edge glows on the side of each turn, brighter as the turn nears, and a chime plays from that side's speakers just before it. Both are on by default; turn either off in the car's settings.
+- Cars with a cluster screen show the next turn there by default.
+- A swipe on the turn card stays on the card instead of panning the map.
+- The arrival card keeps one width.
+- Cars that give uneven screen margins keep the picture clear of each edge.
 
-## Settings and setup
-- Home holds every setting. General is gone: language, updates, and What's new moved there, and Support Gearslip sits under the car settings.
-- Setup is one page, with a checklist of what the first drive needs at the top.
-- The car's Settings keeps only what you would change in the car.
+## Sound and calls
+- With Shizuku, the map app's own voice goes to the car's directions channel, and the car lowers the music for it.
+- The hang-up button on the steering wheel ends the call in progress, not only a ringing one.
+- Music plays without gaps on cars that confirm sound in large batches.
+- Music on the phone unmutes when Android closes Gearslip mid-drive.
+- A sound choice made with no car connected applies to every car.
 
-## Updates and security
-- Automatic updates are off by default. Turning them on asks Android to allow installs from Gearslip.
-- Automatic installs wait three days after a release comes out.
-- Updates come only from Gearslip's GitHub releases, and must match GitHub's checksum.
-- Release builds are signed only in a protected environment, after approval.
+## Setup and the intro
+- Setup has four pages: the certificate, permissions, audio, and app settings. Each shows a step count, Back, and Skip.
+- Calls, location, and the microphone are three separate steps, each with its own button.
+- Shizuku connects again.
+- The intro for this release moves the same way as Setup, and its What's new link opens these notes.
+
+## Security
+- Only Gearslip can hold the template host permission, so no other app can pose as a trusted host to car apps.
+- Car apps get the car's GPS position only when they hold the location permission.
+- Gearslip ignores a USB attach for an accessory that isn't plugged in, so another app can't end a drive.
+- Logs from the car's browser name only a page's site, never its full address.
 
 ## Fixed
-- If Gearslip's process ends in the middle of a wireless drive, it connects to the car again.
-- Over a cable, Gearslip asks Android for the car's USB connection when the car attaches without it.
-- Sending music to the car asks to share the whole screen, so the dialog offers that choice.
+- A car that never answers service discovery, such as the Sony XAV-AX6000, gets the short request on its next try (#107).
 
-Help translate Gearslip on [Weblate](https://hosted.weblate.org/engage/gearslip/).
+Spanish is now complete, and Danish, German, Italian, and Romanian have new translations. Help translate Gearslip on [Weblate](https://hosted.weblate.org/engage/gearslip/).
