@@ -68,9 +68,13 @@ internal fun SettingsSection(
 
 /** The card behind a group of rows; also used on its own, as in the setup guide. */
 @Composable
-internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = color,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier.fillMaxWidth(),
     ) {

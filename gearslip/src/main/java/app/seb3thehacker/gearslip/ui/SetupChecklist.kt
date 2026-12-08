@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,7 +38,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,8 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -62,7 +61,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -187,24 +185,22 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     val scroll = key(page) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
         // The header stays put: the page's name, and how far through setup this is, top right.
-        // While the page has scrolled under it, it lifts with a tint, a line and a shadow.
-        Edge(lifted = scroll.canScrollBackward, top = true) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(page.title), color = c.onSurface,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                PageBar(c, page)
-            }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(page.title), color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+            PageBar(c, page)
         }
 
-        key(page) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            key(page) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
@@ -215,12 +211,16 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 }
                 Spacer(Modifier.height(8.dp))
             }
+            }
+            // Shadows where the page runs under the header or the footer, so there's plainly more
+            // to scroll to.
+            if (scroll.canScrollBackward) ScrollShadow(Modifier.align(Alignment.TopCenter), fromTop = true)
+            if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
         }
 
         // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
-        // last page there is nothing left to skip to, so Done ends setup. It lifts the same way as
-        // the header while there's more of the page below it.
-        Edge(lifted = scroll.canScrollForward, top = false) {
+        // last page there is nothing left to skip to, so Done ends setup.
+        run {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -246,32 +246,23 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     }
 }
 
-/**
- * The header or footer around a page. Lifted, it takes a raised tint, a line on the side facing
- * the page, and a shadow: the line is what shows on a dark theme, where a shadow barely does.
- */
+/** A dark fade at one edge of the page, darkest at the edge, over whatever has scrolled under it. */
 @Composable
-private fun Edge(lifted: Boolean, top: Boolean, content: @Composable () -> Unit) {
-    val color by animateColorAsState(
-        if (lifted) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
-        label = "edge",
+private fun ScrollShadow(modifier: Modifier, fromTop: Boolean) {
+    val edge = Color.Black.copy(alpha = 0.45f)
+    Box(
+        modifier.fillMaxWidth().height(28.dp).background(
+            Brush.verticalGradient(if (fromTop) listOf(edge, Color.Transparent) else listOf(Color.Transparent, edge)),
+        ),
     )
-    val line = if (lifted) MaterialTheme.colorScheme.outlineVariant else Color.Transparent
-    Surface(color = color, shadowElevation = if (lifted) 8.dp else 0.dp, modifier = Modifier.zIndex(1f)) {
-        Column {
-            if (!top) HorizontalDivider(color = line)
-            content()
-            if (top) HorizontalDivider(color = line)
-        }
-    }
 }
 
-/** A short row of four bars, lit up to the page shown, with "2 of 4" under it. */
+/** A short row of four bars, lit up to the page shown, with "2 of 4" beside it. */
 @Composable
 private fun PageBar(c: IntroColors, page: Page) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Page.entries.forEach {
@@ -291,8 +282,7 @@ private fun CertPage(
     c: IntroColors, hasCert: Boolean, androidAutoOff: Boolean, next: Needed?,
     onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit,
 ) {
-    Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp))
-    Text(stringResource(R.string.setup_disclaimer), color = c.onVariant, style = MaterialTheme.typography.bodySmall)
+    GroupLabel(c, stringResource(R.string.setup_for_drive), first = true)
     Step(
         c, done = hasCert, current = next == Needed.CERT,
         title = stringResource(R.string.setup_cert_title),
@@ -307,6 +297,8 @@ private fun CertPage(
         body = stringResource(R.string.guide_android_auto_body),
         action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
     )
+    Spacer(Modifier.height(12.dp))
+    Notice(c)
 }
 
 /** What the drive needs from the phone, then the extras, which all work later too. */
@@ -325,7 +317,7 @@ private fun PermissionsPage(
     val done = stringResource(R.string.setup_done)
     val allow = stringResource(R.string.guide_allow)
 
-    GroupLabel(c, stringResource(R.string.setup_for_drive))
+    GroupLabel(c, stringResource(R.string.setup_for_drive), first = true)
     Step(
         c, done = calls, current = next == Needed.CALLS,
         title = stringResource(R.string.guide_calls_title).removeSuffix("."), doneLine = allowedLine,
@@ -377,7 +369,7 @@ private fun AudioPage(c: IntroColors, tick: Int, usbAudio: Boolean) {
     val shizukuRoute = CarSettings.shizukuAudio.collectAsState().value
     val done = stringResource(R.string.setup_done)
 
-    GroupLabel(c, stringResource(R.string.setup_group_voice))
+    GroupLabel(c, stringResource(R.string.setup_group_voice), first = true)
     Step(
         c, voice, false, stringResource(R.string.guide_voice_title).removeSuffix("."), done,
         stringResource(R.string.guide_voice_body, SpeechModels.RECOMMENDED.sumOf { it.downloadMb }),
@@ -420,7 +412,7 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
-    ) { UsageStatsChoices() }
+    ) { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) }
     Step(
         c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
         stringResource(R.string.setup_updates_body),
@@ -428,9 +420,32 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     )
 }
 
+/** A group's heading, in the same style as the "Car" heading on the home screen. */
 @Composable
-private fun GroupLabel(c: IntroColors, text: String) {
-    Text(text, color = c.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, start = 16.dp, bottom = 4.dp))
+private fun GroupLabel(c: IntroColors, text: String, first: Boolean = false) {
+    Text(
+        text, color = MaterialTheme.colorScheme.onBackground,
+        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 4.dp, top = if (first) 0.dp else 16.dp, bottom = 4.dp),
+    )
+}
+
+/** The small print, in one quiet card: Gearslip is unofficial, and comes with no warranty. */
+@Composable
+private fun Notice(c: IntroColors) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.extraLarge)
+            .padding(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = c.onVariant, modifier = Modifier.size(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(stringResource(R.string.setup_disclaimer), color = c.onVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 /**
