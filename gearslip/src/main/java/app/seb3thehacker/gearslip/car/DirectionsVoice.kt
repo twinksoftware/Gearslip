@@ -103,13 +103,19 @@ object DirectionsVoice {
         this.link = link
         this.musicIsOurs = musicIsOurs
         this.musicSink = musicSink
+        appVoiceHeard = false
         GearslipLog.i("guidance: the car offered a directions sink at ${link.sampleRate}Hz x${link.channels}")
+        // Music already coming through Shizuku: the map app's own voice can come with it now.
+        if (app.seb3thehacker.gearslip.audio.ShellAudio.running) {
+            appContext?.let { app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance(it) }
+        }
         if (running) return
         running = true
         turnKey = null
         Thread({
             while (running) {
                 runCatching { tick() }.onFailure { GearslipLog.w("guidance: ${it.message}") }
+                runCatching { closeQuietVoice() }
                 Thread.sleep(TICK_MS)
             }
         }, "gearslip-directions-watch").apply { isDaemon = true }.start()
@@ -119,6 +125,80 @@ object DirectionsVoice {
         if (this.link !== link) return
         this.link = null
         running = false
+        voiceOn = false
+    }
+
+    /** The directions sink's rate and channels, for recording the map app's voice to fit it. */
+    fun sinkFormat(): Pair<Int, Int>? = link?.let { it.sampleRate to it.channels }
+
+    /**
+     * The map app has spoken its own directions this connection (through Shizuku, see
+     * [app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance]), so Gearslip's spoken turns
+     * stay quiet: the two would say every turn twice.
+     */
+    @Volatile private var appVoiceHeard = false
+    /** The map app's voice is on its way to the car now, in a stream of its own. */
+    private var voiceOn = false
+    private var lastVoiceAt = 0L
+
+    /**
+     * A piece of the map app's own voice, as the phone played it. Sound opens the directions
+     * stream, asking the car for its speakers when the music isn't Gearslip's, as a spoken turn
+     * does; a moment of silence closes it again, so the car's music comes back to full volume.
+     * Called on the thread reading the voice, in the sink's own format.
+     */
+    fun appVoice(buffer: ByteArray, n: Int): Unit = synchronized(voiceLock) {
+        val sink = link ?: return
+        if (!CarSettings.speakDirections.value) return
+        // The Nissan that drops the link over a directions stream (see speakOverMusic) keeps
+        // Gearslip's own turns, which can ride in the music.
+        if (CarSettings.directionsOverMusic.value) return
+        var peak = 0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = ((buffer[i].toInt() and 0xFF) or (buffer[i + 1].toInt() shl 8)).toShort().toInt()
+            peak = maxOf(peak, kotlin.math.abs(sample))
+            i += 2
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (peak > VOICE_FLOOR) lastVoiceAt = now
+        if (!voiceOn) {
+            if (peak <= VOICE_FLOOR) return
+            voiceOn = true
+            if (!appVoiceHeard) {
+                appVoiceHeard = true
+                GearslipLog.i("guidance: the map app speaks its own directions - Gearslip's spoken turns stay quiet this drive")
+            }
+            latest++ // a spoken turn still waiting would only repeat it
+            GearslipLog.i("guidance: passing on the map app's voice")
+            if (!musicIsOurs()) sink.askForSpeakers()
+            sink.start()
+        }
+        sink.write(buffer.copyOf(n), n)
+        if (now - lastVoiceAt > VOICE_TAIL_MS) endVoice(sink)
+    }
+
+    /** The map app's voice stopped coming altogether: close a stream it left open. */
+    fun appVoiceEnded(): Unit = synchronized(voiceLock) {
+        if (!voiceOn) return
+        link?.let(::endVoice) ?: run { voiceOn = false }
+    }
+
+    /** From the watch loop: a recording that stops sending in silence still closes the stream. */
+    private fun closeQuietVoice(): Unit = synchronized(voiceLock) {
+        if (voiceOn && SystemClock.elapsedRealtime() - lastVoiceAt > VOICE_TAIL_MS + TICK_MS) {
+            link?.let(::endVoice) ?: run { voiceOn = false }
+        }
+    }
+
+    private val voiceLock = Object()
+
+    private fun endVoice(sink: AudioLink) {
+        voiceOn = false
+        sink.stop()
+        val turn = ++spoken
+        speaker.schedule({ if (turn == spoken) sink.handBackSpeakers() }, HOLD_MS, TimeUnit.MILLISECONDS)
+        GearslipLog.i("guidance: the map app finished speaking")
     }
 
     /** Why the last turn wasn't spoken, so the log says it once rather than every tick. */
@@ -136,7 +216,22 @@ object DirectionsVoice {
             turnKey = null
             return
         }
+        logLanes(turn.step)
+        // The side chime has its own switch, and plays whoever speaks the turn, or nobody.
+        // Only for a route that's running, as the edge glow: a leftover routing card doesn't chime.
+        val routed = if (CarSettings.turnChime.value) NavTurn.current(routeOnly = true) else null
+        if (routed != null && !routed.rerouting) {
+            val side = turnSide(routed.step.maneuver?.type)
+            val m = routed.distance?.let(NavTurn::toMeters)
+            val near = (routed.seconds != null && routed.seconds <= NEAR_SECONDS) || (m != null && m <= NEAR_METERS)
+            val key = "${routed.step.road.text()}|${routed.step.maneuver?.type}"
+            if (side != 0 && near && key != chimedKey) {
+                chimedKey = key
+                turnChime(side)
+            }
+        }
         if (!CarSettings.speakDirections.value) return quiet("Spoken directions is off in the car's Settings")
+        if (appVoiceHeard) return quiet("the map app speaks its own directions")
         if (turn.rerouting) return quiet("the map app is rerouting")
         val step = turn.step
         val instruction = instruction(step) ?: return quiet("the map app gave this turn no words")
@@ -322,6 +417,79 @@ object DirectionsVoice {
         return true
     }
 
+    /** The lanes last written to the log, so each set is written once. */
+    private var loggedLanes: String? = null
+
+    /**
+     * The lanes as the map app sends them, left to right, each direction's shape with a * on the
+     * ones it says to use: a log then shows whether a lane the card lights was the app's choice
+     * (issue #172, where the card said "Any lane" for a left turn).
+     */
+    private fun logLanes(step: androidx.car.app.navigation.model.Step) {
+        val lanes = step.lanes.orEmpty()
+        val text = if (lanes.isEmpty()) "" else lanes.joinToString(" ") { lane ->
+            lane.directions.orEmpty().joinToString(",", "[", "]") { d -> "${d.shape}${if (d.isRecommended) "*" else ""}" }
+        }
+        if (text == loggedLanes) return
+        loggedLanes = text
+        if (text.isNotEmpty()) GearslipLog.i("guidance: lanes $text (shape per LaneDirection, * = use)")
+    }
+
+    /** The turn the side chime last played for, so each turn chimes once. */
+    private var chimedKey: String? = null
+
+    /**
+     * Just before a turn, a two-note chime that says which way without words. Over the car's
+     * stereo music channel it comes from that side's speakers; on a mono channel (the
+     * directions channel nearly always is) it rises for right and falls for left.
+     */
+    private fun turnChime(side: Int) {
+        speaker.execute {
+            runCatching {
+                val music = musicSink()
+                if (music != null && music.channels == 2) {
+                    GearslipLog.i("guidance: turn chime from the ${if (side < 0) "left" else "right"}")
+                    speakOverMusic(music, chimePcm(music.sampleRate, 2, side))
+                    return@runCatching
+                }
+                val sink = link ?: return@runCatching
+                val pcm = chimePcm(16_000, 1, side)
+                val samples = ShortArray(pcm.size / 2) { i -> ((pcm[2 * i].toInt() and 0xFF) or (pcm[2 * i + 1].toInt() shl 8)).toShort() }
+                speakWav(sink, Wav.Pcm(samples, 16_000, 1), "the turn chime (${if (side < 0) "falling" else "rising"})")
+            }.onFailure { GearslipLog.w("guidance: could not play the turn chime: ${it.message}") }
+        }
+    }
+
+    /**
+     * Two short notes, rising for right and falling for left, then a little silence. In stereo
+     * the turn's side gets them at full level and the other side faintly, so the sound comes
+     * from where the car is going rather than from one speaker alone.
+     */
+    private fun chimePcm(rate: Int, channels: Int, side: Int): ByteArray {
+        val note = rate * 120 / 1000
+        val (first, second) = if (side > 0) 660.0 to 990.0 else 990.0 to 660.0
+        val frames = note * 2 + rate / 10
+        val out = ByteBuffer.allocate(frames * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until frames) {
+            val v = if (i >= note * 2) 0.0 else {
+                val pos = i % note
+                val f = if (i < note) first else second
+                // A quick fade in and a longer one out, so each note starts and ends without a click.
+                val env = minOf(pos / (rate * 0.008), 1.0) * (1.0 - 0.7 * pos / note)
+                kotlin.math.sin(2 * Math.PI * f * i / rate) * 9_000 * env
+            }
+            if (channels == 1) {
+                out.putShort(v.roundToInt().toShort())
+            } else {
+                val left = if (side < 0) 1.0 else 0.15
+                val right = if (side > 0) 1.0 else 0.15
+                out.putShort((v * left).roundToInt().toShort())
+                out.putShort((v * right).roundToInt().toShort())
+            }
+        }
+        return out.array()
+    }
+
     private fun speakWav(sink: AudioLink, wav: Wav.Pcm, what: String) {
         val music = musicSink()
         if (CarSettings.directionsOverMusic.value && music != null) {
@@ -457,6 +625,10 @@ object DirectionsVoice {
     }
 
     private const val TICK_MS = 500L
+    /** Peaks at or under this are silence: about -50 dB, under the hiss of a quiet recording. */
+    private const val VOICE_FLOOR = 100
+    /** Silence this long ends one prompt from the map app; pauses between its words are shorter. */
+    private const val VOICE_TAIL_MS = 800L
     private const val NEAR_SECONDS = 12L
     private const val NEAR_METERS = 120
     private const val PREPARE_FROM_METERS = 2_500

@@ -182,6 +182,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         GearslipLog.init(this)
         GearslipLog.installCrashHandler()
         GearslipLog.i("Gearslip ready")
+        app.seb3thehacker.gearslip.audio.AudioCaptureService.restoreSpeakerIfLeftMuted(this)
         app.seb3thehacker.gearslip.shizuku.ShizukuSetup.init(this)
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = { socket ->
             runOnUiThread { startWireless(socket) }
@@ -421,6 +422,12 @@ class GearslipActivity : ComponentActivity(), Projection {
             SessionStatus.failed("Accessory missing", "The system reported a USB attach but did not include the accessory.")
             return
         }
+        // Any app can send this activity an attach intent naming an accessory it made up, which
+        // would end the session that's running: only the accessory that's plugged in counts.
+        if (!pluggedIn(accessory)) {
+            GearslipLog.w("attach intent named an accessory that isn't plugged in - ignored")
+            return
+        }
         if (!AppSettings.cableEnabled(this)) {
             GearslipLog.i("accessory attached, but the cable is switched off - not connecting")
             return
@@ -441,6 +448,17 @@ class GearslipActivity : ComponentActivity(), Projection {
     /** A wireless session, or its start-up, is under way. */
     private fun wirelessActive(): Boolean =
         wirelessSocket != null || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+
+    /**
+     * [accessory] is the one plugged in, compared by what it says it is: [UsbAccessory.equals]
+     * also reads the serial number, which Android only gives an app it has given the accessory.
+     */
+    private fun pluggedIn(accessory: UsbAccessory): Boolean {
+        val attached = CableLink.attached(this) ?: return false
+        return attached.manufacturer == accessory.manufacturer && attached.model == accessory.model &&
+            attached.version == accessory.version && attached.description == accessory.description &&
+            attached.uri == accessory.uri
+    }
 
     /** Wireless gave up before reaching the car: use the cable if there is one. */
     private fun fallBackToCable() {
@@ -565,6 +583,11 @@ class GearslipActivity : ComponentActivity(), Projection {
         } catch (e: SecurityException) {
             GearslipLog.e("openAccessory refused - Android hasn't given Gearslip the car's USB connection", e)
             SessionStatus.failed("USB permission missing", "Android didn't let Gearslip open the car's USB connection. Unplug the cable and plug it in again, then allow Gearslip when asked.")
+            return
+        } catch (e: IllegalArgumentException) {
+            // AOSP's answer for an accessory that isn't the one plugged in, or one already gone.
+            GearslipLog.e("openAccessory refused - that accessory isn't plugged in", e)
+            SessionStatus.failed("Accessory unavailable", "Gearslip couldn't open the car's USB connection. Unplug the cable and plug it in again.")
             return
         }
         if (pfd == null) {

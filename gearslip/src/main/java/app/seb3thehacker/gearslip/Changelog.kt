@@ -15,6 +15,36 @@ object Changelog {
 
     val releases = listOf(
         Release(
+            5011, "0.5.1-alpha",
+            listOf(
+                "The turn card is half as tall, with bolder arrows, and the next turn wraps instead of being cut off.",
+                "The screen's edge glows on the side of each turn, and a chime plays from that side just before it. Turn either off in the car's settings.",
+                "Cars with a cluster screen show the next turn there.",
+                "A swipe on the turn card stays on the card instead of moving the map.",
+                "With Shizuku, your map app speaks its own turns through the car, and the car turns the music down for them.",
+                "The hang-up button on the steering wheel ends the call you're on.",
+                "Music plays without gaps on cars that confirm sound in large batches.",
+                "Music on the phone unmutes when Android closes Gearslip mid-drive.",
+                "Setup on the phone is four short pages.",
+            ),
+        ),
+        Release(
+            5001, "0.5.0-alpha",
+            listOf(
+                "Apps made for Gearslip show in the app grid and run on the car's screen.",
+                "Up to eight favourites sit at the top of the car's Phone app.",
+                "Calls ring in the car even when another app screens them.",
+                "Ask the car anything: Gearslip passes questions it can't answer to a chat server you host.",
+                "Pick a photo from your phone to sit behind the app grid.",
+                "Each car remembers its own sound choice, Bluetooth or through Gearslip.",
+                "The clock shows whether the phone is on Wi-Fi or mobile data, with its signal.",
+                "Media apps' own actions, such as Play next, show in the car.",
+                "Search results show whether each place is open.",
+                "The car's message card counts down along its bottom edge.",
+                "Gearslip connects again if it stops in the middle of a wireless drive.",
+            ),
+        ),
+        Release(
             4001, "0.4.0-alpha",
             listOf(
                 "The web browser opens on your bookmarks, with the search engine you choose and ads blocked.",

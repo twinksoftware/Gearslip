@@ -50,6 +50,7 @@ class AudioCaptureService : Service() {
             getSystemService(android.media.AudioManager::class.java)
                 .adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0)
             mutedPhone = true
+            app.seb3thehacker.gearslip.AppSettings.putString(this, KEY_LEFT_MUTED, "true")
             GearslipLog.i("audio: muted the phone's speaker for the drive")
         }.onFailure { GearslipLog.w("audio: could not mute the phone: ${it.message}") }
     }
@@ -57,11 +58,7 @@ class AudioCaptureService : Service() {
     private fun unmutePhone() {
         if (!mutedPhone) return
         mutedPhone = false
-        runCatching {
-            getSystemService(android.media.AudioManager::class.java)
-                .adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0)
-            GearslipLog.i("audio: gave the phone's speaker back")
-        }.onFailure { GearslipLog.w("audio: could not unmute the phone: ${it.message}") }
+        unmute(this, "audio: gave the phone's speaker back")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -271,6 +268,29 @@ class AudioCaptureService : Service() {
         private const val SILENCE_MS = 5_000L
 
         private var appContext: Context? = null
+
+        /** Set while Gearslip holds the phone's music muted, so a run Android killed can undo it. */
+        private const val KEY_LEFT_MUTED = "audio_left_phone_muted"
+
+        private fun unmute(context: Context, message: String) {
+            runCatching {
+                context.getSystemService(android.media.AudioManager::class.java)
+                    .adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0)
+                app.seb3thehacker.gearslip.AppSettings.putString(context, KEY_LEFT_MUTED, "")
+                GearslipLog.i(message)
+            }.onFailure { GearslipLog.w("audio: could not unmute the phone: ${it.message}") }
+        }
+
+        /**
+         * Android keeps a stream muted until someone unmutes it. When Android killed Gearslip in the
+         * middle of a drive, nothing did, and the next drive's music played muted, over Bluetooth
+         * too, since that's the same stream. Called at start and when a car connects.
+         */
+        fun restoreSpeakerIfLeftMuted(context: Context) {
+            if (running) return
+            if (app.seb3thehacker.gearslip.AppSettings.getString(context, KEY_LEFT_MUTED, "") != "true") return
+            unmute(context, "audio: the phone's music was still muted from a drive that ended early - unmuted it")
+        }
 
         /** True between onCreate and onDestroy; lets the activity tell a live capture from a crashed one. */
         @Volatile var running = false

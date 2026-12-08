@@ -4,6 +4,11 @@
 
     <!-- The projected WebView loads real pages; without this every load fails silently. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      Shizuku's library adds moe.shizuku.manager.permission.API_V23. Keep it: newer Shizuku never
+      grants it, but its server only hands its binder to apps whose manifest asks for it, so
+      without it Gearslip sees Shizuku as stopped while it runs.
+    -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets an update Gearslip installed itself skip Android's prompt. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -90,11 +95,12 @@
       whether it holds this permission (HostValidator.isValidHost checks it before falling back
       to a signature allow-list containing Android Auto's). It is defined by the car framework
       on Android Automotive, which does not exist on a phone, so nothing else defines it here
-      and Gearslip has to define it to be able to hold it.
+      and Gearslip has to define it to be able to hold it. Signature, so no other app on the
+      phone can hold it too and pass as a trusted host to every templated app.
     -->
     <permission
         android:name="android.car.permission.TEMPLATE_RENDERER"
-        android:protectionLevel="normal" />
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
     <!--

@@ -748,7 +748,7 @@
     <string name="help_usb_data_detail">GrapheneOS kann die Datenübertragung am USB-Anschluss blockieren. Ist die USB-C-Anschlusssteuerung auf „Nur laden“ eingestellt, erkennt das Auto das Smartphone auch mit einem Datenkabel nicht. Erlaube die Datenübertragung.</string>
     <string name="launcher_in_car">Dieses Gerät ist mit einem Auto verbunden. Gearslip wird daher auf dem Autodisplay angezeigt.</string>
     <string name="launcher_open_gearslip">Gearslip öffnen</string>
-    <string name="nav_arrival">Unter der Ankunftszeit in der Reisezeile: „16:30 Uhr / Ankunft“</string>
+    <string name="nav_arrival">Ankunft</string>
     <string name="nav_lane_any">Beliebige Fahrspur</string>
     <string name="nav_lane_from_left">Fahre auf der %1$d Spur von links</string>
     <string name="nav_lane_from_right">Fahre auf der %1$d Spur von rechts</string>
@@ -762,7 +762,7 @@
         <item quantity="one">Fahren Sie auf der rechten Spur</item>
         <item quantity="other">Verwenden Sie die rechten %d Fahrspuren</item>
     </plurals>
-    <string name="nav_to_go">zum Mitnehmen</string>
+    <string name="nav_to_go">verbleibend</string>
     <string name="privacy_policy">Datenschutzerklärung</string>
     <string name="privacy_policy_sub">Was Gearslip sendet, an wen und warum</string>
     <string name="settings_bt_address">Bluetooth-Adresse des Smartphones</string>

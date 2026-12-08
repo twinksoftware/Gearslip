@@ -140,6 +140,9 @@ android {
     lint {
         // Weblate fills languages in a string at a time; the rest fall back to English.
         disable += "MissingTranslation"
+        // A string dropped from English stays in the languages until Weblate's Cleanup add-on
+        // removes it there, and those files are Weblate's alone, so that gap mustn't fail a build.
+        warning += "ExtraTranslation"
     }
 
     compileOptions {

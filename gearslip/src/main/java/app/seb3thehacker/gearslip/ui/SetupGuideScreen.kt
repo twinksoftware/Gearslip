@@ -432,7 +432,7 @@ internal fun AudioChoice() {
 }
 
 @Composable
-private fun AudioCard(title: String, tag: String?, body: String, selected: Boolean, onClick: () -> Unit) {
+internal fun AudioCard(title: String, tag: String?, body: String, selected: Boolean, onClick: () -> Unit) {
     val c = introColors()
     val shape = MaterialTheme.shapes.extraLarge
     Row(
@@ -440,18 +440,18 @@ private fun AudioCard(title: String, tag: String?, body: String, selected: Boole
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) c.primaryC else Color.Transparent)
-            .border(BorderStroke(2.dp, if (selected) c.primary else c.outline), shape)
+            .border(if (selected) BorderStroke(2.dp, c.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
         RadioButton(selected = selected, onClick = null)
         Column(Modifier.padding(start = 12.dp)) {
-            Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            tag?.let { Text(it, color = c.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
+            Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.bodyLarge)
+            tag?.let { Text(it, color = c.primary, style = MaterialTheme.typography.labelMedium) }
             Text(
                 body, color = if (selected) c.onPrimaryC else c.onVariant,
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 21.sp),
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }

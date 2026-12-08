@@ -410,7 +410,8 @@ private class LoggingClient(
 
     override fun onPageFinished(view: WebView?, url: String?) {
         documentUrl.set(url)
-        GearslipLog.i("car web page loaded: $url")
+        // Only the host: logs get shared in bug reports, and a page's address can carry tokens.
+        GearslipLog.i("car web page loaded: ${url?.let { android.net.Uri.parse(it).host }}")
         AdBlockManager.logPageCost(url)
         view?.let(onLoaded)
         view?.evaluateJavascript(FOCUS_TRACKING_JS, null)
@@ -421,13 +422,13 @@ private class LoggingClient(
     // INTERNET permission, no network) looks like a successful one.
     override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
         if (request?.isForMainFrame == true) {
-            GearslipLog.e("car web page FAILED: ${request.url} - ${error?.errorCode} ${error?.description}")
+            GearslipLog.e("car web page FAILED: ${request.url.host} - ${error?.errorCode} ${error?.description}")
         }
     }
 
     override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, response: WebResourceResponse?) {
         if (request?.isForMainFrame == true) {
-            GearslipLog.w("car web page HTTP ${response?.statusCode} for ${request.url}")
+            GearslipLog.w("car web page HTTP ${response?.statusCode} for ${request.url.host}")
         }
     }
 }

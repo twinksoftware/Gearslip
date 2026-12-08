@@ -195,7 +195,7 @@ private fun IntroCard(onOpen: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     SettingsCard {
         SettingsRow(
-            stringResource(R.string.home_intro_title),
+            stringResource(R.string.home_intro_title_version, Intro.release),
             Modifier.clickable(onClick = onOpen),
             subtitle = stringResource(R.string.home_intro_sub),
             icon = Icons.Filled.Star,
@@ -404,16 +404,21 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         // GrapheneOS keeps its USB-C port setting under Security & privacy.
         if (noCar && grapheneOs) {
             Spacer(Modifier.height(12.dp))
-            Button(onClick = {
-                runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
-            }) { Text(stringResource(R.string.status_open_settings)) }
+            // Full width and the same height as the connect buttons under it, so the card's buttons line up.
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
         // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
         if (status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.status_cert_hint), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = { onOpenCarGroup(CarGroup.CONNECTION) }) { Text(stringResource(R.string.status_cert_button)) }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { onOpenCarGroup(CarGroup.CONNECTION) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(stringResource(R.string.status_cert_button), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {

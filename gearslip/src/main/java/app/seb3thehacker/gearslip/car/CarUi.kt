@@ -363,6 +363,8 @@ fun CarUi() {
                                 }
                             }
                         }
+                        // Under the popups and toasts: the side of the turn, for the corner of the eye.
+                        TurnGlowOverlay()
                         CarToastOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
                         CarAlertOverlay(Modifier.align(Alignment.TopCenter))
                         CallPromptOverlay()

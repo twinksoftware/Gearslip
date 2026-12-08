@@ -43,7 +43,7 @@ import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.stats.UsageStats
 
-private enum class Screen { HOME, LOGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, WHATS_NEW, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES, INTRO }
+private enum class Screen { HOME, LOGS, CAR_PREVIEW, CERT_SETUP, SETUP_GUIDE, USAGE_NOTES, HELP, RECOMMENDED_APPS, CAR_GROUP, SAVED_PLACES, INTRO }
 
 /** Three screens and a back stack of depth one: no navigation library needed. */
 @Composable
@@ -75,7 +75,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         screen = when (screen) {
             Screen.RECOMMENDED_APPS -> Screen.CAR_GROUP
             // The same place their own back arrows go: Home or Settings, whichever opened them.
-            Screen.HELP, Screen.WHATS_NEW, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
+            Screen.HELP, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
             Screen.CAR_GROUP -> if (carGroupFromIntro) Screen.INTRO else Screen.HOME
             Screen.CERT_SETUP -> if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
             else -> Screen.HOME
@@ -144,8 +144,6 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onIndexChange = { introPage = it },
                     onDone = { screen = Screen.HOME },
                     onOpenCarGroup = { carGroup = it; carGroupFromIntro = true; screen = Screen.CAR_GROUP },
-                    // Closes the intro and lands on What's new; back goes to Home.
-                    onOpenWhatsNew = { backTo = Screen.HOME; screen = Screen.WHATS_NEW },
                 )
                 Screen.CAR_GROUP -> CarGroupScreen(
                     carGroup,
@@ -153,7 +151,6 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
                     onReplayTutorial = { screen = Screen.SETUP_GUIDE },
                 )
-                Screen.WHATS_NEW -> WhatsNewScreen(onBack = { screen = backTo })
                 Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
                 Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
                 Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })

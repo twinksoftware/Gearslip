@@ -495,6 +495,8 @@ private fun GroupRows(group: CarGroup) {
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
     val directionsOverMusic by CarSettings.directionsOverMusic.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
+    val turnGlow by CarSettings.turnGlow.collectAsState()
+    val turnChime by CarSettings.turnChime.collectAsState()
     val systemSpeech by CarSettings.systemSpeech.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
     val locationWarning by CarSettings.locationWarning.collectAsState()
@@ -589,6 +591,10 @@ val appColors by CarSettings.appColors.collectAsState()
                     note = stringResource(R.string.car_directions_over_music_note),
                 )
             }
+            SettingsDivider()
+            Toggle(stringResource(R.string.car_turn_chime), turnChime, CarSettings::setTurnChime, note = stringResource(R.string.car_turn_chime_note))
+            SettingsDivider()
+            Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
             SettingsDivider()
             Toggle(
                 stringResource(R.string.car_phone_speech),

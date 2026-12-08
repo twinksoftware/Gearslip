@@ -1,7 +1,5 @@
 package app.seb3thehacker.gearslip
 
-import app.seb3thehacker.gearslip.car.CarEnvironment
-
 /**
  * Which cars want the short service discovery request. Since 0.3.39 Gearslip sends what a real
  * phone does: its icon at three sizes and a session ID. A 2017 Hyundai on protocol 1.0 ignored
@@ -17,7 +15,7 @@ object ServiceDiscoveryQuirks {
 
     /** The car hung up after [plain] (or the full) request: switch it to the other one. */
     fun droppedAfter(car: String?, plain: Boolean) {
-        val context = CarEnvironment.appContext ?: return
+        val context = SessionReport.context ?: return
         car ?: return
         val now = cars()
         val next = if (plain) now - car else now + car
@@ -27,7 +25,7 @@ object ServiceDiscoveryQuirks {
     }
 
     private fun cars(): Set<String> {
-        val context = CarEnvironment.appContext ?: return emptySet()
+        val context = SessionReport.context ?: return emptySet()
         return AppSettings.getString(context, KEY, "").split(",").filter { it.isNotEmpty() }.toSet()
     }
 }

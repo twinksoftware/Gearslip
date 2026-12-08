@@ -70,6 +70,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.res.stringResource
+import app.seb3thehacker.gearslip.R
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.LocalContentColor
@@ -115,7 +119,7 @@ object Intro {
     private const val KEY_HIDDEN = "hidden_release"
 
     /** The release this intro is about. A later release with its own intro shows the card again. */
-    const val release: String = "0.5"
+    const val release: String = "0.5.1"
 
     private val hiddenFlow = MutableStateFlow(false)
     val hidden: StateFlow<Boolean> = hiddenFlow
@@ -169,7 +173,7 @@ private class Ui(
 @Composable
 fun IntroScreen(
     index: Int, onIndexChange: (Int) -> Unit, onDone: () -> Unit,
-    onOpenCarGroup: (CarGroup) -> Unit, onOpenWhatsNew: () -> Unit,
+    onOpenCarGroup: (CarGroup) -> Unit,
 ) {
     val c = introColors()
     val m = MaterialTheme.colorScheme
@@ -182,71 +186,65 @@ fun IntroScreen(
     val tones = listOf(c.primaryC to c.onPrimaryC, c.secondaryC to c.onSecondaryC, c.tertiaryC to c.onTertiaryC)
     val (tone, onTone) = tones[index % tones.size]
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+    // The page's name for the header, as Setup shows its pages' names.
+    val heading = when (step) {
+        IntroStep.WELCOME -> "What's new"
+        IntroStep.VOICE -> "Voice"
+        IntroStep.WALLPAPER -> "Wallpaper"
+        IntroStep.SOUND -> "Sound"
+        IntroStep.CALLS -> "Calls"
+        IntroStep.UPDATES -> "Updates"
+        IntroStep.DEV -> "For developers"
+        IntroStep.DONE -> "That's ${Intro.release}"
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(m.background)) {
         val ui = Ui(c, maxWidth, LocalDensity.current, tone, onTone, m.surfaceVariant)
         with(ui) {
-            Column(Modifier.fillMaxSize().padding(horizontal = cq(6f))) {
-                Spacer(Modifier.height(cq(3f)))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            // The same frame as Setup: the page's name and how far through, then the page, then
+            // the footer's buttons, with the header and footer staying put.
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        "Skip", color = c.primary, style = TextStyle(fontSize = sp(3.8f), fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.clip(CircleShape).clickable(onClick = onDone).padding(horizontal = cq(3.2f), vertical = cq(2.4f)),
+                        heading, color = m.onBackground,
+                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
                     )
+                    PageBar(c, index, steps.size)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(horizontal = cq(6f))) {
                     when (step) {
                         IntroStep.WELCOME -> Welcome()
-                        IntroStep.VOICE -> Page(step, null, "Voice", "Bring your own AI.",
+                        IntroStep.VOICE -> Page(step, null, "Bring your own AI.",
                             "Ask the car anything. Gearslip runs its own commands and passes every other question to a chat model you host, such as Ollama.") {
                             VoiceCard { onOpenCarGroup(CarGroup.SOUND) }
                         }
-                        IntroStep.WALLPAPER -> Page(step, Icons.Filled.AccountBox, "Wallpaper", "A wallpaper for your apps.",
+                        IntroStep.WALLPAPER -> Page(step, Icons.Filled.AccountBox, "A wallpaper for your apps.",
                             "Pick a photo from your phone to sit behind the car's app grid.") { WallpaperCard() }
-                        IntroStep.SOUND -> Page(step, Icons.Filled.PlayArrow, "Sound", "Pick how music reaches the car.",
+                        IntroStep.SOUND -> Page(step, Icons.Filled.PlayArrow, "Pick how music reaches the car.",
                             "Each car remembers its own choice, so your car and a rental can differ.") { SoundCard() }
-                        IntroStep.CALLS -> Page(step, Icons.Filled.Call, "Calls", "Your people, one tap away.",
+                        IntroStep.CALLS -> Page(step, Icons.Filled.Call, "Your people, one tap away.",
                             "Up to eight favourites sit at the top of the car's Phone app. Calls also ring on the car when another app screens them.") { CallsCard() }
-                        IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "Updates", "You decide when Gearslip updates.",
+                        IntroStep.UPDATES -> Page(step, Icons.Filled.Lock, "You decide when Gearslip updates.",
                             "Pick how you hear about new versions.") { UpdatesCard() }
-                        IntroStep.DEV -> Page(step, null, "For developers", "Make an app for the car.",
+                        IntroStep.DEV -> Page(step, null, "Make an app for the car.",
                             "Add a small library, describe each screen, and Gearslip draws it in the car's own style.",
                             custom = { GearslipLogo(Modifier.size(cq(24f))) }) { DevCard() }
-                        IntroStep.DONE -> Page(step, Icons.Filled.Check, "That's 0.5", "Thank you. Let's drive.",
-                            "Gearslip has been downloaded 10,000 times. Everyone who tried it, reported a bug, or sent a trace from your car made it better. Everything you picked here can change later on Home.") { DoneCard(onOpenWhatsNew) }
+                        IntroStep.DONE -> Page(step, Icons.Filled.Check, "Thank you. Let's drive.",
+                            "Everyone who tried Gearslip, reported a bug, or sent a trace from your car made it better. Everything you picked here can change later on Home.") { DoneCard() }
                     }
                 }
-                Spacer(Modifier.height(cq(3f)))
-                Dots(c, steps.size, index, ui::cq, Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(cq(2.4f)))
-                Row(
-                    Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(cq(2f)), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${index + 1} of ${steps.size}", color = c.onVariant, style = TextStyle(fontSize = sp(3.4f), fontWeight = FontWeight.SemiBold))
-                }
-                Spacer(Modifier.height(cq(3.4f)))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(cq(3f))) {
-                    if (index > 0) {
-                        Text(
-                            "Back", color = c.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold),
-                            modifier = Modifier.weight(1f).clip(CircleShape).border(BorderStroke(1.5.dp, c.outline), CircleShape)
-                                .clickable { onIndexChange(index - 1) }.padding(vertical = cq(3.8f)),
-                        )
-                    }
-                    Text(
-                        if (index == steps.lastIndex) "Start" else "Next", color = c.onPrimary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.weight(1f).clip(CircleShape).background(c.primary)
-                            .clickable { if (index < steps.lastIndex) onIndexChange(index + 1) else onDone() }
-                            .padding(vertical = cq(3.8f)),
-                    )
-                }
-                // Clear of the gesture bar or three-button nav bar, plus a little air.
-                Spacer(Modifier.height(cq(5f)))
-                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                Spacer(Modifier.height(cq(4f)))
+                // Skip ends the tour: its pages only show what's new, so there's no page to pass over.
+                val last = index == steps.lastIndex
+                PagerFooter(
+                    if (last) "Start" else stringResource(R.string.guide_next),
+                    onNext = { if (last) onDone() else onIndexChange(index + 1) },
+                    onBack = if (index > 0) ({ onIndexChange(index - 1) }) else null,
+                    onSkip = if (last) null else onDone,
+                )
             }
         }
     }
@@ -263,7 +261,7 @@ private fun Ui.Chip(text: String, bg: Color, fg: Color) {
 /** One page: the badge and label, a headline, a line of words, and the real setting pinned at the bottom. */
 @Composable
 private fun Ui.Page(
-    key: Any, icon: ImageVector?, label: String, title: String, body: String,
+    key: Any, icon: ImageVector?, title: String, body: String,
     custom: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -271,16 +269,14 @@ private fun Ui.Page(
         0f, 360f, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "spin",
     )
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().moreBelow(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
-        Row(Modifier.up(entrance(key, 0, 500), cq(5f)), horizontalArrangement = Arrangement.spacedBy(cq(3f)), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(cq(24f)).pop(entrance(key, 50, 800)), contentAlignment = Alignment.Center) {
-                if (custom != null) custom() else {
-                Cookie(tone, Modifier.fillMaxSize().graphicsLayer { rotationZ = spin })
-                if (icon != null) Icon(icon, null, tint = onTone, modifier = Modifier.size(cq(11.5f)))
-                else MicBadge()
-                }
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(cq(3.2f))) {
+        Box(Modifier.padding(top = cq(2f)).size(cq(24f)).pop(entrance(key, 50, 800)), contentAlignment = Alignment.Center) {
+            if (custom != null) custom() else {
+            Cookie(tone, Modifier.fillMaxSize().graphicsLayer { rotationZ = spin })
+            if (icon != null) Icon(icon, null, tint = onTone, modifier = Modifier.size(cq(11.5f)))
+            else MicBadge()
             }
-            Text(label.uppercase(), color = c.onVariant, style = TextStyle(fontSize = sp(4.8f), fontWeight = FontWeight.Bold, letterSpacing = sp(.25f)))
         }
         Text(
             title, color = c.onSurface,
@@ -300,6 +296,10 @@ private fun Ui.Page(
             CompositionLocalProvider(LocalContentColor provides c.onVariant) { content() }
         }
         Spacer(Modifier.height(cq(2f)))
+    }
+    // Shadows where the page runs under the header or the footer, as on Setup's pages.
+    if (scroll.canScrollBackward) ScrollShadow(Modifier.align(Alignment.TopCenter), fromTop = true)
+    if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
     }
 }
 
@@ -450,7 +450,7 @@ private fun Ui.SoundCard() {
         ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.GEARSLIP) }
         Option(
             route == CarSettings.AudioRoute.SHIZUKU, "Through Gearslip with Shizuku",
-            "No question each drive, and your map app's voice comes through too. The free Shizuku app has to be running.", tag = "Optional",
+            "No question each drive, and your map app's voice comes through too. The free Shizuku app has to be running.",
         ) {
             CarSettings.setAudioRoute(CarSettings.AudioRoute.SHIZUKU)
             // Ask Shizuku for its permission right here, then do the one-time steps, if it's running.
@@ -529,7 +529,6 @@ private fun Ui.UpdatesCard() {
     )
 }
 
-private const val GEAR_PATH = "M54 36.18 58.64 30.7 67.2 34.24 66.6 41.4 71.82 54 77.3 58.64 73.76 67.2 66.6 66.6 67.2 73.76 58.64 77.3 54 71.82 49.36 77.3 40.8 73.76 41.4 66.6 34.24 67.2 30.7 58.64 36.18 54 30.7 49.36 34.24 40.8 41.4 41.4 40.8 34.24 49.36 30.7ZM54 46.08A7.92 7.92 0 1 1 53.99 46.08Z"
 private const val LOGO_GEAR_PATH = "M54 27 61.02 18.69 74 24.07 73.09 34.91 81 54 89.31 61.02 83.93 74 73.09 73.09 74 83.93 61.02 89.31 54 81 46.98 89.31 34 83.93 34.91 73.09 24.07 74 18.69 61.02 27 54 18.69 46.98 24.07 34 34.91 34.91 34 24.07 46.98 18.69Z"
 
 /** The app icon: a dark disc, a grey gear, and the red slip. */
@@ -547,59 +546,6 @@ private fun GearslipLogo(modifier: Modifier) {
             drawPath(slip, Color(0xFF8C1F1F))
             drawCircle(Color(0xFF0C0C0D), 12f, Offset(54f, 54f))
         }
-    }
-}
-
-/** The black Works with Gearslip badge, the same one apps put in their README. */
-@Composable
-private fun Ui.WideBadge() {
-    val gear = remember { PathParser().parsePathString(GEAR_PATH).toPath().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd } }
-    val w = cq(50f)
-    Box(Modifier.width(w).height(w * 54f / 180f)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val k = size.width / 180f
-            drawRoundRect(Color.Black, Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(8f * k))
-            drawRoundRect(
-                Color(0xFFA6A6A6), Offset(.5f * k, .5f * k), Size(size.width - k, size.height - k),
-                androidx.compose.ui.geometry.CornerRadius(7.5f * k), style = androidx.compose.ui.graphics.drawscope.Stroke(k),
-            )
-            translate(12f * k, 8.5f * k) {
-                scale(.64f * k, .64f * k, Offset.Zero) {
-                    translate(-29.5f, -25.5f) {
-                        drawPath(gear, Color.White)
-                        val slip = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(78.61f, 40.7f); lineTo(85.31f, 43.29f); lineTo(84.74f, 52.55f); lineTo(77.78f, 54.31f); close()
-                        }
-                        drawPath(slip, Color(0xFFC44545))
-                    }
-                }
-            }
-        }
-        Text("WORKS WITH", color = Color.White, style = TextStyle(fontSize = sp(2.8f), fontWeight = FontWeight.Medium, letterSpacing = sp(.3f)),
-            modifier = Modifier.offset(x = w * (58f / 180f), y = w * (9f / 180f)))
-        Text("Gearslip", color = Color.White, style = TextStyle(fontSize = sp(6.6f), fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.offset(x = w * (57f / 180f), y = w * (17f / 180f)))
-    }
-}
-
-/** The flat badge for a row of README shields, in the same black as the wide one. */
-@Composable
-private fun Ui.FlatBadge() {
-    val gear = remember { PathParser().parsePathString(GEAR_PATH).toPath().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd } }
-    val w = cq(44f)
-    Box(Modifier.width(w).height(w * 20f / 140f).clip(RoundedCornerShape(w * 3f / 140f)), contentAlignment = Alignment.CenterStart) {
-        Canvas(Modifier.fillMaxSize()) {
-            val k = size.width / 140f
-            drawRect(Color(0xFF131415), Offset.Zero, Size(85f * k, size.height))
-            drawRect(Color(0xFF8C1F1F), Offset(85f * k, 0f), Size(55f * k, size.height))
-            translate(5f * k, 3.5f * k) {
-                scale(.228f * k, .228f * k, Offset.Zero) {
-                    translate(-29.5f, -25.5f) { drawPath(gear, Color.White) }
-                }
-            }
-        }
-        Text("works with", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (21f / 140f)))
-        Text("Gearslip", color = Color.White, maxLines = 1, style = TextStyle(fontSize = sp(3f)), modifier = Modifier.padding(start = w * (90f / 140f)))
     }
 }
 
@@ -635,9 +581,16 @@ private fun Ui.DevCard() {
             Column(Modifier.weight(1f)) { Label(title, note) }
         }
     }
-    WideBadge()
+    // The README's own badge files, drawn at the size a README shows them.
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(R.drawable.works_with_badge_wide), "Works with Gearslip",
+        modifier = Modifier.size(180.dp, 54.dp),
+    )
     Text("Wide, for a website or the top of your README.", color = c.onVariant, style = TextStyle(fontSize = sp(3f)))
-    FlatBadge()
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(R.drawable.works_with_badge_flat), "Works with Gearslip",
+        modifier = Modifier.size(140.dp, 20.dp),
+    )
     Text("Flat, for a row of README badges.", color = c.onVariant, style = TextStyle(fontSize = sp(3f)))
     Rule()
     Label("Templates only, for now.", "Apps use these four templates. They can't draw their own pixels or send images yet.")
@@ -658,25 +611,15 @@ private fun Ui.DevCard() {
 }
 
 @Composable
-private fun Ui.ThanksCard() {
-    Text(
-        "10,000", color = c.primary,
-        style = TextStyle(fontSize = sp(21f), fontWeight = FontWeight.Black, letterSpacing = sp(-1f)),
-        modifier = Modifier.pop(entrance("thanks", 200, 800)),
-    )
-    Text("DOWNLOADS", color = c.onVariant, style = TextStyle(fontSize = sp(3.6f), fontWeight = FontWeight.Bold, letterSpacing = sp(.2f)))
-    Row(horizontalArrangement = Arrangement.spacedBy(cq(1.6f))) {
-        repeat(6) { i -> Box(Modifier.size(cq(4.4f)).pop(entrance("thanks$i", 500 + i * 90, 500)).clip(CircleShape).background(tone)) }
-    }
-}
-
-@Composable
-private fun Ui.DoneCard(onOpenWhatsNew: () -> Unit) {
-    ThanksCard()
-    Rule()
+private fun Ui.DoneCard() {
+    val context = LocalContext.current
     // Padded inside the rounded clip, so the words and chip never touch the edge.
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(cq(3f))).clickable(onClick = onOpenWhatsNew).padding(horizontal = cq(2.4f), vertical = cq(2f))) {
-        Label("What's new", "Every change in 0.5, and in each release before it.") { Chip("Open", tone, onTone) }
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(cq(3f)))
+            .clickable { GearslipLinks.open(context, GearslipLinks.RELEASE_NOTES) }
+            .padding(horizontal = cq(2.4f), vertical = cq(2f)),
+    ) {
+        Label("What's new", "Every change in ${Intro.release}, in the release notes on GitHub.") { Chip("Open", tone, onTone) }
     }
 }
 
@@ -715,7 +658,9 @@ private fun Ui.Welcome() {
             Text("Welcome to", color = c.onVariant, style = TextStyle(fontSize = sp(4.4f), fontWeight = FontWeight.SemiBold), modifier = Modifier.up(entrance(key, 100), cq(7f)))
             Text(
                 Intro.release, color = c.primary,
-                style = TextStyle(fontSize = sp(44f), fontWeight = FontWeight.Black, letterSpacing = sp(-2.4f), lineHeight = sp(38f)),
+                // A shorter size once the version has a third number, so "0.5.1" still fits the width.
+                style = if (Intro.release.length > 3) TextStyle(fontSize = sp(34f), fontWeight = FontWeight.Black, letterSpacing = sp(-1.8f), lineHeight = sp(30f))
+                    else TextStyle(fontSize = sp(44f), fontWeight = FontWeight.Black, letterSpacing = sp(-2.4f), lineHeight = sp(38f)),
                 modifier = Modifier.offset(x = -cq(1.5f)).pop(entrance(key, 250, 900)),
             )
             Text(

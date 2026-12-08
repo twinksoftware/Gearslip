@@ -282,7 +282,7 @@
     <string name="car_wallpaper_same">One photo for day and night</string>
     <string name="car_wallpaper_same_note">Turn this off to pick a second photo for when the car\'s screen is dark.</string>
     <string name="car_wallpaper_single">Photo</string>
-    <string name="home_intro_title">What\'s new in 0.5</string>
+    <string name="home_intro_title_version">What\'s new in %1$s</string>
     <string name="home_intro_sub">A short tour of the changes, with the settings worth a look</string>
     <string name="home_intro_hide">Hide</string>
     <string name="settings_intro">Welcome tour</string>
@@ -545,7 +545,6 @@
     <string name="command_copied">Command copied</string>
 
     <!--  -->
-    <string name="whats_new_this_version">%1$s (this version)</string>
 
     <!-- Car settings screen -->
     <string name="carset_theme">Theme</string>
@@ -824,7 +823,7 @@
     <string name="settings_shizuku_footer">Shizuku gives Gearslip the powers of adb without a computer. With it, Android stops asking to share the screen every drive, and any phone app can open on the car screen.</string>
     <string name="shizuku_set_up">Set up with Shizuku</string>
     <string name="shizuku_working">Setting up…</string>
-    <string name="shizuku_done">Set up through Shizuku. Nothing more to do here.</string>
+    <string name="shizuku_done">Shizuku is set up. Nothing else to do.</string>
     <string name="shizuku_stopped">Shizuku is installed but not running. Start it in the Shizuku app, then come back here.</string>
     <string name="web_start_page">Start page</string>
     <string name="web_fullscreen">Full screen</string>
@@ -854,6 +853,10 @@
     <!-- Car app navigation -->
     <string name="nav_finding_route">Finding a route…</string>
     <string name="nav_then">Then</string>
+    <string name="car_turn_glow">Glow on the turn\'s side</string>
+    <string name="car_turn_glow_note">The edge of the screen on the side you turn to lights up as the turn comes, brighter the closer it is.</string>
+    <string name="car_turn_chime">Chime from the turn\'s side</string>
+    <string name="car_turn_chime_note">A short chime just before each turn, from the speakers on that side. Cars that play in mono hear it rise for right and fall for left.</string>
     <string name="nav_stop">Stop navigating</string>
     <string name="nav_finding_routes">Finding routes…</string>
 
@@ -1140,19 +1143,17 @@
     <string name="gsapp_bad_screen">%1$s sent a screen Gearslip can\'t show.</string>
     <!-- One-page setup -->
     <string name="setup_title">Set up Gearslip</string>
-    <string name="setup_sub">A few taps before your first drive.</string>
     <string name="setup_to_connect">To connect</string>
     <string name="setup_for_drive">For the drive</string>
-    <string name="setup_more">More (%1$d)</string>
+    <string name="setup_extras">Optional extras</string>
     <string name="setup_more_note">Everything here also works later.</string>
     <string name="setup_cert_title">Car certificate</string>
     <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one. It can download a public one, or use your own file.</string>
     <string name="setup_cert_done">Ready.</string>
     <string name="setup_cert_action">Get a certificate</string>
     <string name="setup_aa_done">Android Auto is off.</string>
-    <string name="setup_basics_title">Calls, map and music</string>
-    <string name="setup_basics_body">The car shows who\'s calling and can call your contacts, the map knows where you are, the car can pair for calls, and Gearslip can hear you when you ask for something. Android asks a few times. Tap Allow each time. What you say stays on the phone.</string>
-    <string name="setup_basics_action">Allow calls, map and music</string>
+    <string name="setup_calls_action">Allow calls</string>
+    <string name="setup_location_action">Allow location</string>
     <string name="setup_allowed">Allowed.</string>
     <string name="setup_done">Done.</string>
     <string name="setup_answered">Answered. Change it any time under General.</string>
@@ -1162,6 +1163,19 @@
         <item quantity="one">%1$d step left before your first drive.</item>
         <item quantity="other">%1$d steps left before your first drive.</item>
     </plurals>
+    <!-- Setup's pages: "2 of 4" beside the progress bar at the bottom -->
+    <string name="setup_page_of">%1$d of %2$d</string>
+    <string name="setup_page_cert">Certificate</string>
+    <string name="setup_page_permissions">Permissions</string>
+    <string name="setup_page_audio">Audio</string>
+    <string name="setup_page_settings">App settings</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_group_sound">Sound in the car</string>
+    <string name="setup_group_voice">Voice commands</string>
+    <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
+    <string name="setup_update_off_sub">Check any time under Settings, Updates.</string>
+    <!-- Setup's first page, under the safety note -->
+    <string name="setup_disclaimer">Gearslip comes as is, with no warranty of any kind. You use it at your own risk. Twink Software LLC is not liable for any crash, injury, damage, fine or other loss that comes from using it.</string>
     <!-- Favourites at the top of the car's Phone app -->
     <string name="favourites_title">Favourites</string>
     <string name="favourites_sub">People to call in one tap from the car</string>

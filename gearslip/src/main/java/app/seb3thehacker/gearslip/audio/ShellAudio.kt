@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.car.CarSettings
+import app.seb3thehacker.gearslip.car.DirectionsVoice
 import app.seb3thehacker.gearslip.shizuku.ShellBridge
 import app.seb3thehacker.gearslip.shizuku.ShizukuSetup
 import kotlin.math.abs
@@ -43,17 +44,24 @@ internal object ShellAudio {
         val rate = CarAudio.sampleRate
         val channels = CarAudio.channels
         ShellBridge.call { shell ->
-            val pipe = runCatching { shell.startAudio(rate, channels) }.getOrNull()
+            val started = runCatching { shell.startAudio(rate, channels) }
+            val pipe = started.getOrNull()
             if (pipe == null || !reading) {
                 pipe?.close()
                 if (reading) {
-                    log.w("Shizuku couldn't record the phone's sound - asking for the usual capture instead")
+                    // A Pixel 8 Pro on Android 17 failed here every drive, and the log never said why.
+                    val why = started.exceptionOrNull()?.toString()
+                        ?: runCatching { shell.audioError() }.getOrElse { "can't ask the shell: $it" }
+                        ?: "no reason given"
+                    log.w("Shizuku couldn't record the phone's sound ($why) - asking for the usual capture instead")
                     stop()
                     main.post(onFailed)
                 }
                 return@call
             }
             pump(pipe, rate, channels)
+            // The directions channel may be open already; if it opens later, it asks then.
+            startGuidance(context)
         }
     }
 
@@ -102,11 +110,75 @@ internal object ShellAudio {
 
     fun stop() {
         reading = false
+        stopGuidance()
         if (!acquired) return
         acquired = false
         ShellBridge.call { runCatching { it.stopAudio() } }
         ShellBridge.release()
     }
+
+    @Volatile private var guiding = false
+    @Volatile private var guidanceAcquired = false
+
+    /**
+     * The map app's own voice, taken off the phone's speaker by the shell and handed to
+     * [DirectionsVoice] for the car's directions channel, as Android Auto does. Only while music
+     * goes through Shizuku and the car has a directions channel; if it can't, nothing changes and
+     * Gearslip speaks the turns itself.
+     */
+    fun startGuidance(context: Context) {
+        if (guiding || !reading) return
+        val (rate, channels) = DirectionsVoice.sinkFormat() ?: return
+        guiding = true
+        guidanceAcquired = true
+        ShellBridge.acquire(context)
+        ShellBridge.call { shell ->
+            val started = runCatching { shell.startGuidance(rate, channels) }
+            val pipe = started.getOrNull()
+            if (pipe == null || !guiding) {
+                pipe?.close()
+                if (guiding) {
+                    val why = started.exceptionOrNull()?.toString()
+                        ?: runCatching { shell.guidanceError() }.getOrElse { "can't ask the shell: $it" }
+                        ?: "no reason given"
+                    log.w("Shizuku couldn't take the map app's voice ($why) - Gearslip speaks the turns itself")
+                    stopGuidance()
+                }
+                return@call
+            }
+            log.i("the map app's own voice goes to the car's directions channel at ${rate}Hz x$channels")
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+                val buffer = ByteArray(rate / 50 * channels * 2)
+                try {
+                    ParcelFileDescriptor.AutoCloseInputStream(pipe).use { input ->
+                        while (guiding) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            if (n > 0) DirectionsVoice.appVoice(buffer, n)
+                        }
+                    }
+                } catch (t: Throwable) {
+                    log.e("the map app's voice stopped coming", t)
+                } finally {
+                    DirectionsVoice.appVoiceEnded()
+                    if (guiding) stopGuidance()
+                }
+            }, "gearslip-shell-guidance").apply { isDaemon = true; start() }
+        }
+    }
+
+    fun stopGuidance() {
+        guiding = false
+        if (!guidanceAcquired) return
+        guidanceAcquired = false
+        // Unregistered, the map app's voice plays on the phone again.
+        ShellBridge.call { runCatching { it.stopGuidance() } }
+        ShellBridge.release()
+    }
+
+    /** Whether music is recorded through Shizuku now, so the directions can be too. */
+    val running: Boolean get() = reading
 
     private const val CHUNK_BYTES = 4096
     private const val LEVEL_LOG_MS = 3_000L

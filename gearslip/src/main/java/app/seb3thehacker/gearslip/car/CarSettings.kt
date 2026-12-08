@@ -76,6 +76,8 @@ object CarSettings {
     private const val KEY_AUDIO_CARS = "car_audio_through_gearslip_cars"
     private const val KEY_CAR_ROUTES = "car_audio_route_per_car"
 private const val KEY_SPEAK_DIRECTIONS = "car_speak_directions"
+private const val KEY_TURN_GLOW = "car_turn_glow"
+private const val KEY_TURN_CHIME = "car_turn_chime"
 private const val KEY_DIRECTIONS_OVER_MUSIC = "car_directions_over_music"
 private const val KEY_BLUETOOTH_WARNING = "car_bluetooth_warning"
 private const val KEY_LOCATION_WARNING = "car_location_warning"
@@ -136,6 +138,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val nightFlow = MutableStateFlow(NightMode.AUTO)
     private val pipeAudioFlow = MutableStateFlow(true)
     private val speakDirectionsFlow = MutableStateFlow(true)
+    private val turnGlowFlow = MutableStateFlow(true)
+    private val turnChimeFlow = MutableStateFlow(true)
     private val directionsOverMusicFlow = MutableStateFlow(false)
     private val bluetoothWarningFlow = MutableStateFlow(true)
     private val locationWarningFlow = MutableStateFlow(true)
@@ -163,7 +167,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val systemSpeechFlow = MutableStateFlow(false)
     private val carSensorsFlow = MutableStateFlow(false)
     private val adaptiveVideoFlow = MutableStateFlow(false)
-    private val clusterVideoFlow = MutableStateFlow(false)
+    private val clusterVideoFlow = MutableStateFlow(true)
     private val debugBadgeFlow = MutableStateFlow(true)
     private val seenSafetyWarningFlow = MutableStateFlow(false)
     private val unitsFlow = MutableStateFlow(Units.AUTO)
@@ -289,9 +293,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setAudioRoute(route: AudioRoute) {
         applyRoute(route)
         // Chosen with a car connected: that car keeps this choice for next time.
-        currentCar?.let { key ->
+        val key = currentCar
+        if (key != null) {
             val routes = carRoutes() + (key to route.name)
             AppSettings.putString(app, KEY_CAR_ROUTES, routes.entries.joinToString(",") { "${it.key}=${it.value}" })
+        } else if (carRoutes().isNotEmpty()) {
+            // Chosen with no car: it's for every car. A choice a car saved on an earlier drive
+            // would otherwise come back at connect, and Bluetooth picked at home went on sharing
+            // the screen in the car.
+            AppSettings.putString(app, KEY_CAR_ROUTES, "")
+            GearslipLog.i("audio: ${route.name.lowercase()} chosen with no car connected - every car's own choice forgotten")
         }
     }
 
@@ -488,6 +499,12 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Gearslip reads the map app's turns aloud on the car's directions channel; see DirectionsVoice. */
     val speakDirections: StateFlow<Boolean> = speakDirectionsFlow
 
+    /** The edge of the car screen on the turn's side glows as the turn comes up. */
+    val turnGlow: StateFlow<Boolean> = turnGlowFlow
+
+    /** A short chime from the turn's side of the car (or rising for right, falling for left) just before it. */
+    val turnChime: StateFlow<Boolean> = turnChimeFlow
+
     /** The turns go out on the music channel instead, for cars the directions channel upsets. */
     val directionsOverMusic: StateFlow<Boolean> = directionsOverMusicFlow
 
@@ -586,6 +603,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         // own voice already reaches the car.
         speakDirectionsFlow.value = AppSettings.getString(app, KEY_SPEAK_DIRECTIONS, pipeAudioFlow.value.toString()) == "true"
         directionsOverMusicFlow.value = AppSettings.getString(app, KEY_DIRECTIONS_OVER_MUSIC, "false") == "true"
+        turnGlowFlow.value = AppSettings.getString(app, KEY_TURN_GLOW, "true") == "true"
+        turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "true") == "true"
         bluetoothWarningFlow.value = AppSettings.getString(app, KEY_BLUETOOTH_WARNING, "true") == "true"
         locationWarningFlow.value = AppSettings.getString(app, KEY_LOCATION_WARNING, "true") == "true"
         nightFlow.value = runCatching {
@@ -607,7 +626,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         }
         carSensorsFlow.value = AppSettings.getString(app, KEY_CAR_SENSORS, "false") == "true"
         adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "false") == "true"
-        clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "false") == "true"
+        clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "true") == "true"
         debugBadgeFlow.value = AppSettings.getString(app, KEY_DEBUG_BADGE, "true") == "true"
         seenSafetyWarningFlow.value = AppSettings.getString(app, KEY_SEEN_SAFETY_WARNING, "false") == "true"
         unitsFlow.value = runCatching {
@@ -732,6 +751,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         pipeAudioFlow.value = on
         if (AppSettings.getString(app, KEY_SPEAK_DIRECTIONS, "") == "") speakDirectionsFlow.value = on
         if (on) CarAudio.request() else CarAudio.release()
+    }
+
+    fun setTurnGlow(on: Boolean) {
+        turnGlowFlow.value = on
+        AppSettings.putString(app, KEY_TURN_GLOW, on.toString())
+    }
+
+    fun setTurnChime(on: Boolean) {
+        turnChimeFlow.value = on
+        AppSettings.putString(app, KEY_TURN_CHIME, on.toString())
     }
 
     fun setSpeakDirections(on: Boolean) {
