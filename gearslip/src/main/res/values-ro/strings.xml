@@ -958,7 +958,7 @@
     <string name="settings_shizuku_footer">Shizuku îi oferă aplicației Gearslip funcționalitățile adb fără a fi nevoie de un computer. Datorită acestui lucru, Android nu mai solicită partajarea ecranului la fiecare călătorie, iar orice aplicație de pe telefon poate fi deschisă pe ecranul mașinii.</string>
     <string name="shizuku_set_up">Configurare cu Shizuku</string>
     <string name="shizuku_working">Se inițializează…</string>
-    <string name="shizuku_done">Configurat prin Shizuku. Nu mai e nimic de făcut aici.</string>
+    <string name="shizuku_done">Shizuku e pregătit. Nu mai e nimic de făcut.</string>
     <string name="shizuku_stopped">Shizuku este instalat, dar nu rulează. Pornește-l din aplicația Shizuku, apoi revino aici.</string>
     <string name="car_turn_glow">Strălucire pe partea virajului</string>
     <string name="car_turn_glow_note">Marginea ecranului din partea spre care virezi se luminează pe măsură ce se apropie virajul, cu cât este mai aproape, cu atât lumina este mai puternică.</string>
@@ -1059,4 +1059,19 @@
     <string name="home_app">Aplicație</string>
     <string name="status_cert_hint">Dacă mașina a respins Gearslip, configurează un alt certificat în secțiunea „Conexiune”.</string>
     <string name="status_cert_button">Setări certificat</string>
+    <string name="home_intro_title_version">Noutăți în %1$s</string>
+    <string name="setup_extras">Opțiuni suplimentare</string>
+    <string name="setup_calls_action">Permite apelurile</string>
+    <string name="setup_location_action">Permite accesul la locație</string>
+    <string name="setup_page_of">%1$d din %2$d</string>
+    <string name="setup_page_cert">Certificat</string>
+    <string name="setup_page_permissions">Permisiuni</string>
+    <string name="setup_page_audio">Audio</string>
+    <string name="setup_page_settings">Setările aplicației</string>
+    <string name="setup_skip">Omite</string>
+    <string name="setup_group_sound">Sunetul în mașină</string>
+    <string name="setup_group_voice">Comenzi vocale</string>
+    <string name="setup_updates_body">Gearslip poate verifica GitHub pentru a vedea dacă au apărut versiuni noi. Alege ce acțiune să întreprindă atunci când apare una.</string>
+    <string name="setup_update_off_sub">Verifică oricând în Setări, Actualizări.</string>
+    <string name="setup_disclaimer">Gearslip se furnizează „așa cum este”, fără niciun fel de garanție. Utilizarea acestuia se face pe propria răspundere. Twink Software LLC nu își asumă răspunderea pentru niciun accident, vătămare, pagubă, amendă sau altă pierdere care rezultă din utilizarea acestuia.</string>
 </resources>
