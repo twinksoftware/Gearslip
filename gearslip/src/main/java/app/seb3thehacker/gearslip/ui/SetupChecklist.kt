@@ -194,7 +194,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
-            PageBar(c, page)
+            PageBar(c, page.ordinal, Page.entries.size)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -220,26 +220,35 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
 
         // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
         // last page there is nothing left to skip to, so Done ends setup.
-        run {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val (label, act) =
-                    if (following != null) stringResource(R.string.guide_next) to { go(following) }
-                    else stringResource(R.string.guide_done) to ::finish
-                Button(onClick = act, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(label, style = MaterialTheme.typography.titleMedium)
+        PagerFooter(
+            if (following != null) stringResource(R.string.guide_next) else stringResource(R.string.guide_done),
+            onNext = { if (following != null) go(following) else finish() },
+            onBack = previous?.let { { go(it) } },
+            onSkip = following?.let { { go(it) } },
+        )
+    }
+}
+
+/**
+ * The footer of a paged screen, always in view: the main button, and Back and Skip under it.
+ * Setup and the release intro share it, so both move the same way.
+ */
+@Composable
+internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?, onSkip: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(nextLabel, style = MaterialTheme.typography.titleMedium)
+        }
+        if (onBack != null || onSkip != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.guide_back))
                 }
-                if (previous != null || following != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (previous != null) OutlinedButton(onClick = { go(previous) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.guide_back))
-                        }
-                        if (following != null) OutlinedButton(onClick = { go(following) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.setup_skip))
-                        }
-                    }
+                if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.setup_skip))
                 }
             }
         }
@@ -248,7 +257,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
 
 /** A dark fade at one edge of the page, darkest at the edge, over whatever has scrolled under it. */
 @Composable
-private fun ScrollShadow(modifier: Modifier, fromTop: Boolean) {
+internal fun ScrollShadow(modifier: Modifier, fromTop: Boolean) {
     val edge = Color.Black.copy(alpha = 0.45f)
     Box(
         modifier.fillMaxWidth().height(28.dp).background(
@@ -257,22 +266,24 @@ private fun ScrollShadow(modifier: Modifier, fromTop: Boolean) {
     )
 }
 
-/** A short row of four bars, lit up to the page shown, with "2 of 4" beside it. */
+/** A short row of bars, one per page, lit up to the page shown, with "2 of 4" beside it. */
 @Composable
-private fun PageBar(c: IntroColors, page: Page) {
+internal fun PageBar(c: IntroColors, current: Int, count: Int) {
+    // Narrower bars when there are many pages, so the row leaves room for the page's name.
+    val bar = if (count > 5) 10.dp else 18.dp
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Page.entries.forEach {
+            repeat(count) {
                 Box(
-                    Modifier.size(width = 18.dp, height = 6.dp).clip(RoundedCornerShape(50))
-                        .background(if (it.ordinal <= page.ordinal) c.primary else c.outline.copy(alpha = 0.4f)),
+                    Modifier.size(width = bar, height = 6.dp).clip(RoundedCornerShape(50))
+                        .background(if (it <= current) c.primary else c.outline.copy(alpha = 0.4f)),
                 )
             }
         }
-        Text(stringResource(R.string.setup_page_of, page.ordinal + 1, Page.entries.size), color = c.onVariant, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.setup_page_of, current + 1, count), color = c.onVariant, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -412,7 +423,8 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
-    ) { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) }
+        wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
+    )
     Step(
         c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
         stringResource(R.string.setup_updates_body),

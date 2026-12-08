@@ -545,7 +545,6 @@
     <string name="command_copied">Command copied</string>
 
     <!--  -->
-    <string name="whats_new_this_version">%1$s (this version)</string>
 
     <!-- Car settings screen -->
     <string name="carset_theme">Theme</string>
