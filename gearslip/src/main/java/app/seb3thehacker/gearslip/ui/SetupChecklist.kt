@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,7 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
@@ -181,16 +183,30 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     val following = Page.entries.getOrNull(page.ordinal + 1)
     BackHandler(enabled = previous != null) { previous?.let(::go) }
 
+    // A fresh scroll for each page, so the next one opens at its top.
+    val scroll = key(page) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
-        // A fresh scroll for each page, so the next one opens at its top.
+        // The header stays put: the page's name, and how far through setup this is, top right.
+        // While the page has scrolled under it, it lifts with a tint, a line and a shadow.
+        Edge(lifted = scroll.canScrollBackward, top = true) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(page.title), color = c.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                )
+                PageBar(c, page)
+            }
+        }
+
         key(page) {
-            val scroll = rememberScrollState()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 24.dp),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(page.title), color = c.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
                 when (page) {
                     Page.CERT -> CertPage(c, hasCert, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
                     Page.PERMISSIONS -> PermissionsPage(c, tick, calls, location, next, onRequestCallScreening, ask)
@@ -199,39 +215,53 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            // A shadow along the bottom while there's more below, so the page reads as scrollable.
-            if (scroll.canScrollForward) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(32.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)))),
-                )
-            }
-            }
         }
 
-        // The footer, always in view: which page this is, Next, and Back or Skip. Skip passes over
-        // this one page; on the last page there is nothing left to skip to, so Done ends setup.
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            PageBar(c, page)
-            val (label, act) =
-                if (following != null) stringResource(R.string.guide_next) to { go(following) }
-                else stringResource(R.string.guide_done) to ::finish
-            Button(onClick = act, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(label, style = MaterialTheme.typography.titleMedium)
-            }
-            if (previous != null || following != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (previous != null) OutlinedButton(onClick = { go(previous) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.guide_back))
-                    }
-                    if (following != null) OutlinedButton(onClick = { go(following) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.setup_skip))
+        // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
+        // last page there is nothing left to skip to, so Done ends setup. It lifts the same way as
+        // the header while there's more of the page below it.
+        Edge(lifted = scroll.canScrollForward, top = false) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val (label, act) =
+                    if (following != null) stringResource(R.string.guide_next) to { go(following) }
+                    else stringResource(R.string.guide_done) to ::finish
+                Button(onClick = act, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(label, style = MaterialTheme.typography.titleMedium)
+                }
+                if (previous != null || following != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (previous != null) OutlinedButton(onClick = { go(previous) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.guide_back))
+                        }
+                        if (following != null) OutlinedButton(onClick = { go(following) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.setup_skip))
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The header or footer around a page. Lifted, it takes a raised tint, a line on the side facing
+ * the page, and a shadow: the line is what shows on a dark theme, where a shadow barely does.
+ */
+@Composable
+private fun Edge(lifted: Boolean, top: Boolean, content: @Composable () -> Unit) {
+    val color by animateColorAsState(
+        if (lifted) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
+        label = "edge",
+    )
+    val line = if (lifted) MaterialTheme.colorScheme.outlineVariant else Color.Transparent
+    Surface(color = color, shadowElevation = if (lifted) 8.dp else 0.dp, modifier = Modifier.zIndex(1f)) {
+        Column {
+            if (!top) HorizontalDivider(color = line)
+            content()
+            if (top) HorizontalDivider(color = line)
         }
     }
 }
@@ -240,19 +270,18 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
 @Composable
 private fun PageBar(c: IntroColors, page: Page) {
     Column(
-        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Page.entries.forEach {
                 Box(
-                    Modifier.size(width = 24.dp, height = 6.dp).clip(RoundedCornerShape(50))
+                    Modifier.size(width = 18.dp, height = 6.dp).clip(RoundedCornerShape(50))
                         .background(if (it.ordinal <= page.ordinal) c.primary else c.outline.copy(alpha = 0.4f)),
                 )
             }
         }
-        Text(stringResource(R.string.setup_page_of, page.ordinal + 1, Page.entries.size), color = c.onVariant, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.setup_page_of, page.ordinal + 1, Page.entries.size), color = c.onVariant, style = MaterialTheme.typography.labelMedium)
     }
 }
 
