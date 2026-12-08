@@ -125,6 +125,9 @@ object UpdateChecker {
      */
     fun silentEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SILENT, false)
 
+    /** Whether the driver has picked how updates work, here or in Settings, rather than kept the default. */
+    fun modeChosen(context: Context): Boolean = prefs(context).contains(KEY_AUTO)
+
     fun setSilentEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_SILENT, on).apply()
     }

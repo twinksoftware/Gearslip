@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -32,12 +33,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,10 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +74,7 @@ import app.seb3thehacker.gearslip.car.Prefetch
 import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
+import app.seb3thehacker.gearslip.update.UpdateChecker
 
 /** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
 private val CALLS = arrayOf(
@@ -88,14 +95,28 @@ private fun allowed(context: Context, vararg permissions: String) =
 private fun activeAndroidAuto(context: Context): String? =
     AndroidAuto.installedPackage(context)?.takeIf { AndroidAuto.isActive(context, it) }
 
-/** The steps a first drive needs, in the order the footer's button works through them. */
+/** The steps a first drive needs, in the order the footer counts them. */
 private enum class Needed { CERT, ANDROID_AUTO, CALLS, LOCATION }
 
+/** Setup's pages, in order. */
+private enum class Page(val title: Int) {
+    CERT(R.string.setup_page_cert),
+    PERMISSIONS(R.string.setup_page_permissions),
+    AUDIO(R.string.setup_page_audio),
+    SETTINGS(R.string.setup_page_settings),
+}
+
 /**
- * First-run setup on one page: a checklist with the steps a first drive needs at the top, the
- * optional extras below them, and a footer whose button always does the next step. Each step checks
- * itself again whenever the app comes back to the front, so a permission granted in Android's own
- * settings ticks off here too.
+ * The page setup was on. Kept here rather than in saved state: getting a certificate swaps setup
+ * out for its own screen, and coming back should land on the same page.
+ */
+private var lastPage = Page.CERT
+
+/**
+ * First-run setup over four pages: the certificate, permissions, audio, and app settings.
+ * Next always works, so no page blocks the way, and the footer counts the steps a first drive still
+ * needs. Each step checks itself again whenever the app comes back to the front, so a permission
+ * granted in Android's own settings ticks off here too.
  */
 @Composable
 fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: () -> Unit, onDone: () -> Unit) {
@@ -117,6 +138,13 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         }
         tick++
     }
+    val ask = { permissions: Array<String> -> permissionAsk.launch(permissions) }
+
+    var page by remember { mutableStateOf(lastPage) }
+    fun go(to: Page) {
+        page = to
+        lastPage = to
+    }
 
     val usbAudio by CarSettings.pipeAudio.collectAsState()
     // Re-read on each tick; the reads are cheap system lookups.
@@ -124,7 +152,6 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
     val calls = remember(tick) { allowed(context, *CALLS) }
     val location = remember(tick) { allowed(context, *LOCATION) }
-    val mic = remember(tick) { allowed(context, *MIC) }
     // The microphone is only for voice and music through Gearslip, so it isn't counted here.
     val needed = buildList {
         if (!hasCert) add(Needed.CERT)
@@ -140,10 +167,9 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         }
         Unit
     }
-    val askCalls = { permissionAsk.launch(CALLS) }
-    val askLocation = { permissionAsk.launch(LOCATION) }
 
     fun finish() {
+        lastPage = Page.CERT
         AppSettings.setSeenPermissionsSetup(context)
         // Leaving without answering the usage notes is a no, as on the old guide's last page.
         if (!UsageStats.asked(context)) UsageStats.set(context, false)
@@ -151,172 +177,237 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         onDone()
     }
 
-    Column(Modifier.fillMaxSize().background(c.surface).systemBarsPadding()) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.setup_title), color = c.onSurface, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black, lineHeight = 38.sp))
-            Text(stringResource(R.string.setup_sub), color = c.onVariant, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp))
+    val previous = Page.entries.getOrNull(page.ordinal - 1)
+    val following = Page.entries.getOrNull(page.ordinal + 1)
+    BackHandler(enabled = previous != null) { previous?.let(::go) }
 
-            GroupLabel(c, stringResource(R.string.setup_to_connect))
-            Step(
-                c, done = hasCert, current = next == Needed.CERT,
-                title = stringResource(R.string.setup_cert_title),
-                doneLine = stringResource(R.string.setup_cert_done),
-                body = stringResource(R.string.setup_cert_body),
-                action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
-            )
-            Step(
-                c, done = androidAuto == null, current = next == Needed.ANDROID_AUTO,
-                title = stringResource(R.string.guide_android_auto_title).removeSuffix("."),
-                doneLine = stringResource(R.string.setup_aa_done),
-                body = stringResource(R.string.guide_android_auto_body),
-                action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
-            )
-            Text(stringResource(R.string.guide_default_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp), modifier = Modifier.padding(horizontal = 4.dp))
-
-            GroupLabel(c, stringResource(R.string.setup_for_drive))
-            Step(
-                c, done = calls, current = next == Needed.CALLS,
-                title = stringResource(R.string.guide_calls_title).removeSuffix("."),
-                doneLine = stringResource(R.string.setup_allowed),
-                body = stringResource(R.string.guide_calls_body),
-                action = stringResource(R.string.guide_allow) to askCalls,
-            )
-            Step(
-                c, done = location, current = next == Needed.LOCATION,
-                title = stringResource(R.string.guide_location_title).removeSuffix("."),
-                doneLine = stringResource(R.string.setup_allowed),
-                body = stringResource(R.string.guide_location_body),
-                action = stringResource(R.string.guide_allow) to askLocation,
-            )
-            Step(
-                c, done = mic, current = false,
-                title = stringResource(R.string.guide_mic_title).removeSuffix("."),
-                doneLine = stringResource(R.string.setup_allowed),
-                body = stringResource(R.string.guide_mic_body),
-                action = stringResource(R.string.guide_allow) to { permissionAsk.launch(MIC) },
-            )
-            Step(
-                c, done = CarSettings.pipeAudioChosen, current = false,
-                title = stringResource(R.string.guide_audio_title).removeSuffix("."),
-                doneLine = null,
-                body = stringResource(R.string.guide_audio_body),
-            ) { AudioChoice() }
-
-            MoreSteps(c, tick, usbAudio, onRequestCallScreening) { permissionAsk.launch(it) }
-            Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+        // A fresh scroll for each page, so the next one opens at its top.
+        key(page) {
+            val scroll = rememberScrollState()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(page.title), color = c.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
+                when (page) {
+                    Page.CERT -> CertPage(c, hasCert, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
+                    Page.PERMISSIONS -> PermissionsPage(c, tick, calls, location, next, onRequestCallScreening, ask)
+                    Page.AUDIO -> AudioPage(c, tick, usbAudio)
+                    Page.SETTINGS -> SettingsPage(c, tick) { tick++ }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            // A shadow along the bottom while there's more below, so the page reads as scrollable.
+            if (scroll.canScrollForward) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(32.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)))),
+                )
+            }
+            }
         }
 
-        // The footer: how much is left, and one button for the next thing.
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HorizontalDivider(color = c.outline.copy(alpha = 0.5f))
-            Text(
-                if (needed.isEmpty()) stringResource(R.string.setup_ready)
-                else pluralStringResource(R.plurals.setup_steps_left, needed.size, needed.size),
-                color = c.onSurface, style = MaterialTheme.typography.bodyLarge,
-            )
-            val (label, act) = when (next) {
-                Needed.CERT -> stringResource(R.string.setup_cert_action) to onOpenCertSetup
-                Needed.ANDROID_AUTO -> stringResource(R.string.guide_open_android_auto) to openAndroidAuto
-                Needed.CALLS -> stringResource(R.string.setup_calls_action) to askCalls
-                Needed.LOCATION -> stringResource(R.string.setup_location_action) to askLocation
-                null -> stringResource(R.string.guide_done) to ::finish
+        // The footer, always in view: which page this is, Next, and Back or Skip. Skip passes over
+        // this one page; on the last page there is nothing left to skip to, so Done ends setup.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PageBar(c, page)
+            val (label, act) =
+                if (following != null) stringResource(R.string.guide_next) to { go(following) }
+                else stringResource(R.string.guide_done) to ::finish
+            Button(onClick = act, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(label, style = MaterialTheme.typography.titleMedium)
             }
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(c.primary).clickable(onClick = act)
-                    .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, color = c.onPrimary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-            if (next != null) {
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).clickable(onClick = ::finish).heightIn(min = 48.dp).padding(12.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.setup_finish_later), color = c.primary, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)) }
+            if (previous != null || following != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (previous != null) OutlinedButton(onClick = { go(previous) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.guide_back))
+                    }
+                    if (following != null) OutlinedButton(onClick = { go(following) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.setup_skip))
+                    }
+                }
             }
         }
     }
 }
 
-/** The extras, under their own heading: each works later too, so none is counted as left to do. */
+/** A short row of four bars, lit up to the page shown, with "2 of 4" under it. */
 @Composable
-private fun MoreSteps(
-    c: IntroColors, tick: Int, usbAudio: Boolean,
+private fun PageBar(c: IntroColors, page: Page) {
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Page.entries.forEach {
+                Box(
+                    Modifier.size(width = 24.dp, height = 6.dp).clip(RoundedCornerShape(50))
+                        .background(if (it.ordinal <= page.ordinal) c.primary else c.outline.copy(alpha = 0.4f)),
+                )
+            }
+        }
+        Text(stringResource(R.string.setup_page_of, page.ordinal + 1, Page.entries.size), color = c.onVariant, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The certificate, and Android Auto out of the way: what a car needs to talk to Gearslip at all. */
+@Composable
+private fun CertPage(
+    c: IntroColors, hasCert: Boolean, androidAutoOff: Boolean, next: Needed?,
+    onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit,
+) {
+    Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp))
+    Text(stringResource(R.string.setup_disclaimer), color = c.onVariant, style = MaterialTheme.typography.bodySmall)
+    Step(
+        c, done = hasCert, current = next == Needed.CERT,
+        title = stringResource(R.string.setup_cert_title),
+        doneLine = stringResource(R.string.setup_cert_done),
+        body = stringResource(R.string.setup_cert_body),
+        action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
+    )
+    Step(
+        c, done = androidAutoOff, current = next == Needed.ANDROID_AUTO,
+        title = stringResource(R.string.guide_android_auto_title).removeSuffix("."),
+        doneLine = stringResource(R.string.setup_aa_done),
+        body = stringResource(R.string.guide_android_auto_body),
+        action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
+    )
+}
+
+/** What the drive needs from the phone, then the extras, which all work later too. */
+@Composable
+private fun PermissionsPage(
+    c: IntroColors, tick: Int, calls: Boolean, location: Boolean, next: Needed?,
     onRequestCallScreening: () -> Unit, ask: (Array<String>) -> Unit,
 ) {
     val context = LocalContext.current
+    val mic = remember(tick) { allowed(context, *MIC) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
     val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
     val screening = remember(tick) { hasCallScreeningRole(context) }
-    val voice = remember(tick) { SpeechModels.RECOMMENDED.all { SpeechModels.isReady(context, it) } }
+    val allowedLine = stringResource(R.string.setup_allowed)
+    val done = stringResource(R.string.setup_done)
+    val allow = stringResource(R.string.guide_allow)
+
+    GroupLabel(c, stringResource(R.string.setup_for_drive))
+    Step(
+        c, done = calls, current = next == Needed.CALLS,
+        title = stringResource(R.string.guide_calls_title).removeSuffix("."), doneLine = allowedLine,
+        body = stringResource(R.string.guide_calls_body), action = allow to { ask(CALLS) },
+    )
+    Step(
+        c, done = location, current = next == Needed.LOCATION,
+        title = stringResource(R.string.guide_location_title).removeSuffix("."), doneLine = allowedLine,
+        body = stringResource(R.string.guide_location_body), action = allow to { ask(LOCATION) },
+    )
+    Step(
+        c, done = mic, current = false,
+        title = stringResource(R.string.guide_mic_title).removeSuffix("."), doneLine = allowedLine,
+        body = stringResource(R.string.guide_mic_body), action = allow to { ask(MIC) },
+    )
+
+    GroupLabel(c, stringResource(R.string.setup_extras))
+    Text(stringResource(R.string.setup_more_note), color = c.onVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
+    Step(
+        c, messages, false, stringResource(R.string.guide_messages_title).removeSuffix("."), done,
+        stringResource(R.string.guide_messages_body),
+        stringResource(R.string.guide_open_notification_access) to { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+    )
+    Step(
+        c, calendar, false, stringResource(R.string.guide_calendar_title).removeSuffix("."), done,
+        stringResource(R.string.guide_calendar_body),
+        allow to { ask(arrayOf(Manifest.permission.READ_CALENDAR)) },
+    )
+    Step(
+        c, notifications, false, stringResource(R.string.guide_notifications_title).removeSuffix("."), done,
+        stringResource(R.string.guide_notifications_body),
+        allow to { ask(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
+    )
+    Step(
+        c, screening, false, stringResource(R.string.guide_answer_title).removeSuffix("."), done,
+        stringResource(R.string.guide_answer_body),
+        stringResource(R.string.guide_set_up) to onRequestCallScreening,
+    )
+}
+
+/** The voice download, then where the car's sound goes and what music through Gearslip needs. */
+@Composable
+private fun AudioPage(c: IntroColors, tick: Int, usbAudio: Boolean) {
+    val context = LocalContext.current
+    // The same states the status line under the button reads, so the tick and the line agree.
+    val voice = SpeechModels.RECOMMENDED.map { SpeechModels.state(it).collectAsState().value }.all { it == SpeechModels.State.Ready }
     val projectMedia = remember(tick) { hasProjectMediaOp(context) }
     val readable = remember(tick) { allowed(context, Manifest.permission.WRITE_SECURE_SETTINGS) }
-    val usage = remember(tick) { UsageStats.asked(context) }
+    val shizukuRoute = CarSettings.shizukuAudio.collectAsState().value
+    val done = stringResource(R.string.setup_done)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupLabel(c, stringResource(R.string.setup_extras))
-        Text(stringResource(R.string.setup_more_note), color = c.onVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
-        val done = stringResource(R.string.setup_done)
+    GroupLabel(c, stringResource(R.string.setup_group_voice))
+    Step(
+        c, voice, false, stringResource(R.string.guide_voice_title).removeSuffix("."), done,
+        stringResource(R.string.guide_voice_body, SpeechModels.RECOMMENDED.sumOf { it.downloadMb }),
+        stringResource(R.string.guide_download_voice) to { SpeechModels.downloadRecommended(context) },
+    ) { VoiceDownloadStatus() }
+    GroupLabel(c, stringResource(R.string.setup_group_sound))
+    Step(
+        c, done = CarSettings.pipeAudioChosen, current = false,
+        title = stringResource(R.string.guide_audio_title).removeSuffix("."),
+        doneLine = null,
+        body = stringResource(R.string.guide_audio_body),
+        wide = { AudioChoice() },
+    )
+    // Through Gearslip without Shizuku: two grants over adb. With Shizuku, its button under the
+    // choice above does both, so they'd only repeat it.
+    if (usbAudio && !shizukuRoute) {
         Step(
-            c, messages, false, stringResource(R.string.guide_messages_title).removeSuffix("."), done,
-            stringResource(R.string.guide_messages_body),
-            stringResource(R.string.guide_open_notification_access) to { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-        )
-        Step(
-            c, calendar, false, stringResource(R.string.guide_calendar_title).removeSuffix("."), done,
-            stringResource(R.string.guide_calendar_body),
-            stringResource(R.string.guide_allow) to { ask(arrayOf(Manifest.permission.READ_CALENDAR)) },
-        )
-        Step(
-            c, notifications, false, stringResource(R.string.guide_notifications_title).removeSuffix("."), done,
-            stringResource(R.string.guide_notifications_body),
-            stringResource(R.string.guide_allow) to { ask(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
-        )
-        Step(
-            c, screening, false, stringResource(R.string.guide_answer_title).removeSuffix("."), done,
-            stringResource(R.string.guide_answer_body),
-            stringResource(R.string.guide_set_up) to onRequestCallScreening,
-        )
-        Step(
-            c, voice, false, stringResource(R.string.guide_voice_title).removeSuffix("."), done,
-            stringResource(R.string.guide_voice_body, SpeechModels.RECOMMENDED.sumOf { it.downloadMb }),
-            stringResource(R.string.guide_download_voice) to { SpeechModels.downloadRecommended(context) },
-        ) { VoiceDownloadStatus() }
-        val shizukuRoute = CarSettings.shizukuAudio.collectAsState().value
-        if (usbAudio) {
-            Step(
-                c, projectMedia, false, stringResource(R.string.guide_audio_prompt_title).removeSuffix("."), done,
-                stringResource(R.string.guide_audio_prompt_body),
-            ) {
-                CopyableCommand("adb shell appops set ${BuildConfig.APPLICATION_ID} PROJECT_MEDIA allow")
-                ShizukuGrantButton(required = shizukuRoute)
-            }
-            Step(
-                c, readable, false, stringResource(R.string.guide_readable_title).removeSuffix("."), done,
-                stringResource(R.string.guide_readable_body),
-            ) {
-                CopyableCommand("adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS")
-                ShizukuGrantButton(required = shizukuRoute)
-            }
+            c, projectMedia, false, stringResource(R.string.guide_audio_prompt_title).removeSuffix("."), done,
+            stringResource(R.string.guide_audio_prompt_body),
+        ) {
+            CopyableCommand("adb shell appops set ${BuildConfig.APPLICATION_ID} PROJECT_MEDIA allow")
+            ShizukuGrantButton()
         }
         Step(
-            c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
-            usageStatsIntro(context),
-        ) { UsageStatsChoices() }
+            c, readable, false, stringResource(R.string.guide_readable_title).removeSuffix("."), done,
+            stringResource(R.string.guide_readable_body),
+        ) {
+            CopyableCommand("adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS")
+            ShizukuGrantButton()
+        }
     }
+}
+
+/** What Gearslip sends out and fetches: the usage notes, and how it looks for updates. */
+@Composable
+private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
+    val context = LocalContext.current
+    val usage = remember(tick) { UsageStats.asked(context) }
+    val updates = remember(tick) { UpdateChecker.modeChosen(context) }
+    Step(
+        c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
+        usageStatsIntro(context),
+    ) { UsageStatsChoices() }
+    Step(
+        c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
+        stringResource(R.string.setup_updates_body),
+        wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
+    )
 }
 
 @Composable
 private fun GroupLabel(c: IntroColors, text: String) {
-    Text(text, color = c.primary, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+    Text(text, color = c.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, start = 16.dp, bottom = 4.dp))
 }
 
 /**
  * One step: a round tick, its title, and either a short "done" line or what it's for with its
- * button. The step to do now is outlined. A done step can still be opened to change it.
+ * button. The step to do now is outlined. A done step can still be opened to change it. [wide]
+ * goes under the rest at the card's full width, for choices that would sit lopsided indented.
  */
 @Composable
 private fun Step(
@@ -327,48 +418,53 @@ private fun Step(
     doneLine: String?,
     body: CharSequence,
     action: Pair<String, () -> Unit>? = null,
+    wide: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     var opened by rememberSaveable(title) { mutableStateOf(false) }
     val expanded = !done || opened || doneLine == null
     val shape = MaterialTheme.shapes.extraLarge
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.primaryC.copy(alpha = 0.18f).compositeOver(c.surface))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(if (current) Modifier.border(BorderStroke(2.dp, c.primary), shape) else Modifier)
             .clickable(enabled = done && doneLine != null) { opened = !opened }
             .animateContentSize()
             .padding(18.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(
-            Modifier.size(30.dp).clip(CircleShape)
-                .then(if (done) Modifier.background(c.primary) else Modifier.border(BorderStroke(2.dp, c.outline), CircleShape)),
-            contentAlignment = Alignment.Center,
-        ) { if (done) Icon(Icons.Filled.Check, null, tint = c.onPrimary, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = c.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            if (done && doneLine != null && !opened) {
-                Text(doneLine, color = c.onVariant, style = MaterialTheme.typography.bodyLarge)
-                return@Column
-            }
-            if (!expanded) return@Column
-            Text(
-                body as? androidx.compose.ui.text.AnnotatedString ?: androidx.compose.ui.text.AnnotatedString(body.toString()),
-                color = c.onVariant, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 21.sp),
-            )
-            content?.invoke()
-            if (action != null && !done) {
-                Box(
-                    Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(c.primaryC).clickable(onClick = action.second)
-                        .heightIn(min = 44.dp).padding(horizontal = 20.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(action.first, color = c.onPrimaryC, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                Modifier.size(30.dp).clip(CircleShape)
+                    .then(if (done) Modifier.background(c.primary) else Modifier.border(BorderStroke(2.dp, c.outline), CircleShape)),
+                contentAlignment = Alignment.Center,
+            ) { if (done) Icon(Icons.Filled.Check, null, tint = c.onPrimary, modifier = Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, color = c.onSurface, style = MaterialTheme.typography.bodyLarge)
+                if (done && doneLine != null && !opened) {
+                    Text(doneLine, color = c.onVariant, style = MaterialTheme.typography.bodyMedium)
+                    return@Column
+                }
+                if (!expanded) return@Column
+                Text(
+                    body as? androidx.compose.ui.text.AnnotatedString ?: androidx.compose.ui.text.AnnotatedString(body.toString()),
+                    color = c.onVariant, style = MaterialTheme.typography.bodyMedium,
+                )
+                content?.invoke()
+                if (action != null && !done) {
+                    FilledTonalButton(onClick = action.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
+                        Text(action.first)
+                    }
+                }
             }
         }
+        if (expanded) wide?.invoke()
     }
 }
 

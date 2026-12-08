@@ -170,14 +170,6 @@ private fun UpdateDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var auto by remember { mutableStateOf(UpdateChecker.autoCheckEnabled(context)) }
-    var silent by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
-    val askInstall = rememberInstallPermissionGate { allowed ->
-        auto = true
-        silent = allowed
-        UpdateChecker.setAutoCheckEnabled(context, true)
-        UpdateChecker.setSilentEnabled(context, allowed)
-    }
     val actionLabels = listOf(R.string.update_download, R.string.update_install, R.string.update_try_again, R.string.update_check_now).map { stringResource(it) }
     val action: Pair<String, () -> Unit>? = when (state) {
         State.Checking, is State.Downloading -> null
@@ -217,38 +209,7 @@ private fun UpdateDialog(
                         }
                     }
                 }
-                // Off, tell me first, or install on its own. Silent installs ride on the automatic check.
-                val mode = when { !auto -> 0; !silent -> 1; else -> 2 }
-                listOf(
-                    Triple(0, R.string.update_mode_off, R.string.update_mode_off_sub),
-                    Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
-                    Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_sub),
-                ).forEach { (value, title, sub) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(mode == value, role = Role.RadioButton) {
-                                if (value == 2) askInstall() else {
-                                    auto = value != 0
-                                    silent = false
-                                    UpdateChecker.setAutoCheckEnabled(context, auto)
-                                    UpdateChecker.setSilentEnabled(context, false)
-                                }
-                            }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = mode == value, onClick = null)
-                        Column(Modifier.padding(start = 16.dp)) {
-                            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                stringResource(sub),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+                UpdateModeChoices()
                 if (BuildConfig.DEBUG) {
                     Text(
                         stringResource(R.string.update_debug_manual),
@@ -264,6 +225,70 @@ private fun UpdateDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.guide_done)) } },
     )
+}
+
+/**
+ * Off, tell me first, or install on its own; silent installs ride on the automatic check. In the
+ * Updates dialog and on setup's Sharing data page, which passes [offSub] since it has no Check now
+ * button, and [onChange] to tick the step off.
+ */
+@Composable
+internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards: Boolean = false, onChange: () -> Unit = {}) {
+    val context = LocalContext.current
+    var auto by remember { mutableStateOf(UpdateChecker.autoCheckEnabled(context)) }
+    var silent by remember { mutableStateOf(UpdateChecker.silentEnabled(context)) }
+    val askInstall = rememberInstallPermissionGate { allowed ->
+        auto = true
+        silent = allowed
+        UpdateChecker.setAutoCheckEnabled(context, true)
+        UpdateChecker.setSilentEnabled(context, allowed)
+        onChange()
+    }
+    val mode = when { !auto -> 0; !silent -> 1; else -> 2 }
+    val pick = { value: Int ->
+        if (value == 2) askInstall() else {
+            auto = value != 0
+            silent = false
+            UpdateChecker.setAutoCheckEnabled(context, auto)
+            UpdateChecker.setSilentEnabled(context, false)
+            onChange()
+        }
+    }
+    val options = listOf(
+        Triple(0, R.string.update_mode_off, offSub),
+        Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
+        Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_sub),
+    )
+    // Setup draws them as the same cards as its sound choice; the Updates dialog keeps plain rows.
+    if (cards) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            options.forEach { (value, title, sub) ->
+                AudioCard(stringResource(title), null, stringResource(sub), mode == value) { pick(value) }
+            }
+        }
+        return
+    }
+    Column {
+        options.forEach { (value, title, sub) ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(mode == value, role = Role.RadioButton) { pick(value) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = mode == value, onClick = null)
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        stringResource(sub),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

@@ -38,7 +38,7 @@ fun ShizukuGrantButton(modifier: Modifier = Modifier, required: Boolean = false)
         // Someone who picked Shizuku for sound needs to know it has to be installed first.
         if (!required) return
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.shizuku_not_installed), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.shizuku_not_installed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { GearslipLinks.open(context, "https://shizuku.rikka.app") }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.shizuku_get))
             }
@@ -48,8 +48,8 @@ fun ShizukuGrantButton(modifier: Modifier = Modifier, required: Boolean = false)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
             // Phone apps on the car screen need Shizuku's permission even when adb did the grants.
-            granted && state == ShizukuSetup.State.READY -> Text(stringResource(R.string.shizuku_done), style = MaterialTheme.typography.bodyMedium)
-            state == ShizukuSetup.State.STOPPED -> Text(stringResource(R.string.shizuku_stopped), style = MaterialTheme.typography.bodyMedium)
+            granted && state == ShizukuSetup.State.READY -> Text(stringResource(R.string.shizuku_done), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state == ShizukuSetup.State.STOPPED -> Text(stringResource(R.string.shizuku_stopped), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> OutlinedButton(onClick = ShizukuSetup::setUp, enabled = !working, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (working) R.string.shizuku_working else R.string.shizuku_set_up))
             }

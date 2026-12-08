@@ -824,7 +824,7 @@
     <string name="settings_shizuku_footer">Shizuku gives Gearslip the powers of adb without a computer. With it, Android stops asking to share the screen every drive, and any phone app can open on the car screen.</string>
     <string name="shizuku_set_up">Set up with Shizuku</string>
     <string name="shizuku_working">Setting up…</string>
-    <string name="shizuku_done">Set up through Shizuku. Nothing more to do here.</string>
+    <string name="shizuku_done">Shizuku is set up. Nothing else to do.</string>
     <string name="shizuku_stopped">Shizuku is installed but not running. Start it in the Shizuku app, then come back here.</string>
     <string name="web_start_page">Start page</string>
     <string name="web_fullscreen">Full screen</string>
@@ -1144,7 +1144,6 @@
     <string name="gsapp_bad_screen">%1$s sent a screen Gearslip can\'t show.</string>
     <!-- One-page setup -->
     <string name="setup_title">Set up Gearslip</string>
-    <string name="setup_sub">A few taps before your first drive.</string>
     <string name="setup_to_connect">To connect</string>
     <string name="setup_for_drive">For the drive</string>
     <string name="setup_extras">Optional extras</string>
@@ -1165,6 +1164,19 @@
         <item quantity="one">%1$d step left before your first drive.</item>
         <item quantity="other">%1$d steps left before your first drive.</item>
     </plurals>
+    <!-- Setup's pages: "2 of 4" beside the progress bar at the bottom -->
+    <string name="setup_page_of">%1$d of %2$d</string>
+    <string name="setup_page_cert">Certificate</string>
+    <string name="setup_page_permissions">Permissions</string>
+    <string name="setup_page_audio">Audio</string>
+    <string name="setup_page_settings">App settings</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_group_sound">Sound in the car</string>
+    <string name="setup_group_voice">Voice commands</string>
+    <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
+    <string name="setup_update_off_sub">Check any time under Settings, Updates.</string>
+    <!-- Setup's first page, under the safety note -->
+    <string name="setup_disclaimer">Gearslip comes as is, with no warranty of any kind. You use it at your own risk. Twink Software LLC is not liable for any crash, injury, damage, fine or other loss that comes from using it.</string>
     <!-- Favourites at the top of the car's Phone app -->
     <string name="favourites_title">Favourites</string>
     <string name="favourites_sub">People to call in one tap from the car</string>
