@@ -138,8 +138,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val nightFlow = MutableStateFlow(NightMode.AUTO)
     private val pipeAudioFlow = MutableStateFlow(true)
     private val speakDirectionsFlow = MutableStateFlow(true)
-    private val turnGlowFlow = MutableStateFlow(true)
-    private val turnChimeFlow = MutableStateFlow(true)
+    // Turn cues are extras a driver turns on in the car's settings, so both start off.
+    private val turnGlowFlow = MutableStateFlow(false)
+    private val turnChimeFlow = MutableStateFlow(false)
     private val directionsOverMusicFlow = MutableStateFlow(false)
     private val bluetoothWarningFlow = MutableStateFlow(true)
     private val locationWarningFlow = MutableStateFlow(true)
@@ -603,8 +604,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         // own voice already reaches the car.
         speakDirectionsFlow.value = AppSettings.getString(app, KEY_SPEAK_DIRECTIONS, pipeAudioFlow.value.toString()) == "true"
         directionsOverMusicFlow.value = AppSettings.getString(app, KEY_DIRECTIONS_OVER_MUSIC, "false") == "true"
-        turnGlowFlow.value = AppSettings.getString(app, KEY_TURN_GLOW, "true") == "true"
-        turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "true") == "true"
+        turnGlowFlow.value = AppSettings.getString(app, KEY_TURN_GLOW, "false") == "true"
+        turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "false") == "true"
         bluetoothWarningFlow.value = AppSettings.getString(app, KEY_BLUETOOTH_WARNING, "true") == "true"
         locationWarningFlow.value = AppSettings.getString(app, KEY_LOCATION_WARNING, "true") == "true"
         nightFlow.value = runCatching {
