@@ -716,6 +716,7 @@ class GearslipRunner(
             inputKeycodes = input.keycodesSupported
             touchWidth = input.touchWidth
             touchPanelCoordinates = false
+            touchPanelPending = false
             touchHeight = input.touchHeight
             log.i(
                 "input service: channel=${input.serviceId} touchscreen=" +
@@ -1106,9 +1107,10 @@ class GearslipRunner(
         val size = config?.pixelSize()
         // A stretched frame (see [squashSize]): the car's tap is on the frame, the UI is drawn smaller.
         val drawn = drawSize
-        val (scaleX, scaleY) = touchScaleFor(config, touch)
-        val (action, actionIndex, raw) =
-            InputProtocol.touch(touch, size, shift.left, shift.top, scaleX, scaleY) ?: return
+        val limit = touchLimit(size)
+        val (scaleX, scaleY) = touchScaleFor(config, touch, limit)
+        val decoded = InputProtocol.touch(touch, size, shift.left, shift.top, scaleX, scaleY, limit) ?: return
+        val (action, actionIndex, raw) = decoded
         val points = if (drawn != null && size != null) {
             raw.map { TouchPoint(it.id, it.x * drawn.first / size.first, it.y * drawn.second / size.second) }
         } else {
@@ -1117,16 +1119,25 @@ class GearslipRunner(
         if (points.size > 1 && touchesSeen < 3) {
             log.i("multi-touch: ${points.size} pointers, action=$action index=$actionIndex")
         }
+        if (decoded.unknown.isNotEmpty() && touchSequence.garbled < 5) {
+            val far = InputProtocol.extent(touch)
+            log.w(
+                "touch: action=$action sent pointer ${decoded.unknown} at ${far?.first},${far?.second}, far past " +
+                    "the ${limit?.first}x${limit?.second} screen - using its last position instead",
+            )
+            log.hex("touch report", touch, 64)
+        }
 
         touchesSeen++
         if (touchesSeen <= 10 || action == ACTION_DOWN || action == ACTION_UP) {
             val at = points[actionIndex]
-            log.i("<- Touch action=$action at (${at.x.toInt()},${at.y.toInt()}) pointers=${points.size}")
+            val garbled = if (at.id in decoded.unknown) " (garbled)" else ""
+            log.i("<- Touch action=$action at (${at.x.toInt()},${at.y.toInt()})$garbled pointers=${points.size}")
         }
         // Time the next frame against this tap: see [reportTouchLatency].
         if (action == ACTION_DOWN || action == ACTION_UP) touchAtUs = System.nanoTime() / 1000
         val before = touchSequence.fixed
-        val sent = touchSequence.next(InputProtocol.Touch(action, actionIndex, points))
+        val sent = touchSequence.next(InputProtocol.Touch(action, actionIndex, points, decoded.unknown))
         if (touchSequence.fixed > before && touchSequence.fixed <= 3) {
             log.i("touch: the car's gesture had no press, sent as ${sent.joinToString { it.action.toString() }}")
         }
@@ -1139,15 +1150,37 @@ class GearslipRunner(
     /** This drive's taps came in past the edge of the picture, so the car reports in its panel's size. */
     @Volatile private var touchPanelCoordinates = false
 
+    /** A tap gave [touchPanelCoordinates] away mid-gesture; it takes effect when the next one starts. */
+    @Volatile private var touchPanelPending = false
+
+    /**
+     * The largest the car's coordinates can be: its touch panel or our [size] picture, whichever is
+     * bigger, since it may report in either. Null when neither is known.
+     */
+    private fun touchLimit(size: Pair<Int, Int>?): Pair<Int, Int>? {
+        val width = maxOf(size?.first ?: 0, touchWidth)
+        val height = maxOf(size?.second ?: 0, touchHeight)
+        return if (width > 0 && height > 0) width to height else null
+    }
+
     /**
      * How much to scale the car's taps by. Most cars map their panel onto our picture before
      * reporting (the 2018 Uconnect does, and scaling broke it), but some report in the panel's own
      * size; on those a 1920-wide panel over a 1280-wide picture put every tap on the right third
-     * against the edge. In Auto, the first tap past the picture's edge gives that away, and the
-     * rest of the drive is scaled. Only a panel bigger than the picture can be told apart this way;
-     * Scaled in Settings covers the other kind.
+     * against the edge. In Auto, the first tap past the picture's edge but on the panel gives that
+     * away, and the rest of the drive is scaled. Only a panel bigger than the picture can be told
+     * apart this way; Scaled in Settings covers the other kind.
+     *
+     * A position far off the panel is garbage, not a sign of panel coordinates: a 2024 Buick sent
+     * y=6206557 on an 810-high panel, which switched scaling on and shifted every later tap. A
+     * switch found mid-gesture waits for the next press, so a press and its lift are never scaled
+     * differently.
      */
-    private fun touchScaleFor(config: ServiceDiscovery.VideoConfig?, touch: ByteArray): Pair<Float, Float> {
+    private fun touchScaleFor(
+        config: ServiceDiscovery.VideoConfig?,
+        touch: ByteArray,
+        limit: Pair<Int, Int>?,
+    ): Pair<Float, Float> {
         val visible = config?.visibleSize() ?: return 1f to 1f
         if (touchWidth <= 0 || touchHeight <= 0 || visible.first <= 0 || visible.second <= 0) return 1f to 1f
         val scale = visible.first.toFloat() / touchWidth to visible.second.toFloat() / touchHeight
@@ -1156,15 +1189,27 @@ class GearslipRunner(
             TouchScale.SCALED -> return scale
             TouchScale.AUTO -> Unit
         }
-        if (!touchPanelCoordinates && (touchWidth > visible.first || touchHeight > visible.second)) {
-            val (x, y) = InputProtocol.extent(touch) ?: return 1f to 1f
-            if (x >= visible.first || y >= visible.second) {
-                touchPanelCoordinates = true
-                log.i(
-                    "touch: a tap at $x,$y is past the ${visible.first}x${visible.second} picture, so the car " +
-                        "reports in its ${touchWidth}x$touchHeight panel's size - scaling taps from now on",
-                )
+        if (!touchPanelCoordinates && !touchPanelPending &&
+            (touchWidth > visible.first || touchHeight > visible.second)
+        ) {
+            val reach = InputProtocol.extent(touch, limit)
+            if (reach != null) {
+                val (x, y) = reach
+                val pastPicture = x >= visible.first || y >= visible.second
+                val onPanel = x < touchWidth && y < touchHeight
+                if (pastPicture && onPanel) {
+                    touchPanelPending = true
+                    log.i(
+                        "touch: a tap at $x,$y is past the ${visible.first}x${visible.second} picture, so the car " +
+                            "reports in its ${touchWidth}x$touchHeight panel's size - scaling taps from " +
+                            if (touchSequence.idle) "now on" else "the next press on",
+                    )
+                }
             }
+        }
+        if (touchPanelPending && touchSequence.idle) {
+            touchPanelPending = false
+            touchPanelCoordinates = true
         }
         return if (touchPanelCoordinates) scale else 1f to 1f
     }
