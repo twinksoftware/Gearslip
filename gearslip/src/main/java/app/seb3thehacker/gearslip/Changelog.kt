@@ -15,10 +15,10 @@ object Changelog {
 
     val releases = listOf(
         Release(
-            5011, "0.5.1-alpha",
+            5021, "0.5.2-alpha",
             listOf(
                 "The turn card is half as tall, with bolder arrows, and the next turn wraps instead of being cut off.",
-                "The screen's edge glows on the side of each turn, and a chime plays from that side just before it. Turn either off in the car's settings.",
+                "The screen's edge can glow on the side of each turn, and a chime can play from that side just before it. Turn them on in the car's settings.",
                 "Cars with a cluster screen show the next turn there.",
                 "A swipe on the turn card stays on the card instead of moving the map.",
                 "With Shizuku, your map app speaks its own turns through the car, and the car turns the music down for them.",
