@@ -122,15 +122,17 @@ class ShellService() : IShellService.Stub() {
                 .build()
             val chunk = sampleRate / 50 * channels * 2
             val minimum = AudioRecord.getMinBufferSize(sampleRate, mask, AudioFormat.ENCODING_PCM_16BIT)
-            val r = AudioRecord.Builder()
-                // Recorded as the shell, whose uid holds the right to record the phone's output.
-                .setContext(ShellContext(base))
-                .setAudioSource(REMOTE_SUBMIX)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(maxOf(minimum, chunk * 8))
-                .build()
+            val r = ownIdentity {
+                AudioRecord.Builder()
+                    // Recorded as the shell, whose uid holds the right to record the phone's output.
+                    .setContext(ShellContext(base))
+                    .setAudioSource(REMOTE_SUBMIX)
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(maxOf(minimum, chunk * 8))
+                    .build()
+            }
             check(r.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord didn't initialize" }
-            r.startRecording()
+            ownIdentity { r.startRecording() }
             record = r
             val (read, write) = ParcelFileDescriptor.createPipe()
             Thread({
@@ -222,9 +224,9 @@ class ShellService() : IShellService.Stub() {
             check(result == 0) { "registerAudioPolicy returned $result" }
             guidancePolicy = policy
 
-            val r = guidanceRecord(shell, mixClass, mix, policyClass, policy, format, sampleRate, mask)
+            val r = ownIdentity { guidanceRecord(shell, mixClass, mix, policyClass, policy, format, sampleRate, mask) }
             check(r.state == AudioRecord.STATE_INITIALIZED) { "the navigation AudioRecord didn't initialize" }
-            r.startRecording()
+            ownIdentity { r.startRecording() }
             guidance = r
             val chunk = sampleRate / 50 * channels * 2
             val (read, write) = ParcelFileDescriptor.createPipe()
@@ -325,6 +327,21 @@ class ShellService() : IShellService.Stub() {
     }
 
     private fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /**
+     * Runs [block] as this process rather than as the app that called into it. Gearslip's request
+     * reaches here over Binder, and a recorder made inside it was attributed to the app's uid with
+     * the shell's package, which AudioFlinger refuses. A shell service never noticed, since the
+     * shell is the uid it claims. A service Shizuku started as root did (Pixel 8 Pro, Android 17).
+     */
+    private inline fun <T> ownIdentity(block: () -> T): T {
+        val token = android.os.Binder.clearCallingIdentity()
+        try {
+            return block()
+        } finally {
+            android.os.Binder.restoreCallingIdentity(token)
+        }
+    }
 
     /** Answers to the shell's package, which is what the shell user's uid belongs to. */
     private class ShellContext(base: Context) : ContextWrapper(base) {
