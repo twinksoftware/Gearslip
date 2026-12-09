@@ -326,6 +326,7 @@ class GearslipRunner(
         } else {
             frame.payload
         }
+        if (state == State.WAIT_SDR) noteDiscoveryFrame(frame, payload)
 
         val message = if (frame.messageType == Frames.MESSAGE_CONTROL) {
             if (frame.frameType != Frames.TYPE_BULK) throw IOException("Fragmented channel control message")
@@ -406,6 +407,25 @@ class GearslipRunner(
             }
             else -> log.i("unhandled control message id=$messageId (${body.size} bytes) - continuing")
         }
+    }
+
+    private var discoveryFramesNoted = 0
+
+    /**
+     * What a car sends while its service discovery answer is due, pings aside. Several kinds of
+     * frame are dropped without a word, an answer that never finishes arriving among them, and a
+     * Sony XAV-AX6000 never answers (issue #107). Sizes and ids only: the answer holds the car's
+     * serial number.
+     */
+    private fun noteDiscoveryFrame(frame: Frames.Frame, payload: ByteArray) {
+        val starts = frame.frameType == Frames.TYPE_BULK || frame.frameType == Frames.TYPE_FIRST
+        val id = if (starts && payload.size >= 2) ((payload[0].toInt() and 0xFF) shl 8) or (payload[1].toInt() and 0xFF) else null
+        if (id == MSG_PING_REQUEST && frame.channel == Frames.CHANNEL_CONTROL && frame.encrypted) return
+        if (discoveryFramesNoted++ >= DISCOVERY_FRAMES_NOTED) return
+        log.i(
+            "service discovery: frame on channel ${frame.channel}, type ${frame.frameType}, " +
+                "flags ${frame.messageType}, encrypted=${frame.encrypted}, id=${id ?: "none"}, ${payload.size} bytes",
+        )
     }
 
     private fun onProtocolError(messageId: Int) {
@@ -2064,6 +2084,7 @@ class GearslipRunner(
 
         /** A car answers service discovery within a second; this long silent means it never will. */
         const val DISCOVERY_STALL_MS = 10_000L
+        const val DISCOVERY_FRAMES_NOTED = 40
 
         /** A goodbye this soon after a restarted stream is the car refusing it (issue #115). */
         const val RESTART_HANGUP_MS = 2_000L

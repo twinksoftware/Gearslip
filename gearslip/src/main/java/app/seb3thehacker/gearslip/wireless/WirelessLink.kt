@@ -69,6 +69,10 @@ object WirelessLink {
     private const val MSG_START_RESPONSE = 7
     private const val MSG_PING = 8
     private const val MSG_PONG = 9
+    /** Newer Harman and Volvo units open with one message holding the whole start (issue #129). */
+    private const val MSG_BUNDLED_START = 11
+    /** Its session key, Wi-Fi name, password and BSSID, and the car's ID. */
+    private val BUNDLED_START_PRIVATE = setOf("3", "5.1", "5.2", "5.3", "6.4")
 
     private const val LISTEN_MS = 120_000 // time to reconnect the phone from the car's Bluetooth menu
     private const val TCP_TRIES = 12 // about a minute: a car's projection listener can start well after its Wi-Fi
@@ -333,6 +337,11 @@ object WirelessLink {
                     MSG_PING -> send(output, MSG_PONG, body)
                     MSG_CONNECTION_STATUS, MSG_START_RESPONSE -> {
                         log.i("<- message $id: status=${Wire.varint(Wire.fields(body), if (id == MSG_START_RESPONSE) 3 else 1)}")
+                    }
+                    MSG_BUNDLED_START -> {
+                        // Not answered yet. Decoded rather than as hex, which would put the
+                        // car's Wi-Fi password in a log that gets shared.
+                        log.i("<- unknown message $id (${body.size} bytes):\n" + Protobuf.describe(body, hide = BUNDLED_START_PRIVATE))
                     }
                     else -> {
                         log.i("<- unknown message $id (${body.size} bytes)")

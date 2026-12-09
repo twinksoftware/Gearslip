@@ -223,8 +223,10 @@ object CarAudio {
         (link as? AudioLink)?.let { stream ->
             val now = android.os.SystemClock.elapsedRealtime()
             if (sound || voice != null) {
+                val quietMs = now - quietSince
                 quietSince = now
                 stream.resumeAfterSilence()
+                if (sound) stream.soundAgain(quietMs)
             } else if (now - quietSince >= SILENCE_STOP_MS) {
                 stream.pauseForSilence()
             }

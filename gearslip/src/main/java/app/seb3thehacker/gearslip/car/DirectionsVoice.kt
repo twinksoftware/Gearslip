@@ -557,6 +557,7 @@ object DirectionsVoice {
             }
             // Let the car play what it has before closing the stream on it.
             Thread.sleep(LEAD_MS)
+            sink.awaitPlayed(DRAIN_MS)
         } finally {
             if (startAndStop) sink.stop()
         }
@@ -634,6 +635,8 @@ object DirectionsVoice {
     private const val PREPARE_FROM_METERS = 2_500
     private const val PREPARE_AT_METERS = 1_000
     private const val LEAD_MS = 100L
+    /** The longest a turn waits for a car that buffers a second of sound to play it out. */
+    private const val DRAIN_MS = 1_500L
     private const val HOLD_MS = 2_000L
     private const val SYNTH_TIMEOUT_S = 10L
     private const val RESTART_MS = 30_000L

@@ -93,6 +93,18 @@ class AudioLink(
      * Kept for the whole connection, since a new stream starts out not knowing.
      */
     @Volatile private var batchAcks = false
+    /**
+     * The car stopped acking with all [heldWindow] let through in hand: a 2023 Honda plays nothing,
+     * at the start or after running dry, until it holds about half a second, and 23 chunks of
+     * 21 ms never got there. It gets its whole window from then on, in chunks big enough for the
+     * window to hold [MIN_START_MS]; see [liftHold]. Kept for the whole connection, like [batchAcks].
+     */
+    @Volatile private var holdLifted = false
+    /**
+     * The car switched to another source (LOSS). Music that starts again after a quiet spell asks
+     * for the speakers back, as Android Auto does when play is pressed; see [soundAgain].
+     */
+    @Volatile private var takenBack = false
     private var chunks = 0
     private var bytes = 0L
     private var dropped = 0
@@ -304,6 +316,7 @@ class AudioLink(
         val had = focusGranted
         focusGranted = state == FOCUS_STATE_GAIN || state == FOCUS_STATE_GAIN_TRANSIENT ||
             state == FOCUS_STATE_GAIN_MEDIA_ONLY
+        if (focusGranted) takenBack = false
         when {
             focusGranted -> {
                 startStream()
@@ -323,6 +336,7 @@ class AudioLink(
             }
             else -> {
                 stop()
+                if (state == FOCUS_STATE_LOSS) takenBack = true
                 // A ducking request leaves the music playing; a loss means another source has the speakers.
                 if (state == FOCUS_STATE_LOSS && (had || pausedForNow)) {
                     pausedForNow = false
@@ -393,7 +407,7 @@ class AudioLink(
      */
     private fun window(): Int {
         // AAC chunks are compressed, so their bytes say nothing of how long they play.
-        if (acksSeen == 0 || aac != null || batchAcks) return maxUnacked
+        if (acksSeen == 0 || aac != null || batchAcks || holdLifted) return maxUnacked
         return heldWindow()
     }
 
@@ -405,6 +419,63 @@ class AudioLink(
         if (chunk <= 0) return maxUnacked
         val chunkMs = chunk * 1000.0 / (sampleRate * channels * 2)
         return (MAX_HELD_MS / chunkMs).toInt().coerceIn(1, maxUnacked)
+    }
+
+    /**
+     * Whether a car that stopped acking may be waiting for more than it was let have: it has
+     * acked before, holds under [MIN_START_MS], and the window was never lifted. A car that acks
+     * as it plays never leaves a full window unanswered for [HOLDBACK_MS]. Call with [ackLock] held.
+     */
+    private fun mayLiftHold(): Boolean {
+        if (holdLifted || aac != null || acksSeen == 0 || lastPayloadBytes <= 0) return false
+        val heldMs = inFlight.toLong() * lastPayloadBytes * 1000 / (sampleRate * channels * 2)
+        return heldMs < MIN_START_MS
+    }
+
+    /** See [holdLifted]. Call with [ackLock] held. */
+    private fun liftHold() {
+        holdLifted = true
+        val frame = channels * 2
+        val heldMs = inFlight.toLong() * lastPayloadBytes * 1000 / (sampleRate * frame)
+        val wantFrames = Math.ceil(MIN_START_MS.toDouble() / maxUnacked * sampleRate / 1000).toInt().coerceAtLeast(1)
+        val frames = Integer.highestOneBit(wantFrames).let { if (it < wantFrames) it shl 1 else it }
+        val target = minOf(MAX_CHUNK_BYTES / frame * frame, frames * frame)
+        val current = if (chunkBytes > 0) chunkBytes else lastPayloadBytes
+        if (target > current) chunkBytes = target
+        val chunkMs = maxOf(current, chunkBytes) * 1000 / (sampleRate * frame)
+        GearslipLog.w(
+            "$tag: no ack for ${HOLDBACK_MS}ms with ${heldMs}ms in the car - it waits for more before it plays: " +
+                "sending its whole window of $maxUnacked, ${chunkMs}ms chunks, from now on",
+        )
+    }
+
+    /**
+     * Sound after [quietMs] of none, while the car had switched to another source: the driver
+     * pressed play, so ask for the speakers again. Before, nothing asked until the next connection
+     * or screen-share consent, and the music played to no one (a 2023 SEAT). The quiet spell
+     * keeps the tail of the music the car interrupted from grabbing the speakers straight back.
+     */
+    fun soundAgain(quietMs: Long) {
+        if (!takenBack || started || !ready || quietMs < REASK_QUIET_MS) return
+        takenBack = false
+        GearslipLog.i("$tag: music again after ${quietMs / 1000}s of quiet, and the car had switched to another source - asking for the speakers back")
+        start()
+    }
+
+    /**
+     * Waits up to [maxMs] for the car to ack what it was sent, so Stop doesn't cut off what it
+     * still holds. Only for a car whose window was lifted: it may hold a second of sound.
+     */
+    fun awaitPlayed(maxMs: Long) {
+        if (!holdLifted) return
+        val until = System.currentTimeMillis() + maxMs
+        synchronized(ackLock) {
+            while (started && inFlight > 0) {
+                val left = until - System.currentTimeMillis()
+                if (left <= 0) return
+                ackLock.wait(left)
+            }
+        }
     }
 
     /** Silence for [ms], whole frames of this sink's format. */
@@ -519,7 +590,19 @@ class AudioLink(
         // A held start is dropped too: the capture stopped before the screen came.
         waitingForScreen = false
         silenced = false
-        synchronized(startLock) { stopLocked() }
+        synchronized(startLock) {
+            if (started) {
+                stopLocked()
+            } else if (focusRequested) {
+                // Stopped for silence, the stream had ended but the claim on the speakers had not.
+                // Left standing, a car that then took them back was never asked again: the next
+                // start skipped the ask, and only switching the car's source back brought sound.
+                focusRequested = false
+                focusGranted = false
+                runCatching { sendControl(MSG_FOCUS_REQUEST, Protobuf.varintField(1, FOCUS_RELEASE.toLong())) }
+                GearslipLog.i("$tag: -> AudioFocusRequest(RELEASE)")
+            }
+        }
     }
 
     /** [release] false keeps our claim on the speakers, so the car hands them back on its own. */
@@ -531,8 +614,11 @@ class AudioLink(
             sendOnChannel(MSG_STOP, Protobuf.varintField(1, sessionId.toLong()))
             if (release && focusRequested) sendControl(MSG_FOCUS_REQUEST, Protobuf.varintField(1, FOCUS_RELEASE.toLong()))
         }
-        if (release) focusRequested = false
-        focusGranted = false
+        // A pause for silence keeps the speakers, so the grant stands; a loss has already cleared it.
+        if (release) {
+            focusRequested = false
+            focusGranted = false
+        }
         aac?.release()
         aac = null
         GearslipLog.i("$tag: -> Stop${if (release) ", AudioFocusRequest(RELEASE)" else ""} after $chunks chunks / $bytes bytes")
@@ -593,12 +679,20 @@ class AudioLink(
             while (started && inFlight >= window()) {
                 val waited = System.currentTimeMillis() - lastAckAt
                 // A car that acks gets longer before its acks count as lost; see unackedAtReset.
-                val stallMs = if (acksSeen > 0) LOST_ACK_MS else STALL_MS
+                // One that may be waiting for more than it was let have gets less; see holdLifted.
+                val lift = mayLiftHold()
+                val stallMs = when {
+                    acksSeen == 0 -> STALL_MS
+                    lift -> HOLDBACK_MS
+                    else -> LOST_ACK_MS
+                }
                 if (waited > stallMs) {
                     // A lost ack must not silence the stream for good; after a stall assume the window cleared.
                     // A car that never acks (the 2024 VW, the Bolt) hits this every chunk: say so
                     // once, then now and then, so the rest of the log stays readable.
-                    if (stalls++ % 500 == 0) {
+                    if (lift) {
+                        liftHold()
+                    } else if (stalls++ % 500 == 0) {
                         GearslipLog.w("$tag: no ack for ${stallMs}ms with $inFlight in flight - reopening the window ($stalls times)")
                     }
                     unackedAtReset = if (freedSinceReset) inFlight else 0
@@ -674,6 +768,12 @@ class AudioLink(
         private const val SESSION_ID = 2
         private const val STALL_MS = 2_000L
         private const val LOST_ACK_MS = 10_000L
+        /** A full window this long unanswered, holding under [MIN_START_MS]: see [holdLifted]. */
+        private const val HOLDBACK_MS = 1_000L
+        /** Sound a lifted window holds: twice what the Honda waits for before it plays. */
+        private const val MIN_START_MS = 1_000L
+        /** Quiet before music may ask for speakers the car took back: longer than the re-pause check. */
+        private const val REASK_QUIET_MS = 3_000L
         private const val MAX_HELD_MS = 500
         /** Acks measured with the window full before the chunk size is judged. */
         private const val ADAPT_ACKS = 20
