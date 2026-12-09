@@ -1,5 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.speech.SpeechModels
@@ -78,7 +80,6 @@ fun HomeScreen(
     onOpenUsageNotes: () -> Unit,
     onOpenCarPreview: () -> Unit,
     onOpenLogs: () -> Unit,
-    onOpenIntro: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
 ) {
@@ -119,7 +120,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(16.dp))
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
-                    IntroCard(onOpenIntro)
+                    WhatsNewCard()
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
                     // The preview draws the car screen on the phone, so it waits until no car is using it.
@@ -138,7 +139,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(24.dp))
                     HomeCarSettings(onOpenCarGroup)
                     Spacer(Modifier.height(24.dp))
-                    HomeAppSettings(onOpenCarGroup, onOpenIntro)
+                    HomeAppSettings(onOpenCarGroup)
                     Spacer(Modifier.height(24.dp))
                     SettingsSection(
                         stringResource(R.string.settings_support),
@@ -185,25 +186,48 @@ fun HomeScreen(
 internal val DebugYellow = Color(0xFFF5C518)
 internal val OnDebugYellow = Color(0xFF2A2200)
 
-/** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
+/**
+ * The release notes card on Home. It shows for each new version until the driver hides it; after
+ * that the same link sits in the App section instead.
+ */
+internal object WhatsNew {
+    private const val PREFS = "whats_new"
+    private const val KEY_HIDDEN = "hidden_code"
+
+    private val hiddenFlow = MutableStateFlow<Boolean?>(null)
+
+    fun hidden(context: Context): StateFlow<Boolean?> {
+        if (hiddenFlow.value == null) {
+            hiddenFlow.value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(KEY_HIDDEN, 0) == BuildConfig.VERSION_CODE
+        }
+        return hiddenFlow
+    }
+
+    fun hide(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_HIDDEN, BuildConfig.VERSION_CODE).apply()
+        hiddenFlow.value = true
+    }
+}
+
 @Composable
-private fun IntroCard(onOpen: () -> Unit) {
+private fun WhatsNewCard() {
     val context = LocalContext.current
-    remember(context) { Intro.init(context) }
-    val hidden by Intro.hidden.collectAsStateWithLifecycle()
-    if (hidden) return
+    val hidden by remember(context) { WhatsNew.hidden(context) }.collectAsStateWithLifecycle()
+    if (hidden != false) return
     Spacer(Modifier.height(16.dp))
     SettingsCard {
         SettingsRow(
-            stringResource(R.string.home_intro_title_version, Intro.release),
-            Modifier.clickable(onClick = onOpen),
-            subtitle = stringResource(R.string.home_intro_sub),
+            stringResource(R.string.home_intro_title_version, BuildConfig.VERSION_NAME.substringBefore('+')),
+            Modifier.clickable { GearslipLinks.open(context, GearslipLinks.RELEASE_NOTES) },
+            subtitle = stringResource(R.string.settings_whats_new_sub, BuildConfig.VERSION_NAME.substringBefore('+')),
             icon = Icons.Filled.Star,
-            trailing = { androidx.compose.material3.TextButton(onClick = { Intro.hide(context) }) { Text(stringResource(R.string.home_intro_hide)) } },
+            trailing = { androidx.compose.material3.TextButton(onClick = { WhatsNew.hide(context) }) { Text(stringResource(R.string.home_intro_hide)) } },
         )
     }
 }
 
+/** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
 @Composable
 private fun HomeHeader() {
     val debug = BuildConfig.DEBUG

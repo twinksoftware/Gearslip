@@ -15,7 +15,7 @@ object Changelog {
 
     val releases = listOf(
         Release(
-            5031, "0.5.3-alpha",
+            5041, "0.5.4-alpha",
             listOf(
                 "Music no longer cuts in and out on cars that wait for a moment of sound before they play.",
                 "Press play after the car switched to another source, and the music comes back to the car.",
