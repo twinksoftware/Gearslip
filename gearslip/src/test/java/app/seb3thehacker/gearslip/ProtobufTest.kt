@@ -21,4 +21,16 @@ class ProtobufTest {
         assertEquals(-3, Protobuf.readInt32Field(Protobuf.varintField(1, -3), 1))
         assertEquals(8_803_621_255L, Protobuf.readInt64Field(Protobuf.varintField(1, 8_803_621_255L), 1))
     }
+
+    @Test fun `hidden fields stay out of the dump`() {
+        // All printable, so without the hiding the inner message would be written whole as text.
+        val wifi = Protobuf.stringField(1, "MyCarWifiNetwork") + Protobuf.stringField(2, "hunter2-password-long-enough-to-print")
+        val body = Protobuf.varintField(1, 5) + Protobuf.bytesField(5, wifi) + Protobuf.stringField(3, "secret-key")
+        val dump = Protobuf.describe(body, hide = setOf("3", "5.1", "5.2"))
+        assertFalse(dump.contains("MyCarWifi"))
+        assertFalse(dump.contains("hunter2"))
+        assertFalse(dump.contains("secret-key"))
+        assertTrue(dump.contains("#1 varint = 5"))
+        assertTrue(dump.contains("#2 (hidden, 37 bytes)"))
+    }
 }
