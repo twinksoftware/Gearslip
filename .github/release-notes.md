@@ -1,4 +1,4 @@
-Gearslip 0.5.3 fixes music that cut in and out on some cars, picks up music apps opened mid-drive, and logs more detail for cars that don't connect yet.
+Gearslip 0.5.4 fixes music that cut in and out on some cars, picks up music apps opened mid-drive, and logs more detail for cars that don't connect yet.
 
 ## Sound
 - Music no longer cuts in and out on cars that wait for half a second of sound before they play.
@@ -8,6 +8,8 @@ Gearslip 0.5.3 fixes music that cut in and out on some cars, picks up music apps
 
 ## Phone app
 - The cable and wireless buttons have matching icons.
+- What's new is a card on Home that opens these notes. Hide it, and the link moves to the App section.
+- The welcome tour is gone.
 
 ## Logs
 - A Skoda or Volvo's wireless start message shows in full, with its Wi-Fi name, password, and IDs hidden (#129).
