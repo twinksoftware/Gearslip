@@ -119,7 +119,7 @@ object Intro {
     private const val KEY_HIDDEN = "hidden_release"
 
     /** The release this intro is about. A later release with its own intro shows the card again. */
-    const val release: String = "0.5.2"
+    const val release: String = "0.5.3"
 
     private val hiddenFlow = MutableStateFlow(false)
     val hidden: StateFlow<Boolean> = hiddenFlow

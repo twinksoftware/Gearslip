@@ -15,6 +15,15 @@ object Changelog {
 
     val releases = listOf(
         Release(
+            5031, "0.5.3-alpha",
+            listOf(
+                "Music no longer cuts in and out on cars that wait for a moment of sound before they play.",
+                "Press play after the car switched to another source, and the music comes back to the car.",
+                "A music app you open after plugging in, such as Spotify, shows in the car without unplugging.",
+                "With Shizuku started as root, the phone's sound plays in the car.",
+            ),
+        ),
+        Release(
             5021, "0.5.2-alpha",
             listOf(
                 "The turn card is half as tall, with bolder arrows, and the next turn wraps instead of being cut off.",
