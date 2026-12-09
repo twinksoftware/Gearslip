@@ -403,14 +403,46 @@ class CarMedia(private val context: Context) {
                     Rejection.REFUSED
                 }
                 _phase.value = Phase.REJECTED
+                if (_rejection.value == Rejection.NEEDS_APP_RUNNING) watchForSession(app)
             }
             return
         }
+        stopWatchingForSession()
         GearslipLog.i("media: controlling ${app.label} through its session; its library is not shared")
         attach(session)
         _browse.value = BrowseState(loading = false, unavailable = true)
         _phase.value = Phase.READY
         onReady?.invoke(app)
+    }
+
+    private var sessionWatch: MediaSessionManager.OnActiveSessionsChangedListener? = null
+
+    /**
+     * Attaches to [app] when it turns up later, however it was started. Spotify has no session
+     * until it runs, and one opened on the phone after plugging in was never looked for again,
+     * so the driver had to unplug and plug back in (issue #115).
+     */
+    private fun watchForSession(app: MediaApp) {
+        stopWatchingForSession()
+        val watch = MediaSessionManager.OnActiveSessionsChangedListener { sessions ->
+            if (connecting != app || sessions.orEmpty().none { it.packageName == app.component.packageName }) return@OnActiveSessionsChangedListener
+            GearslipLog.i("media: ${app.label} is running now")
+            stopWatchingForSession()
+            _phase.value = Phase.CONNECTING
+            attachToSession(app)
+        }
+        runCatching {
+            context.getSystemService(MediaSessionManager::class.java).addOnActiveSessionsChangedListener(
+                watch, ComponentName(context, GearslipNotificationListener::class.java), main,
+            )
+            sessionWatch = watch
+        }.onFailure { GearslipLog.w("media: can't watch for ${app.label} to start: ${it.message}") }
+    }
+
+    private fun stopWatchingForSession() {
+        val watch = sessionWatch ?: return
+        sessionWatch = null
+        runCatching { context.getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(watch) }
     }
 
     private fun onConnected(app: MediaApp) {
@@ -952,6 +984,7 @@ class CarMedia(private val context: Context) {
 
     fun disconnect() {
         connecting = null
+        stopWatchingForSession()
         runCatching { searchBrowser?.disconnect() }
         searchBrowser = null
         searchComponent = null
