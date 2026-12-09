@@ -403,4 +403,31 @@
         <item quantity="other">%1$d sange · %2$s. Ryd tekster hentes igen, når du åbner dem.</item>
     </plurals>
     <string name="storage_voice_detail">%1$s. Stemmekommandoer har brug for dem; download dem igen under Lyd og stemme på Hjem.</string>
+    <string name="storage_logs_detail">%1$s. Logs fra tidligere brug; Nuværende brugslog gemmes.</string>
+    <string name="storage_other_detail">%1$s. Hentede opdateringer og andre filer Gearslip kan gøre igen.</string>
+    <string name="storage_delete_armed">Tryk på Delete igen for at slette indstillinger, certifikater, stemmemodeller og logfiler. Gearslip lukkes, og starter fra opsætning næste gang.</string>
+    <string name="storage_delete_sub">Indstillinger, certifikater, stemmemodeller, tekster og logfiler.</string>
+    <string name="storage_delete">Slet</string>
+    <string name="storage_delete_ellipsis">Slet…</string>
+    <string name="donate_title">Er glad for din køretur fungerede</string>
+    <string name="donate_bmac">Giv mig en kop kaffe</string>
+    <string name="donate_card">Doner en gang med kort</string>
+    <string name="donate_body">Gearslip er gratis, uden annoncer og sporing. Hvis det får dig på vejen, holder din støtte den i gang.</string>
+    <string name="wireless_needs_permission">Gearslip har brug for Bluetooth og Wi-Fi-adgang til dette.</string>
+    <string name="wireless_enable_permission">Aktivér tilladelse til nære enheder</string>
+    <string name="wireless_connect">Tilslut trådløst</string>
+    <string name="wireless_which_car">Hvilken bil?</string>
+    <string name="wireless_none_paired">Din telefon er ikke parret med noget endnu. Par den med bilen først.</string>
+    <string name="wireless_not_listed">Bilen er her ikke? Par den med din telefon først.</string>
+    <string name="wireless_auto_off">Tilslutter ikke af sig selv</string>
+    <string name="wireless_auto_turn_on">Lad den oprette forbindelse af sig selv</string>
+    <string name="bluetooth_settings">Bluetooth-indstillinger</string>
+    <string name="wireless_wifi_off_title">Wi-Fi er slukket</string>
+    <string name="wireless_wifi_off_body">Bilen forbinder over sin egen Wi-Fi, tænd Wi-Fi for at forbinde trådløst.</string>
+    <string name="wireless_wifi_turn_on">Tænd for Wi-Fi</string>
+    <string name="cable_connect">Tilslut med kabel</string>
+    <string name="cable_none_title">Ingen bil på kablet</string>
+    <string name="cable_none_body">Tilslut telefonen ind i bilens USB-port med et datakabel, og prøv igen.</string>
+    <string name="settings_cable">Tilslut over kabel</string>
+    <string name="settings_cable_on">Når telefonen er tilsluttet bilen</string>
 </resources>
