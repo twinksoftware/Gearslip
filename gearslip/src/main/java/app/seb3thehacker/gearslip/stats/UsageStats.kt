@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.stats
 
+import app.seb3thehacker.gearslip.Net
 import android.app.job.JobScheduler
 import android.content.Context
 import android.os.Build
@@ -348,7 +349,7 @@ object UsageStats {
         val sentDetails = if (note.has("android") || note.has("phone")) details(context, choices(context)).toString() else null
         val body = note.toString().toByteArray()
         return runCatching {
-            val conn = (URL("$endpoint/ping").openConnection() as HttpURLConnection).apply {
+            val conn = Net.open("$endpoint/ping").apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 15_000

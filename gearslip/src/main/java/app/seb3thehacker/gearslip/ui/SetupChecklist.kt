@@ -74,7 +74,6 @@ import app.seb3thehacker.gearslip.car.Prefetch
 import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
-import app.seb3thehacker.gearslip.update.UpdateChecker
 
 /** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
 private val CALLS = arrayOf(
@@ -419,16 +418,10 @@ private fun AudioPage(c: IntroColors, tick: Int, usbAudio: Boolean) {
 private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     val context = LocalContext.current
     val usage = remember(tick) { UsageStats.asked(context) }
-    val updates = remember(tick) { UpdateChecker.modeChosen(context) }
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
         wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
-    )
-    Step(
-        c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
-        stringResource(R.string.setup_updates_body),
-        wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
     )
 }
 

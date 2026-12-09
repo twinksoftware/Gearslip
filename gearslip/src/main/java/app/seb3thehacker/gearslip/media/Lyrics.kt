@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.media
 
+import app.seb3thehacker.gearslip.Net
 import android.content.Context
 import android.util.Base64
 import android.util.Xml
@@ -416,7 +417,7 @@ object Lyrics {
     }
 
     private fun get(url: String): String? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = Net.open(url).apply {
             connectTimeout = 5_000
             readTimeout = 8_000
             setRequestProperty("User-Agent", "Gearslip (car media host)")

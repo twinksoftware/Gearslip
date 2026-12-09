@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.speech
 
+import app.seb3thehacker.gearslip.Net
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,8 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The speech models Gearslip listens with, in two roles: a streaming one that writes the words
  * while the driver talks, and an optional final one that reads the whole phrase again once they
- * stop, for a more accurate result. None ships in the APK: each is fetched once and kept in the
- * app's own storage. sherpa-onnx's author publishes them twice: as .tar.bz2 archives on GitHub and
+ * stop, for a more accurate result. None ships in the APK: each is fetched once (online flavor) or copied from the
+ * phone's own storage (any flavor, see [sideload]) and kept in the app's own storage. sherpa-onnx's author publishes them twice: as .tar.bz2 archives on GitHub and
  * as plain files on Hugging Face. Gearslip takes the plain files: unpacking bzip2 on the phone
  * pinned a core and held a download to 150 KB/s on Wi-Fi that does 19 MB/s.
  */
@@ -111,6 +112,7 @@ object SpeechModels {
             ?: if (isReady(context, Model.PARAKEET_LARGE) && !isReady(context, Model.CANARY)) Model.PARAKEET_LARGE.id else Model.CANARY.id
         _final.value = Model.entries.firstOrNull { it.id == finalId && it.role == Role.FINAL }
         Model.entries.forEach { m -> if (isReady(context, m)) states.getValue(m).value = State.Ready }
+        sideload(context)
         // Models an older build offered and this one doesn't: hundreds of MB nobody can use. A
         // known model's ".partial" folder is a download that may be running right now; [download]
         // clears its own leftovers when it starts.
@@ -119,6 +121,39 @@ object SpeechModels {
             ?.filter { it.isDirectory && it.name.removeSuffix(".partial") !in known }?.forEach {
             GearslipLog.i("speech: removing ${it.name}, no longer offered")
             it.deleteRecursively()
+        }
+    }
+
+    /**
+     * Models put on the phone by hand, for a build with no internet: a folder per model under
+     * Android/data/<package>/files/speech/<model id>/ holding the files [Model.files] lists
+     * (adb push, or a file manager). Copied into the app's own storage on the worker thread, whole
+     * or not at all, so a half-copied folder is never taken for a model.
+     */
+    fun sideload(context: Context) {
+        val app = context.applicationContext
+        val from = app.getExternalFilesDir(null)?.let { File(it, "speech") } ?: return
+        worker.execute {
+            for (model in Model.entries) {
+                if (isReady(app, model)) continue
+                val source = File(from, model.id)
+                if (!model.files.all { File(source, it).isFile }) continue
+                val state = states.getValue(model)
+                val target = dir(app, model)
+                val partial = File(target.parentFile, "${model.id}.partial").apply { deleteRecursively(); mkdirs() }
+                try {
+                    state.value = State.Downloading(0)
+                    model.files.forEach { File(source, it).copyTo(File(partial, it), overwrite = true) }
+                    target.deleteRecursively()
+                    check(partial.renameTo(target)) { "couldn't store the model" }
+                    GearslipLog.i("speech: ${model.label} loaded from local storage")
+                    state.value = State.Ready
+                } catch (e: Exception) {
+                    partial.deleteRecursively()
+                    GearslipLog.w("speech: loading ${model.label} from local storage failed: ${e.message}")
+                    state.value = State.Failed(e.message ?: e.javaClass.simpleName)
+                }
+            }
         }
     }
 
@@ -260,7 +295,7 @@ object SpeechModels {
     }
 
     private fun open(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+        Net.open(url).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true

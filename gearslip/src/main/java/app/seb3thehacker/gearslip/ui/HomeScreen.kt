@@ -121,8 +121,6 @@ fun HomeScreen(
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
                     WhatsNewCard()
-                    Spacer(Modifier.height(16.dp))
-                    UpdateCard()
                     // The preview draws the car screen on the phone, so it waits until no car is using it.
                     if (!live) {
                         Spacer(Modifier.height(24.dp))
@@ -447,7 +445,8 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {
             Spacer(Modifier.height(20.dp))
-            WirelessButton()
+            // The offline flavor has no INTERNET permission, and the Wi-Fi link to the car needs sockets.
+            if (!app.seb3thehacker.gearslip.BuildConfig.OFFLINE) WirelessButton()
             CableButton()
         }
       }

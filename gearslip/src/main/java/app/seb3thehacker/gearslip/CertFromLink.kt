@@ -114,7 +114,7 @@ object CertFromLink {
     private fun download(link: String): ByteArray {
         val url = link.trim()
         require(url.startsWith("https://") || url.startsWith("http://")) { "That isn't a web address." }
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = Net.open(url).apply {
             connectTimeout = 15_000
             readTimeout = 15_000
             instanceFollowRedirects = true

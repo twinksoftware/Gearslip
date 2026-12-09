@@ -2,16 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The projected WebView loads real pages; without this every load fails silently. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      No INTERNET permission here. Only the "online" flavor adds it (src/online/AndroidManifest.xml).
+      The "offline" flavor can't open any socket, so it can't reach the network at all. Android
+      also needs INTERNET for the sockets of the Wi-Fi link to the car, so offline is cable-only.
+    -->
     <!--
       Shizuku's library adds moe.shizuku.manager.permission.API_V23. Keep it: newer Shizuku never
       grants it, but its server only hands its binder to apps whose manifest asks for it, so
       without it Gearslip sees Shizuku as stopped while it runs.
     -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Lets an update Gearslip installed itself skip Android's prompt. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!--
       Phone mirroring. Android refuses to hand over a MediaProjection unless a foreground
@@ -157,7 +157,7 @@
 -->
 <application
         android:allowBackup="false"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="${cleartextTraffic}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="${appLabel}"
@@ -315,14 +315,6 @@
         <receiver
             android:name=".notify.TestMessageReceiver"
             android:exported="false" />
-
-        <receiver
-            android:name=".update.UpdateReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
 
         <service
             android:name=".mirror.MirrorService"

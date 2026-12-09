@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.browser
 
+import app.seb3thehacker.gearslip.Net
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -72,7 +73,7 @@ object SiteIcons {
     }
 
     private fun download(url: String): Bitmap? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = Net.open(url).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
             instanceFollowRedirects = true

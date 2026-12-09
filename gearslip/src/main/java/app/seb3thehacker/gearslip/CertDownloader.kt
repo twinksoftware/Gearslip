@@ -32,7 +32,7 @@ object CertDownloader {
 
     private fun fetch(url: String, label: String): String {
         val body = try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            val conn = Net.open(url).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
             }

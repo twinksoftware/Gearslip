@@ -116,7 +116,6 @@ internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                 )
                 SettingsDivider()
             }
-            UpdateRow()
             LanguageRow()
             listOf(
                 CarGroup.PERMISSIONS to Icons.Filled.Lock,

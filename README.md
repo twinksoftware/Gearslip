@@ -97,9 +97,29 @@ From then on, Gearslip connects whenever the car's Bluetooth does.
 > On GrapheneOS, make sure **USB-C port control** isn't set to **Charging-only**. That
 > setting blocks USB data, so the car never sees the phone, even with a data cable.
 
-Gearslip updates itself from this repository. Once a day it checks the latest release,
-downloads the APK, checks it against GitHub's SHA-256, and installs it through Android's
-own installer. Turn off automatic checks in Settings.
+Gearslip does not update itself and never checks for updates. Install a new version
+yourself from the [releases page](https://github.com/twinksoftware/Gearslip/releases), and
+check it as described below.
+
+### Offline and online builds
+
+There are two flavors. **offline** (the default) has no INTERNET permission, so Android
+itself stops it from reaching the network: no update checks, downloads, weather, lyrics or
+web browsing, and it connects to the car over the USB cable only (the Wi-Fi link to the
+car needs sockets, and sockets need the permission). **online** adds the permission back
+for wireless Android Auto and the features that fetch things.
+
+```
+./gradlew :gearslip:assembleOfflineRelease   # no INTERNET permission
+./gradlew :gearslip:assembleOnlineRelease
+```
+
+Without a network, put what Gearslip needs on the phone yourself: a certificate through
+Settings > Certificate (or `adb push`, as in the app), and speech models in
+`Android/data/app.seb3thehacker.gearslip/files/speech/<model id>/` (for example `kroko-en/`),
+holding the files the model needs (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`,
+`tokens.txt`). Gearslip copies them in the next time it starts. A 2018 Ford Fiesta with
+SYNC 3 is a cable car, so the offline build fits it.
 
 ### Verify your download
 

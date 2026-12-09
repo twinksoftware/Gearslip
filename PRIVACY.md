@@ -54,7 +54,6 @@ Each of these gets only what it needs, and each has its own privacy policy.
 |---|---|---|
 | [Open-Meteo](https://open-meteo.com/en/terms) | When the car's dashboard shows the weather | Your phone's location |
 | BetterLyrics (lyrics-api.boidu.dev), [LRCLIB](https://lrclib.net), and KuGou | While the lyrics panel is open, for each song that plays | The song's title, artist, album, and length |
-| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Once a day, to check for an update, unless you turn checks off | A request for the latest release |
 | GitHub | In setup, if you choose to download the certificate | A request for the certificate file |
 | [Hugging Face](https://huggingface.co/privacy) | When you download a speech model | A request for the model file |
 | [OpenFreeMap](https://openfreemap.org) | When an app in the car shows a list of places on a map | Requests for the map tiles of the area shown |

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.media
 
+import app.seb3thehacker.gearslip.Net
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -21,7 +22,7 @@ object MediaArt {
         return withContext(Dispatchers.IO) {
             runCatching {
                 val stream = when (uri.scheme) {
-                    "http", "https" -> URL(key).openConnection().apply {
+                    "http", "https" -> Net.open(key).apply {
                         connectTimeout = 5_000
                         readTimeout = 8_000
                     }.getInputStream()

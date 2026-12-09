@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.browser.adblock
 
+import app.seb3thehacker.gearslip.Net
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -220,7 +221,7 @@ object AdBlockManager {
 
     /** Returns null on success, or a human-readable reason for failure. */
     private fun download(source: FilterList, destination: File): String? {
-        val connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
+        val connection = Net.open(source.url).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             setRequestProperty("Accept", "text/plain")

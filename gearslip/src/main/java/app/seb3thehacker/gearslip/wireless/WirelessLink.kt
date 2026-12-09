@@ -14,6 +14,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
 import android.provider.Settings
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.Protobuf
 import app.seb3thehacker.gearslip.SessionStatus
@@ -125,6 +126,11 @@ object WirelessLink {
     fun name(device: BluetoothDevice): String = device.alias ?: device.name ?: device.address
 
     fun start(context: Context, device: BluetoothDevice) {
+        if (BuildConfig.OFFLINE) {
+            // No INTERNET permission, so the Wi-Fi link to the car can't open its socket.
+            log.w("wireless start ignored: this is the offline build, which is cable-only")
+            return
+        }
         stop(context)
         val app = context.applicationContext
         WirelessAuto.driveStarted(app, device.address)

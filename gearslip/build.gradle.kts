@@ -77,6 +77,26 @@ android {
         buildConfigField("String", "STATS_URL", "\"${project.findProperty("gearslipStatsUrl") ?: ""}\"")
     }
 
+    // "offline" has no INTERNET permission, so Android itself stops every network call, and no
+    // update check, download or upload can happen. It is cable-only: the Wi-Fi link to the car
+    // also needs sockets, and sockets need INTERNET. "online" adds the permission back for the
+    // wireless link, the car browser, weather, lyrics and the other features that fetch things.
+    // Neither flavor can update itself: the in-app updater is gone.
+    flavorDimensions += "network"
+    productFlavors {
+        create("offline") {
+            dimension = "network"
+            isDefault = true
+            buildConfigField("boolean", "OFFLINE", "true")
+            manifestPlaceholders["cleartextTraffic"] = "false"
+        }
+        create("online") {
+            dimension = "network"
+            buildConfigField("boolean", "OFFLINE", "false")
+            manifestPlaceholders["cleartextTraffic"] = "true"
+        }
+    }
+
     signingConfigs {
         // Declared only when the properties file is present, so a clone without the key still
         // builds debug; assembleRelease then falls back to unsigned rather than failing here.
@@ -179,8 +199,12 @@ tasks.register("renameApk") {
             .filter { it.extension == "apk" }
             .toList()
             .forEach { apk ->
-                val renamed = File(rootBuildDir, "Gearslip-${apk.parentFile.name}.apk")
-                apk.copyTo(renamed, overwrite = true)
+                // outputs/apk/<flavor>/<type>/: Gearslip-<flavor>-<type>.apk, and the offline
+                // flavor also as Gearslip-<type>.apk, the name the release workflow looks for.
+                val type = apk.parentFile.name
+                val flavor = apk.parentFile.parentFile.name
+                apk.copyTo(File(rootBuildDir, "Gearslip-$flavor-$type.apk"), overwrite = true)
+                if (flavor == "offline") apk.copyTo(File(rootBuildDir, "Gearslip-$type.apk"), overwrite = true)
             }
     }
 }

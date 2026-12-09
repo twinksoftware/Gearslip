@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.Net
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
@@ -165,7 +166,7 @@ object Weather {
                 "&timezone=auto&timeformat=unixtime&forecast_days=7" +
                 if (imperial) "&temperature_unit=fahrenheit&wind_speed_unit=mph" else "",
         )
-        val body = (url.openConnection() as HttpURLConnection).run {
+        val body = Net.open(url).run {
             connectTimeout = 6_000
             readTimeout = 8_000
             inputStream.bufferedReader().use { it.readText() }
