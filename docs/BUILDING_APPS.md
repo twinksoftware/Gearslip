@@ -197,18 +197,19 @@ interface IMapVoice {
 
 Before each prompt, call `claim()`. It answers the directions channel's sample rate and channel
 count, or an empty array when the car can't take your voice now; play the prompt yourself then.
-The first answer that isn't empty silences Gearslip's own spoken turns for the rest of the
-connection.
+An answer that isn't empty silences Gearslip's own spoken turns while your app is the one shown
+in the car.
 
 Then create a pipe, pass its read end to `speak()`, and write the prompt to the write end as
 16-bit little-endian PCM in that format, at the pace it plays, about 100 ms ahead. Close it
-when the prompt ends; to cut a prompt off, close it early and start the next one. Gearslip opens
-the directions stream when sound arrives and closes it once the car has played the last of it,
-so the car ducks the music only while you speak. Pad the end with 200 ms of silence, so the last
-word isn't clipped.
+when the prompt ends. To cut a prompt off, start the next one: a newer prompt replaces one still
+playing. Gearslip opens the directions stream when sound arrives and closes it once the car has
+played the last of it, so the car ducks the music only while you speak. A pipe left open with
+nothing written for two seconds ends its prompt.
 
 Only the app Gearslip shows in the car may call the service. `speak()` answers false when
-Gearslip refuses the prompt. Play it on the phone then.
+Gearslip refuses the prompt, for the same reasons `claim()` answers empty. Play it on the phone
+then.
 
 ---
 

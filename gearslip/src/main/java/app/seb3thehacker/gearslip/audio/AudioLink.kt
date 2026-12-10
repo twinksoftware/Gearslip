@@ -114,12 +114,13 @@ class AudioLink(
     @Volatile private var padMs = 0
     @Volatile private var pendingPadMs = 0
     /**
-     * Chunks count as played once their play time has passed by [PLAYED_SLACK_MS], acked or not.
-     * A car that acks late or in batches while it plays on (one directions channel acked 10 s
-     * late) otherwise leaves the sender waiting with a full window, and the car runs dry
-     * mid-word. A car that acks as it plays never leaves a chunk that long past its time, so this
-     * only ever acts for one that doesn't. Set for the directions sink, whose prompts are short
-     * and must not stall.
+     * Chunks count as played once their play time has passed by [PLAYED_SLACK_MS], acked or not,
+     * on a car that has acked this stream before. A car that acks late or in batches while it
+     * plays on (one directions channel acked 10 s late) otherwise leaves the sender waiting with
+     * a full window, and the car runs dry mid-word. A car that acks as it plays never leaves a
+     * chunk that long past its time, so this only ever acts for one that doesn't; a car that
+     * never acks keeps the stall path, which lets it flow freely. Set for the directions sink,
+     * whose prompts are short and must not stall.
      */
     @Volatile var releaseByTime = false
     /** A chunk was let go by time this connection: logged once. */
@@ -505,6 +506,12 @@ class AudioLink(
     }
 
     /**
+     * When the last chunk sent should have finished playing, by the pace it was sent at (wall
+     * clock ms; 0 before anything was sent this stream). Kept for a [releaseByTime] sink only.
+     */
+    fun playedBy(): Long = synchronized(ackLock) { playClock }
+
+    /**
      * Waits up to [maxMs] for the car to ack what it was sent, so Stop doesn't cut off what it
      * still holds. Only for a car whose window was lifted: it may hold a second of sound.
      */
@@ -723,7 +730,10 @@ class AudioLink(
         // the driver hears, while a short wait is soaked up by the capture buffer behind us.
         synchronized(ackLock) {
             while (started && inFlight >= window()) {
-                if (releaseByTime && releasePlayed()) continue
+                // Only for a car that acks, late: releasing by time for one that never acks would
+                // count as progress and keep it from ever reaching the stall that frees it.
+                val byTime = releaseByTime && acksSeen > 0
+                if (byTime && releasePlayed()) continue
                 val waited = System.currentTimeMillis() - maxOf(lastAckAt, lastReleaseAt)
                 // A car that acks gets longer before its acks count as lost; see unackedAtReset.
                 // One that may be waiting for more than it was let have gets less; see holdLifted.
@@ -745,9 +755,10 @@ class AudioLink(
                     unackedAtReset = if (freedSinceReset) inFlight else 0
                     freedSinceReset = false
                     inFlight = 0
+                    playEnds.clear()
                     break
                 }
-                val untilPlayed = if (releaseByTime) playEnds.firstOrNull()?.let { it + PLAYED_SLACK_MS - System.currentTimeMillis() } else null
+                val untilPlayed = if (byTime) playEnds.firstOrNull()?.let { it + PLAYED_SLACK_MS - System.currentTimeMillis() } else null
                 ackLock.wait(maxOf(1L, minOf(stallMs - waited + 1, untilPlayed ?: Long.MAX_VALUE)))
             }
         }
@@ -823,8 +834,12 @@ class AudioLink(
         private const val SESSION_ID = 2
         private const val STALL_MS = 2_000L
         private const val LOST_ACK_MS = 10_000L
-        /** How long past its play time a chunk counts as played without its ack ([releaseByTime]). */
-        private const val PLAYED_SLACK_MS = 1_000L
+        /**
+         * How long past its play time a chunk counts as played without its ack ([releaseByTime]).
+         * Well under [MAX_HELD_MS]: a slot is held for its chunk's length plus this, so a slack
+         * near the held window's length lets the car play faster than it is fed.
+         */
+        private const val PLAYED_SLACK_MS = 200L
         /** A full window this long unanswered, holding under [MIN_START_MS]: see [holdLifted]. */
         private const val HOLDBACK_MS = 1_000L
         /** Sound a lifted window holds: twice what the Honda waits for before it plays. */
