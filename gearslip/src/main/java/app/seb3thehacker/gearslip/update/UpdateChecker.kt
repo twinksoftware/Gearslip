@@ -38,9 +38,8 @@ import java.security.MessageDigest
 /**
  * Looks for a newer Gearslip on GitHub and installs it through Android's own installer.
  *
- * Which releases count depends on the driver's channel. Stable takes only GitHub's "latest"
- * release, which leaves out pre-releases and drafts. Beta adds pre-releases tagged "beta", and
- * Alpha adds every pre-release. The app checks at most once a day: when
+ * By default only GitHub's "latest" release counts, which leaves out pre-releases and drafts.
+ * The driver can include pre-releases too. The app checks at most once a day: when
  * it opens, and when a drive ends. With automatic checks off it never asks GitHub on its own,
  * only when the driver taps Check for updates. After a drive a new version also gets
  * a notification, once per version, since the driver is parked and the app is likely closed. The
@@ -48,7 +47,7 @@ import java.security.MessageDigest
  * Nothing runs in the background otherwise, and nothing else is sent: the request is the same one
  * a browser makes for the release page. Debug builds never check on their own.
  *
- * On Stable, a new version also installs by itself on Wi-Fi while no car is connected, without
+ * A new version can also install by itself on Wi-Fi while no car is connected, without
  * Android asking, once Gearslip has installed itself before. Android allows that only to the app
  * that installed the current version, so the first update from a browser download still asks.
  *
@@ -77,8 +76,8 @@ object UpdateChecker {
     private const val KEY_FOUND = "found"
     /** Named for the notifications toggle it grew out of; it now covers every automatic check. */
     private const val KEY_AUTO = "notify"
-    /** The old on/off switch for pre-releases. On meant every pre-release, which is now Alpha. */
-    private const val KEY_BETA = "beta"
+    private const val KEY_PRERELEASES = "beta"
+    /** Left by builds that had Stable, Beta and Alpha channels. Anything but Stable took pre-releases. */
     private const val KEY_CHANNEL = "channel"
     private const val KEY_NOTIFIED = "notified_version"
     private const val KEY_CAR_NOTIFIED = "car_notified_version"
@@ -119,7 +118,7 @@ object UpdateChecker {
     }
 
     /**
-     * Whether a Stable update installs by itself on Wi-Fi with no car connected. Off unless the
+     * Whether an update installs by itself on Wi-Fi with no car connected. Off unless the
      * driver turns it on: an app that replaces itself unasked was the first worry people raised
      * about Gearslip's security, so by default an update waits for a tap.
      */
@@ -132,21 +131,19 @@ object UpdateChecker {
         prefs(context).edit().putBoolean(KEY_SILENT, on).apply()
     }
 
-    /** Which releases count as updates. Each channel also takes everything the one before it does. */
-    enum class Channel { STABLE, BETA, ALPHA }
-
-    fun channel(context: Context): Channel {
+    /** Whether pre-releases count as updates, along with finished releases. */
+    fun includePrereleases(context: Context): Boolean {
         val p = prefs(context)
-        p.getString(KEY_CHANNEL, null)?.let { saved -> Channel.entries.firstOrNull { it.name == saved }?.let { return it } }
-        return if (p.getBoolean(KEY_BETA, false)) Channel.ALPHA else Channel.STABLE
+        p.getString(KEY_CHANNEL, null)?.let { return it != "STABLE" }
+        return p.getBoolean(KEY_PRERELEASES, false)
     }
 
     /**
-     * Switching channels forgets what the old one found: an alpha found earlier shouldn't still be
-     * offered on Stable. Checks again right away if automatic checks are on.
+     * Changing this forgets what was found before: a pre-release shouldn't still be offered once
+     * they're off. Checks again right away if automatic checks are on.
      */
-    fun setChannel(context: Context, channel: Channel) {
-        prefs(context).edit().putString(KEY_CHANNEL, channel.name).remove(KEY_BETA).remove(KEY_FOUND).remove(KEY_CHECKED_AT).apply()
+    fun setIncludePrereleases(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PRERELEASES, on).remove(KEY_CHANNEL).remove(KEY_FOUND).remove(KEY_CHECKED_AT).apply()
         val current = flow.value
         if (current is State.Checking || current is State.Downloading) return
         updatesDir(context).deleteRecursively()
@@ -284,7 +281,7 @@ object UpdateChecker {
         Thread({ flow.value = checkNow(app) }, "gearslip-update").start()
     }
 
-    private fun checkNow(app: Context): State = runCatching { fetchNewest(channel(app)) }.fold(
+    private fun checkNow(app: Context): State = runCatching { fetchNewest(includePrereleases(app)) }.fold(
         onSuccess = { release ->
             prefs(app).edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
             if (release != null && isNewer(release.version, BuildConfig.VERSION_NAME)) {
@@ -304,14 +301,14 @@ object UpdateChecker {
     )
 
     /**
-     * Downloads and installs [release] without asking, when everything allows it: Stable, the
+     * Downloads and installs [release] without asking, when everything allows it: the
      * switch on, Wi-Fi, no car, Android already letting Gearslip install, and the release at least
      * three days old. Returns false when it
      * didn't start, so the caller tells the driver the usual way.
      */
     private fun installQuietly(app: Context, release: Release): Boolean {
         val ok = !BuildConfig.DEBUG && autoCheckEnabled(app) && silentEnabled(app) &&
-            channel(app) == Channel.STABLE && !carConnected && onWifi(app) &&
+            !carConnected && onWifi(app) &&
             app.packageManager.canRequestPackageInstalls() &&
             prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version &&
             release.publishedAt > 0 && System.currentTimeMillis() - release.publishedAt >= SILENT_HOLD_MS
@@ -478,10 +475,9 @@ object UpdateChecker {
     private const val EXTRA_QUIET = "quiet"
     private const val EXTRA_VERSION = "version"
 
-    /** The newest release with an APK that [channel] takes. Drafts never count. */
-    private fun fetchNewest(channel: Channel): Release? {
-        val stable = channel == Channel.STABLE
-        val conn = (URL(if (stable) LATEST else ALL).openConnection() as HttpURLConnection).apply {
+    /** The newest release with an APK. Drafts never count; pre-releases only with [prereleases]. */
+    private fun fetchNewest(prereleases: Boolean): Release? {
+        val conn = (URL(if (prereleases) ALL else LATEST).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -491,14 +487,10 @@ object UpdateChecker {
             if (conn.responseCode == 404) return null // no stable release yet
             if (conn.responseCode !in 200..299) error("GitHub answered ${conn.responseCode}")
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            if (stable) return release(JSONObject(body))
+            if (!prereleases) return release(JSONObject(body))
             val list = org.json.JSONArray(body)
             return (0 until list.length()).map { list.getJSONObject(it) }
                 .filterNot { it.optBoolean("draft") }
-                .filter {
-                    channel == Channel.ALPHA || !it.optBoolean("prerelease") ||
-                        it.optString("tag_name").contains("beta", ignoreCase = true)
-                }
                 .mapNotNull(::release)
                 .reduceOrNull { best, next -> if (isNewer(next.version, best.version)) next else best }
         } finally {

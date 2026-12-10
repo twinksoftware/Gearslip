@@ -1197,6 +1197,8 @@
     <string name="update_mode_ask">Tell me first</string>
     <string name="update_mode_ask_sub">A notification says a new version is ready.</string>
     <string name="update_mode_auto">Install automatically</string>
+    <string name="update_prereleases">Include pre-releases</string>
+    <string name="update_prereleases_sub">Get test versions early. They may have bugs.</string>
     <string name="update_mode_auto_sub">Three days after release, on Wi-Fi with no car connected.</string>
     <string name="perm_section">App permissions</string>
     <string name="perm_footer">Every permission is optional. Each one turns on only the feature it names.</string>

@@ -118,28 +118,17 @@ private fun statusLine(state: State): String = when (state) {
     is State.Failed -> state.message
 }
 
-/**
- * The channels the dialog offers. Empty for now: every release so far goes out as GitHub's latest,
- * so Beta and Alpha would offer the same as Stable. Add them back once a pre-release ships:
- *   Triple(UpdateChecker.Channel.STABLE, "Stable", "Finished releases only"),
- *   Triple(UpdateChecker.Channel.BETA, "Beta", "Test versions that are nearly done"),
- *   Triple(UpdateChecker.Channel.ALPHA, "Alpha", "Every test version, first. Expect bugs"),
- */
-private val CHANNELS = emptyList<Triple<UpdateChecker.Channel, String, String>>()
-
-/** The one Settings row for updates. Checking, the channel and automatic checks all sit behind it. */
+/** The one Settings row for updates. Checking, pre-releases and automatic checks all sit behind it. */
 @Composable
 internal fun UpdateRow() {
     val context = LocalContext.current
     val state by UpdateChecker.state.collectAsStateWithLifecycle()
     SessionStatus.state.collectAsStateWithLifecycle().value
-    var channel by remember { mutableStateOf(UpdateChecker.channel(context)) }
     var open by remember { mutableStateOf(false) }
-    val channelName = CHANNELS.firstOrNull { it.first == channel }?.second
     SettingsRow(
         stringResource(R.string.settings_updates),
         Modifier.clickable { open = true },
-        subtitle = listOfNotNull(channelName, statusLine(state)).joinToString(" · "),
+        subtitle = statusLine(state),
         icon = Icons.Filled.CheckCircle,
         trailing = {
             Icon(
@@ -149,26 +138,11 @@ internal fun UpdateRow() {
             )
         },
     )
-    if (open) {
-        UpdateDialog(
-            state = state,
-            channel = channel,
-            onChannel = {
-                channel = it
-                UpdateChecker.setChannel(context, it)
-            },
-            onDismiss = { open = false },
-        )
-    }
+    if (open) UpdateDialog(state = state, onDismiss = { open = false })
 }
 
 @Composable
-private fun UpdateDialog(
-    state: State,
-    channel: UpdateChecker.Channel,
-    onChannel: (UpdateChecker.Channel) -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val actionLabels = listOf(R.string.update_download, R.string.update_install, R.string.update_try_again, R.string.update_check_now).map { stringResource(it) }
     val action: Pair<String, () -> Unit>? = when (state) {
@@ -190,25 +164,6 @@ private fun UpdateDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
-                CHANNELS.forEach { (value, label, description) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(channel == value, role = Role.RadioButton) { onChannel(value) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = channel == value, onClick = null)
-                        Column(Modifier.padding(start = 16.dp)) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
                 UpdateModeChoices()
                 if (BuildConfig.DEBUG) {
                     Text(
@@ -228,7 +183,7 @@ private fun UpdateDialog(
 }
 
 /**
- * Off, tell me first, or install on its own; silent installs ride on the automatic check. In the
+ * Off, tell me first, or install on its own, then the switch for pre-releases; silent installs ride on the automatic check. In the
  * Updates dialog and on setup's Sharing data page, which passes [offSub] since it has no Check now
  * button, and [onChange] to tick the step off.
  */
@@ -265,6 +220,7 @@ internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards
             options.forEach { (value, title, sub) ->
                 AudioCard(stringResource(title), null, stringResource(sub), mode == value) { pick(value) }
             }
+            PrereleaseSwitch()
         }
         return
     }
@@ -288,6 +244,33 @@ internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards
                 }
             }
         }
+        PrereleaseSwitch()
+    }
+}
+
+@Composable
+private fun PrereleaseSwitch() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(UpdateChecker.includePrereleases(context)) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(on, role = Role.Switch) {
+                on = it
+                UpdateChecker.setIncludePrereleases(context, it)
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(stringResource(R.string.update_prereleases), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                stringResource(R.string.update_prereleases_sub),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
