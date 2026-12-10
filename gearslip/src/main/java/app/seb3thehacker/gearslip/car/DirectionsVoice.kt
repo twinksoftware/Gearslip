@@ -309,11 +309,16 @@ object DirectionsVoice {
      * from here is dropped. With [voiceLock] held.
      */
     private fun keepStreaming(sink: AudioLink) {
-        if (voiceOn && !sink.streaming) {
-            GearslipLog.w("guidance: the directions stream stopped under the map app's voice - starting it again")
-            sink.start()
-        }
+        if (!voiceOn || sink.streaming) return
+        // A sink that won't start (not ready yet) is tried again once a second, not every piece.
+        val now = SystemClock.elapsedRealtime()
+        if (now - restartTriedAt < RESTART_TRY_MS) return
+        restartTriedAt = now
+        GearslipLog.w("guidance: the directions stream stopped under the map app's voice - starting it again")
+        sink.start()
     }
+
+    private var restartTriedAt = 0L
 
     private fun endVoice(sink: AudioLink) {
         voiceOn = false
@@ -767,6 +772,8 @@ object DirectionsVoice {
     private const val LEAD_MS = 100L
     /** The longest a turn waits for a car that buffers a second of sound to play it out. */
     private const val DRAIN_MS = 1_500L
+    /** How often a directions stream that stopped under the map app's voice is started again. */
+    private const val RESTART_TRY_MS = 1_000L
     /** After a handed-over prompt's last chunk should have played, before its stream stops. */
     private const val END_PAD_MS = 200L
     /** The most a handed-over prompt's end waits for the car to catch up. */

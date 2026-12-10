@@ -144,8 +144,9 @@ class MapVoiceService : Service() {
         } catch (t: Throwable) {
             log.w("the map app's voice stopped coming: ${t.message}")
         } finally {
-            // A prompt the next one cut off leaves the stream to it.
-            if (mine == latest.get() && sentBytes > 0) DirectionsVoice.mapVoiceFinished { mine == latest.get() }
+            // A prompt the next one cut off leaves the stream to it. The latest closes it even
+            // when it sent nothing, or the one it cut off would hold the stream open.
+            if (mine == latest.get()) DirectionsVoice.mapVoiceFinished { mine == latest.get() }
         }
     }
 

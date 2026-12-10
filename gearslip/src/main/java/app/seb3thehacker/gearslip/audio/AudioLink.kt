@@ -712,6 +712,10 @@ class AudioLink(
             }
             return
         }
+        if (releaseByTime) synchronized(ackLock) {
+            // AAC frames say nothing of how long they play: count the sound going in.
+            playClock = maxOf(playClock, System.currentTimeMillis()) + size * 1000L / (sampleRate * channels * 2)
+        }
         val frames = try {
             encoder.encode(pcm, size)
         } catch (e: Exception) {
