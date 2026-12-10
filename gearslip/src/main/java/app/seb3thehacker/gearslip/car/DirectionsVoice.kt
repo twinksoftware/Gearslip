@@ -104,6 +104,8 @@ object DirectionsVoice {
     /** The car opened its directions sink: start following the map app's turns. */
     fun attach(link: AudioLink, musicIsOurs: () -> Boolean, musicSink: () -> AudioLink? = { null }) {
         this.link = link
+        // Prompts are short: a car that acks late must not leave one stalled mid-word.
+        link.releaseByTime = true
         this.musicIsOurs = musicIsOurs
         this.musicSink = musicSink
         appVoiceHeard = false

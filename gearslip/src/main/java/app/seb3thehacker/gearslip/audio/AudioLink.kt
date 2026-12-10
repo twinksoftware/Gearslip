@@ -113,6 +113,24 @@ class AudioLink(
     private var underflows = 0
     @Volatile private var padMs = 0
     @Volatile private var pendingPadMs = 0
+    /**
+     * Chunks count as played once their play time has passed by [PLAYED_SLACK_MS], acked or not.
+     * A car that acks late or in batches while it plays on (one directions channel acked 10 s
+     * late) otherwise leaves the sender waiting with a full window, and the car runs dry
+     * mid-word. A car that acks as it plays never leaves a chunk that long past its time, so this
+     * only ever acts for one that doesn't. Set for the directions sink, whose prompts are short
+     * and must not stall.
+     */
+    @Volatile var releaseByTime = false
+    /** A chunk was let go by time this connection: logged once. */
+    private var releasedByTimeOnce = false
+    /** When [releaseByTime] last let a chunk go: progress, like an ack, for the lost-ack timer. */
+    private var lastReleaseAt = 0L
+    /** When each chunk in flight should have finished playing, oldest first. With [ackLock] held. */
+    private val playEnds = ArrayDeque<Long>()
+    private var playClock = 0L
+    /** Chunks [releaseByTime] let go before their ack came; those acks free nothing more. */
+    private var releasedEarly = 0
     private val ackLock = Object()
     /** Only for a sink that takes AAC and nothing else; PCM sinks get the capture as it is. */
     @Volatile private var aac: AacEncoder? = null
@@ -280,7 +298,11 @@ class AudioLink(
                     }
                     val late = minOf(unackedAtReset, count)
                     unackedAtReset -= late
-                    inFlight = maxOf(0, inFlight - (count - late))
+                    val early = minOf(releasedEarly, count - late)
+                    releasedEarly -= early
+                    val freed = count - late - early
+                    inFlight = maxOf(0, inFlight - freed)
+                    repeat(minOf(freed, playEnds.size)) { playEnds.removeFirst() }
                     if (count > late) freedSinceReset = true
                     acksSeen++
                     lastAckAt = now
@@ -432,6 +454,26 @@ class AudioLink(
         return heldMs < MIN_START_MS
     }
 
+    /** Frees the chunks whose play time has passed ([releaseByTime]); true if any. With [ackLock] held. */
+    private fun releasePlayed(): Boolean {
+        val now = System.currentTimeMillis()
+        var freed = 0
+        while (inFlight > 0 && playEnds.isNotEmpty() && playEnds.first() + PLAYED_SLACK_MS <= now) {
+            playEnds.removeFirst()
+            inFlight--
+            releasedEarly++
+            freed++
+        }
+        if (freed > 0) {
+            lastReleaseAt = now
+            if (!releasedByTimeOnce) {
+                releasedByTimeOnce = true
+                GearslipLog.i("$tag: the car acks late - counting chunks as played once their time has passed")
+            }
+        }
+        return freed > 0
+    }
+
     /** See [holdLifted]. Call with [ackLock] held. */
     private fun liftHold() {
         holdLifted = true
@@ -549,6 +591,10 @@ class AudioLink(
         synchronized(ackLock) {
             acksSeen = 0
             unackedAtReset = 0
+            playEnds.clear()
+            playClock = 0L
+            releasedEarly = 0
+            lastReleaseAt = 0L
             freedSinceReset = true
             slowAcks = 0
             slowAckMs = 0
@@ -677,7 +723,8 @@ class AudioLink(
         // the driver hears, while a short wait is soaked up by the capture buffer behind us.
         synchronized(ackLock) {
             while (started && inFlight >= window()) {
-                val waited = System.currentTimeMillis() - lastAckAt
+                if (releaseByTime && releasePlayed()) continue
+                val waited = System.currentTimeMillis() - maxOf(lastAckAt, lastReleaseAt)
                 // A car that acks gets longer before its acks count as lost; see unackedAtReset.
                 // One that may be waiting for more than it was let have gets less; see holdLifted.
                 val lift = mayLiftHold()
@@ -700,7 +747,8 @@ class AudioLink(
                     inFlight = 0
                     break
                 }
-                ackLock.wait(stallMs - waited + 1)
+                val untilPlayed = if (releaseByTime) playEnds.firstOrNull()?.let { it + PLAYED_SLACK_MS - System.currentTimeMillis() } else null
+                ackLock.wait(maxOf(1L, minOf(stallMs - waited + 1, untilPlayed ?: Long.MAX_VALUE)))
             }
         }
         if (!started) {
@@ -717,7 +765,14 @@ class AudioLink(
             started = false
             return
         }
-        synchronized(ackLock) { inFlight++ }
+        synchronized(ackLock) {
+            inFlight++
+            if (releaseByTime && aac == null) {
+                val now = System.currentTimeMillis()
+                playClock = maxOf(playClock, now) + payload.size * 1000L / (sampleRate * channels * 2)
+                playEnds.addLast(playClock)
+            }
+        }
         lastPayloadBytes = payload.size
         chunks++
         bytes += payload.size
@@ -768,6 +823,8 @@ class AudioLink(
         private const val SESSION_ID = 2
         private const val STALL_MS = 2_000L
         private const val LOST_ACK_MS = 10_000L
+        /** How long past its play time a chunk counts as played without its ack ([releaseByTime]). */
+        private const val PLAYED_SLACK_MS = 1_000L
         /** A full window this long unanswered, holding under [MIN_START_MS]: see [holdLifted]. */
         private const val HOLDBACK_MS = 1_000L
         /** Sound a lifted window holds: twice what the Honda waits for before it plays. */
