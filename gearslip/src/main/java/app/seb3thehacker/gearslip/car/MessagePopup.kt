@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
  */
 
 /** How long a new message stays up on its own. */
-private const val POPUP_MS = 5_000L
+private const val POPUP_MS = 6_000L
 
 private val ACTION_PADDING = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp)
 
@@ -104,26 +104,49 @@ fun NotificationPopup(showNew: Boolean, modifier: Modifier = Modifier) {
         return
     }
     val n = popup?.takeIf { showNew } ?: return
-    PopupCard(n.until(), POPUP_MS, modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            NotificationIcon(n, size = 64.dp)
-            Column(Modifier.weight(1f)) {
-                // The sender is the card's title, in the nav card's own type; the message is the
-                // thing to read, so it runs larger than any supporting line.
-                Text(n.heading(), style = ChromeType.title, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(n.text, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            GsButton(onClick = { VoiceReply.read(n) }, tone = GsTone.Neutral, contentPadding = ACTION_PADDING) {
-                ReadGlyph(Modifier.size(26.dp))
-                Text(stringResource(R.string.msg_read), Modifier.padding(start = 8.dp), style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold))
-            }
-            if (n.reply != null) {
-                GsButton(onClick = { VoiceReply.reply(n) }, contentPadding = ACTION_PADDING) {
-                    ReplyGlyph(Modifier.size(26.dp))
-                    Text(stringResource(R.string.crumb_reply), Modifier.padding(start = 8.dp), style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold))
+    PopupCard(n.until(), POPUP_MS, modifier) { MessageBody(n) }
+}
+
+/** Narrower than this, buttons beside the message would squeeze it to nothing. */
+private val ONE_ROW_WIDTH = 640.dp
+
+/**
+ * Who wrote and what they wrote, with the buttons beside them when the card has the width for
+ * both, and on a row of their own underneath when the turn card leaves it only part of the screen.
+ */
+@Composable
+private fun MessageBody(n: CarNotification) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val oneRow = maxWidth >= ONE_ROW_WIDTH
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                NotificationIcon(n, size = 64.dp)
+                Column(Modifier.weight(1f)) {
+                    // Both in the nav card's title type: the sender stands out by weight and colour,
+                    // and the message, which is the thing to read, is no smaller than the name.
+                    Text(n.heading(), style = ChromeType.title, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(n.text, style = ChromeType.title.copy(fontWeight = FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
+                if (oneRow) MessageActions(n)
+                GsIconButton(Icons.Filled.Close, stringResource(R.string.msg_dismiss), { CarNotifications.dismissPopup(n.id) }, size = 52.dp, iconSize = 26.dp)
             }
-            GsIconButton(Icons.Filled.Close, stringResource(R.string.msg_dismiss), { CarNotifications.dismissPopup(n.id) }, size = 52.dp, iconSize = 26.dp)
+            if (!oneRow) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { MessageActions(n, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageActions(n: CarNotification, modifier: Modifier = Modifier) {
+    GsButton(onClick = { VoiceReply.read(n) }, modifier = modifier, tone = GsTone.Neutral, contentPadding = ACTION_PADDING) {
+        ReadGlyph(Modifier.size(26.dp))
+        Text(stringResource(R.string.msg_read), Modifier.padding(start = 8.dp), style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold))
+    }
+    if (n.reply != null) {
+        GsButton(onClick = { VoiceReply.reply(n) }, modifier = modifier, contentPadding = ACTION_PADDING) {
+            ReplyGlyph(Modifier.size(26.dp))
+            Text(stringResource(R.string.crumb_reply), Modifier.padding(start = 8.dp), style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold))
         }
     }
 }
@@ -138,11 +161,13 @@ fun NotificationPopup(showNew: Boolean, modifier: Modifier = Modifier) {
 private fun PopupCard(until: Long, span: Long, modifier: Modifier, held: Float = 0f, content: @Composable () -> Unit) {
     // Beside the app's cards, wherever they landed: the turn card changes width with its road and
     // can sit at either edge, so this follows where they are instead of keeping a fixed gap.
+    // Only on Home: the map stays composed under every other screen, with its cards out of sight.
+    val onMap = LocalCarNavigator.current.current == CarScreen.Home
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
-        val start = with(density) { CardsCover.startPx().toDp() }
-        val end = with(density) { (widthPx - CardsCover.endPx(widthPx)).toDp() }
+        val start = if (onMap) with(density) { CardsCover.startPx().toDp() } else 0.dp
+        val end = if (onMap) with(density) { (widthPx - CardsCover.endPx(widthPx)).toDp() } else 0.dp
         // Each side keeps the 12 dp the cards' own padding leaves, so the edges line up.
         ChromeSurface(
             Modifier.fillMaxWidth().padding(start = if (start > 0.dp) start else 12.dp, end = if (end > 0.dp) end else 12.dp, top = 12.dp),
