@@ -15,9 +15,26 @@ object SessionStatus {
     enum class Phase { IDLE, CONNECTING, PROJECTING, FAILED, DISCONNECTED }
 
     /** [stuckOn] is set when connecting has gone on too long: the cable or Wi-Fi, for what to try. */
-    data class Snapshot(val phase: Phase, val headline: String, val detail: String, val stuckOn: Link? = null)
+    data class Snapshot(
+        val phase: Phase,
+        val headline: String,
+        val detail: String,
+        val stuckOn: Link? = null,
+        val route: Route? = null,
+    )
 
     enum class Link { CABLE, WIRELESS }
+
+    /** How the phone reaches the car, shown on the status card. */
+    enum class Route { ANDROID_AUTO_USB, ANDROID_AUTO_WIFI, CARPLAY_WIFI }
+
+    /** Set when a connection starts; every snapshot after carries it until the next one. */
+    @Volatile
+    private var route: Route? = null
+
+    fun setRoute(route: Route) {
+        this.route = route
+    }
 
     private val flow = MutableStateFlow(
         Snapshot(
@@ -30,7 +47,7 @@ object SessionStatus {
     val state: StateFlow<Snapshot> = flow
 
     fun connecting(stage: String) {
-        flow.value = Snapshot(Phase.CONNECTING, "Connecting", stage)
+        flow.value = Snapshot(Phase.CONNECTING, "Connecting", stage, route = route)
     }
 
     /** Still connecting after [GearslipRunner]'s patience ran out: Home says what to try. */
@@ -40,11 +57,11 @@ object SessionStatus {
     }
 
     fun projecting() {
-        flow.value = Snapshot(Phase.PROJECTING, "Projecting", "Streaming to the head unit.")
+        flow.value = Snapshot(Phase.PROJECTING, "Projecting", "Streaming to the head unit.", route = route)
     }
 
     fun failed(headline: String, detail: String) {
-        flow.value = Snapshot(Phase.FAILED, headline, detail)
+        flow.value = Snapshot(Phase.FAILED, headline, detail, route = route)
     }
 
     /** Keeps an earlier failure visible: a rejection is followed by a disconnect every time. */

@@ -189,6 +189,9 @@ class GearslipActivity : ComponentActivity(), Projection {
         }
         app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = { runner?.waitingForVersion == true }
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = { runOnUiThread { fallBackToCable() } }
+        // CarPlay cars (beta): the session draws through this activity, like an Android Auto one.
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = this
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = { closeAccessory("a CarPlay connection takes over") }
         CableLink.connect = { runOnUiThread { connectCableByHand() } }
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = { chooser, address ->
             runOnUiThread {
@@ -296,6 +299,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = null
         CableLink.connect = null
         cableWait?.let(mainHandler::removeCallbacks)
         cableWait = null
@@ -309,6 +313,9 @@ class GearslipActivity : ComponentActivity(), Projection {
         CarAudio.release()
         PhoneMirror.requestStop()
         closeAccessory("Gearslip's screen on the phone closed")
+        if (app.seb3thehacker.gearslip.applecar.AppleCarLink.projection === this) {
+            app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = null
+        }
         GearslipLog.flush()
     }
 
@@ -549,6 +556,12 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("auto-connect: a session is already running")
             return
         }
+        // A CarPlay car often speaks Android Auto too; starting both makes it hand its Wi-Fi to
+        // one and turn the other away.
+        if (app.seb3thehacker.gearslip.applecar.AppleCarLink.active) {
+            GearslipLog.i("auto-connect: a CarPlay session is running - leaving Android Auto alone")
+            return
+        }
         if (runner != null) closeAccessory("a wireless connection takes over", stopWireless = false)
         if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             GearslipLog.w("auto-connect: needs the Nearby devices permission")
@@ -575,6 +588,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         cableWait?.let(mainHandler::removeCallbacks)
         cableWait = null
         closeAccessory("a new cable connection replaces it")
+        SessionStatus.setRoute(SessionStatus.Route.ANDROID_AUTO_USB)
         describe(accessory)
 
         val manager = getSystemService(UsbManager::class.java)
@@ -664,6 +678,7 @@ class GearslipActivity : ComponentActivity(), Projection {
      * Bluetooth and Wi-Fi.
      */
     private fun closeAccessory(why: String, goodbye: Boolean = true, stopWireless: Boolean = true) {
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.stop(why)
         runner?.stop(why, goodbye)
         SessionReport.print()
         runCatching { descriptor?.close() }
@@ -711,14 +726,28 @@ class GearslipActivity : ComponentActivity(), Projection {
         }
     }
 
+    private class PendingTouch(val action: Int, val actionIndex: Int, val points: List<TouchPoint>)
+
+    private val pendingTouches = java.util.concurrent.ConcurrentLinkedQueue<PendingTouch>()
+    private val touchDrainPosted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val drainTouches = Runnable {
+        touchDrainPosted.set(false)
+        while (true) {
+            val touch = pendingTouches.poll() ?: break
+            // Mirroring drives one phone touch at a time, so it follows the first finger only.
+            if (PhoneMirror.active.value) touch.points.firstOrNull()?.let { relayTouch(touch.action, it.x, it.y) }
+            else screenProjector?.dispatchTouch(touch.action, touch.actionIndex, touch.points)
+        }
+    }
+
     override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
         // To the front of the main thread's queue: a touch waiting behind other work is lag the
-        // driver feels, while the work it jumps ahead of can wait a frame.
-        mainHandler.postAtFrontOfQueue {
-            // Mirroring drives one phone touch at a time, so it follows the first finger only.
-            if (PhoneMirror.active.value) points.firstOrNull()?.let { relayTouch(action, it.x, it.y) }
-            else screenProjector?.dispatchTouch(action, actionIndex, points)
-        }
+        // driver feels, while the work it jumps ahead of can wait a frame. One drain for all of
+        // them, though: posting each touch to the front put an up that came 5 ms after its down
+        // (a CarPlay car sends them that close) ahead of it, and the tap never clicked.
+        pendingTouches.add(PendingTouch(action, actionIndex, points))
+        if (touchDrainPosted.compareAndSet(false, true)) mainHandler.postAtFrontOfQueue(drainTouches)
     }
 
     override fun onStill() {

@@ -421,6 +421,20 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                     else -> status.detail
                 }
                 Text(headline, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                // How the phone reaches the car, while there is a car.
+                val route = status.route.takeIf { live || status.phase == SessionStatus.Phase.FAILED }
+                if (route != null) {
+                    Text(
+                        stringResource(
+                            when (route) {
+                                SessionStatus.Route.ANDROID_AUTO_USB -> R.string.status_route_android_auto_usb
+                                SessionStatus.Route.ANDROID_AUTO_WIFI -> R.string.status_route_android_auto_wifi
+                                SessionStatus.Route.CARPLAY_WIFI -> R.string.status_route_carplay_wifi
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(detail, style = MaterialTheme.typography.bodyMedium)
             }
@@ -449,6 +463,8 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             Spacer(Modifier.height(20.dp))
             WirelessButton()
             CableButton()
+            // Cars with only CarPlay: debug builds until it's been tested in a car.
+            if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) AppleCarButton()
         }
       }
     }

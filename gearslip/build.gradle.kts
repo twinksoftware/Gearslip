@@ -211,6 +211,8 @@ dependencies {
     implementation(libs.shizuku.provider)
     // Lottie, Apache 2.0: plays the animated Meteocons weather icons in assets/meteocons (MIT).
     implementation(libs.lottie.compose)
+    // Wireless CarPlay, phone side (beta): ported from CarDeck (MIT), see NOTICE.md.
+    implementation(project(":carplay"))
     testImplementation(libs.junit)
     // Android's own org.json is a stub in unit tests; the real one parses Gearslip app screens there.
     testImplementation(libs.org.json)

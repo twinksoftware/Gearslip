@@ -126,6 +126,7 @@ object WirelessLink {
 
     fun start(context: Context, device: BluetoothDevice) {
         stop(context)
+        SessionStatus.setRoute(SessionStatus.Route.ANDROID_AUTO_WIFI)
         val app = context.applicationContext
         WirelessAuto.driveStarted(app, device.address)
         worker = Thread({

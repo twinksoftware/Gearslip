@@ -466,6 +466,13 @@
     <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="wireless_wifi_off_title">Wi-Fi is off</string>
     <string name="wireless_wifi_off_body">The car connects over its own Wi-Fi, so turn on Wi-Fi to connect wirelessly.</string>
+
+    <!-- Apple head unit (beta, debug builds): Gearslip on a car that only has CarPlay -->
+    <string name="apple_connect">Apple head unit (beta)</string>
+    <string name="apple_address_title">Your phone\'s Bluetooth address</string>
+    <string name="apple_address_body">The car checks this address, and Android keeps it from apps. Find it under Settings, About phone, Status, then type it here.</string>
+    <string name="apple_address_label">Bluetooth address</string>
+    <string name="apple_address_bad">Type it as six pairs, like 12:34:56:AB:CD:EF.</string>
     <string name="wireless_wifi_turn_on">Turn on Wi-Fi</string>
 
     <!-- Cable, and which link comes first -->
@@ -1053,6 +1060,9 @@
     <string name="status_connecting">Connecting</string>
     <string name="status_projecting">Projecting</string>
     <string name="status_projecting_detail">Streaming to the head unit.</string>
+    <string name="status_route_android_auto_usb">Android Auto over USB</string>
+    <string name="status_route_android_auto_wifi">Android Auto over Wi-Fi</string>
+    <string name="status_route_carplay_wifi">CarPlay over Wi-Fi</string>
     <string name="status_disconnected">Disconnected</string>
     <string name="status_disconnected_detail">The head unit is no longer connected.</string>
     <string name="places_title">Saved places</string>
