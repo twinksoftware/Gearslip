@@ -341,6 +341,19 @@ internal fun AddressDialog(initial: String, onDismiss: () -> Unit, onSave: (Stri
     )
 }
 
+/** An alert shaped like a map app's question about a hazard, for trying the card. */
+private fun showTestAlert() {
+    fun button(title: String) = androidx.car.app.model.Action.Builder().setTitle(title).setOnClickListener {}.build()
+    app.seb3thehacker.gearslip.car.CarAlerts.show(
+        "test",
+        androidx.car.app.model.Alert.Builder(1, androidx.car.app.model.CarText.create("Hazard reported ahead"), 8_000)
+            .setSubtitle(androidx.car.app.model.CarText.create("Is it still there?"))
+            .addAction(button("Yes"))
+            .addAction(button("No"))
+            .build(),
+    )
+}
+
 /** Tools for testing a debug build; release builds never show this section. */
 @Composable
 internal fun DebugSection() {
@@ -354,6 +367,15 @@ internal fun DebugSection() {
             },
             subtitle = "Posts a message notification in 5 seconds, time to open the car preview",
             icon = Icons.AutoMirrored.Filled.Send,
+        )
+        SettingsDivider()
+        SettingsRow(
+            "Show a test map alert",
+            Modifier.clickable {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ showTestAlert() }, 5_000)
+            },
+            subtitle = "Puts an app alert on the car preview in 5 seconds",
+            icon = Icons.Filled.Info,
         )
         SettingsDivider()
         SettingsRow(

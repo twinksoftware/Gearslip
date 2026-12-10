@@ -152,13 +152,34 @@ private fun MessageActions(n: CarNotification, modifier: Modifier = Modifier) {
 }
 
 /**
- * The card's frame: a strip along the top, between the app's cards and the far edge, in the same
- * surface and corners as the nav card so the two read as one set. When [until] is set, a thin
- * line along the bottom edge empties over [span] ms, so the driver sees at a glance how long is
- * left before the card acts. A [held] countdown shows its line standing still.
+ * A message card: [TopCard] around [content]. When [until] is set, a thin line along the bottom
+ * edge empties over [span] ms, so the driver sees at a glance how long is left before the card
+ * acts. A [held] countdown shows its line standing still.
  */
 @Composable
 private fun PopupCard(until: Long, span: Long, modifier: Modifier, held: Float = 0f, content: @Composable () -> Unit) {
+    TopCard(modifier) {
+        Column {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                content()
+            }
+            if (until > 0L && span > 0L) {
+                val left by rememberTimeLeft(until, span)
+                SlimBar(left)
+            } else if (held > 0f) {
+                SlimBar(held)
+            }
+        }
+    }
+}
+
+/**
+ * The frame for anything that drops in at the top of the car screen, messages and map apps'
+ * alerts alike: a strip between the app's cards and the far edge, in the same surface and corners
+ * as the nav card so the two read as one set.
+ */
+@Composable
+internal fun TopCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     // Beside the app's cards, wherever they landed: the turn card changes width with its road and
     // can sit at either edge, so this follows where they are instead of keeping a fixed gap.
     // Only on Home: the map stays composed under every other screen, with its cards out of sight.
@@ -171,25 +192,14 @@ private fun PopupCard(until: Long, span: Long, modifier: Modifier, held: Float =
         // Each side keeps the 12 dp the cards' own padding leaves, so the edges line up.
         ChromeSurface(
             Modifier.fillMaxWidth().padding(start = if (start > 0.dp) start else 12.dp, end = if (end > 0.dp) end else 12.dp, top = 12.dp),
-        ) {
-            Column {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    content()
-                }
-                if (until > 0L && span > 0L) {
-                    val left by rememberTimeLeft(until, span)
-                    SlimBar(left)
-                } else if (held > 0f) {
-                    SlimBar(held)
-                }
-            }
-        }
+            content = content,
+        )
     }
 }
 
 /** The countdown: a plain 6 dp line, flat against the card's bottom edge. */
 @Composable
-private fun SlimBar(fraction: Float) {
+internal fun SlimBar(fraction: Float) {
     Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.secondaryContainer)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
     }

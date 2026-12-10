@@ -7,9 +7,7 @@ import androidx.car.app.model.AlertCallback
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,14 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -118,16 +112,7 @@ internal fun CarAlertOverlay(modifier: Modifier = Modifier) {
     }
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminanceIsDark()
-    Surface(
-        modifier
-            .padding(horizontal = 24.dp, vertical = 16.dp)
-            .widthIn(max = 640.dp)
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(24.dp),
-        color = scheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
-    ) {
+    TopCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Column {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (alert.icon != null) {
@@ -137,15 +122,14 @@ internal fun CarAlertOverlay(modifier: Modifier = Modifier) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         alert.title.text(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = ChromeType.title,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     alert.subtitle?.text()?.takeIf { it.isNotEmpty() }?.let {
                         Text(
                             it,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = ChromeType.body,
                             color = scheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -185,7 +169,7 @@ internal fun CarAlertOverlay(modifier: Modifier = Modifier) {
                                     CarGlyph(action.icon, Modifier.size(28.dp))
                                     Spacer(Modifier.width(8.dp))
                                 }
-                                Text(action.title.text(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(action.title.text(), style = ChromeType.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -193,11 +177,7 @@ internal fun CarAlertOverlay(modifier: Modifier = Modifier) {
             } else {
                 Spacer(Modifier.height(16.dp))
             }
-            if (timed) {
-                Box(Modifier.fillMaxWidth().height(4.dp).background(scheme.surfaceContainerHighest)) {
-                    Box(Modifier.fillMaxWidth(left.value).height(4.dp).clip(RoundedCornerShape(2.dp)).background(scheme.primary))
-                }
-            }
+            if (timed) SlimBar(left.value)
         }
     }
 }

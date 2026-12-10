@@ -366,15 +366,15 @@ fun CarUi() {
                         // Under the popups and toasts: the side of the turn, for the corner of the eye.
                         TurnGlowOverlay()
                         CarToastOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
-                        CarAlertOverlay(Modifier.align(Alignment.TopCenter))
+                        // One column, so an alert and a message that arrive together stack.
+                        Column(Modifier.align(Alignment.TopEnd)) {
+                            CarAlertOverlay()
+                            // The dashboard is already listing them, so it needs no popup.
+                            NotificationPopup(showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard)
+                        }
                         CallPromptOverlay()
                         BluetoothPairOverlay()
                         PopupTimer()
-                        // The dashboard is already listing them, so it needs no popup.
-                        NotificationPopup(
-                            showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard,
-                            modifier = Modifier.align(Alignment.TopEnd),
-                        )
                         // Above the popup: a call is more urgent than any notification.
                         VoiceHelpOverlay(Modifier.align(Alignment.Center))
                         CallOverlay()
