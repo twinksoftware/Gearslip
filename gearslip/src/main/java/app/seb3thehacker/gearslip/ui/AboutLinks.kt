@@ -16,6 +16,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,6 +156,35 @@ internal fun MoneroDialog(onDismiss: () -> Unit) {
     )
 }
 
+/**
+ * The licenses of code Gearslip ships from other projects, which their licenses require in every
+ * copy of the app. The text lives in assets/licenses/third-party.txt so it never goes to Weblate.
+ */
+@Composable
+private fun LicensesDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val text = remember {
+        runCatching {
+            context.assets.open("licenses/third-party.txt").bufferedReader().use { it.readText() }
+        }.getOrDefault("")
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.about_licenses)) },
+        text = {
+            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        },
+    )
+}
+
 /** The About section's links: the chat room, translations, the source code, and credits. */
 @Composable
 internal fun AboutLinkRows() {
@@ -195,6 +227,16 @@ internal fun AboutLinkRows() {
         icon = Icons.Filled.Lock,
         trailing = arrow,
     )
+    SettingsDivider()
+    var licensesOpen by remember { mutableStateOf(false) }
+    SettingsRow(
+        stringResource(R.string.about_licenses),
+        Modifier.clickable { licensesOpen = true },
+        subtitle = stringResource(R.string.about_licenses_sub),
+        icon = Icons.Filled.Info,
+        trailing = arrow,
+    )
+    if (licensesOpen) LicensesDialog { licensesOpen = false }
     SettingsDivider()
     SettingsRow(
         stringResource(R.string.about_voice_credits),

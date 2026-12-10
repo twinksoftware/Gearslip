@@ -400,6 +400,8 @@
     <string name="privacy_policy_sub">What Gearslip sends, to whom, and why</string>
     <string name="about_source">Source code</string>
     <string name="about_source_sub">Read or change Gearslip\'s code under the AGPL</string>
+    <string name="about_licenses">Open-source licenses</string>
+    <string name="about_licenses_sub">The code Gearslip uses from other projects</string>
     <string name="about_voice_credits">Voice credits</string>
 
     <!--  -->
