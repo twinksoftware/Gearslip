@@ -35,6 +35,9 @@ import kotlin.math.roundToInt
  * the car, which ducks the music under them the way it does for real Android Auto. When the music
  * isn't Gearslip's, each announcement first asks the car for its speakers, as Android Auto does.
  *
+ * A map app that hands over its own voice ([MapVoiceService]) is heard instead, and so is one
+ * whose voice Shizuku records ([app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance]).
+ *
  * Nothing spoken is logged: road names are where the driver is going.
  */
 object DirectionsVoice {
@@ -126,6 +129,7 @@ object DirectionsVoice {
         this.link = null
         running = false
         voiceOn = false
+        handedOver = false
     }
 
     /** The directions sink's rate and channels, for recording the map app's voice to fit it. */
@@ -133,8 +137,9 @@ object DirectionsVoice {
 
     /**
      * The map app has spoken its own directions this connection (through Shizuku, see
-     * [app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance]), so Gearslip's spoken turns
-     * stay quiet: the two would say every turn twice.
+     * [app.seb3thehacker.gearslip.audio.ShellAudio.startGuidance], or handed over by the map app
+     * itself, see [MapVoiceService]), so Gearslip's spoken turns stay quiet: the two would say
+     * every turn twice.
      */
     @Volatile private var appVoiceHeard = false
     /** The map app's voice is on its way to the car now, in a stream of its own. */
@@ -184,9 +189,62 @@ object DirectionsVoice {
         link?.let(::endVoice) ?: run { voiceOn = false }
     }
 
+    /**
+     * The map app will hand over its own voice ([MapVoiceService]): the directions channel's
+     * rate and channels, or null when its voice can't reach the car now. From here Gearslip's
+     * own spoken turns stay quiet for the connection, as when Shizuku hears the map app speak.
+     */
+    fun mapAppSpeaks(): Pair<Int, Int>? = synchronized(voiceLock) {
+        val sink = link ?: return null
+        if (!CarSettings.speakDirections.value) return null
+        if (CarSettings.directionsOverMusic.value) return null
+        if (!appVoiceHeard) {
+            appVoiceHeard = true
+            latest++ // a spoken turn still waiting would only repeat it
+            GearslipLog.i("guidance: the map app hands over its own voice - Gearslip's spoken turns stay quiet this drive")
+        }
+        sink.sampleRate to sink.channels
+    }
+
+    /** A prompt the map app handed over is open: it ends when the map app says so, not on silence. */
+    @Volatile private var handedOver = false
+
+    /**
+     * A piece of a prompt the map app handed over ([MapVoiceService]), in the sink's format. The
+     * first piece opens the directions stream, as the map app's voice does in [appVoice]. A car
+     * that is slow to ack holds up [AudioLink.write]; that wait is not silence, so the stream stays
+     * open until [mapVoiceFinished].
+     */
+    fun mapVoice(buffer: ByteArray, n: Int): Unit = synchronized(voiceLock) {
+        val sink = link ?: return
+        if (!voiceOn) {
+            voiceOn = true
+            latest++ // a spoken turn still waiting would only repeat it
+            GearslipLog.i("guidance: passing on the map app's voice")
+            if (!musicIsOurs()) sink.askForSpeakers()
+            sink.start()
+        }
+        handedOver = true
+        sink.write(buffer.copyOf(n), n)
+        lastVoiceAt = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * A prompt the map app handed over has ended: the car plays what it holds, then the stream
+     * closes, unless [stillLast] says another prompt began meanwhile.
+     */
+    fun mapVoiceFinished(stillLast: () -> Boolean) {
+        link?.awaitPlayed(DRAIN_MS)
+        synchronized(voiceLock) {
+            if (!stillLast()) return
+            handedOver = false
+            if (voiceOn) link?.let(::endVoice) ?: run { voiceOn = false }
+        }
+    }
+
     /** From the watch loop: a recording that stops sending in silence still closes the stream. */
     private fun closeQuietVoice(): Unit = synchronized(voiceLock) {
-        if (voiceOn && SystemClock.elapsedRealtime() - lastVoiceAt > VOICE_TAIL_MS + TICK_MS) {
+        if (voiceOn && !handedOver && SystemClock.elapsedRealtime() - lastVoiceAt > VOICE_TAIL_MS + TICK_MS) {
             link?.let(::endVoice) ?: run { voiceOn = false }
         }
     }
