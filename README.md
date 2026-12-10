@@ -41,14 +41,14 @@ Questions, ideas? [Join the discussion on Matrix](https://matrix.to/#/!mf0_mgBd5
 
 | | |
 |---|---|
-| ![The launcher, with every car app on the phone](docs/screenshots/launcher.png) | ![Metrolist's song, art, and controls in Gearslip's player](docs/screenshots/music.png) |
-| Your car apps in one place. | Metrolist in Gearslip's player. |
+| ![The launcher, with every car app on the phone](docs/screenshots/launcher.png) | ![A song's art and controls in Gearslip's player](docs/screenshots/music.png) |
+| Your car apps in one place. | VIVI in Gearslip's player. |
 | ![A new message card over Vela Maps](docs/screenshots/message.png) | ![Synced lyrics beside the player, lit up to the word being sung](docs/screenshots/lyrics.png) |
 | A new message, read aloud at a tap, over the map. | Lyrics light up word by word as the song plays. |
-| ![The voice assistant listening over Vela Maps](docs/screenshots/assistant.png) | ![Three routes to a coffee shop in Vela Maps, each with its time and distance](docs/screenshots/places.png) |
+| ![The voice assistant listening over Vela Maps](docs/screenshots/assistant.png) | ![Two routes to Parliament Hill in Vela Maps, each with its time and distance](docs/screenshots/places.png) |
 | Ask for a place, a song, or an app. | Pick a route. Each one shows its time and distance. |
-| ![DuckDuckGo open in Gearslip's web browser](docs/screenshots/web.png) | |
-| Browse the web while parked. | |
+| ![DuckDuckGo open in Gearslip's web browser](docs/screenshots/web.png) | ![Gearslip's settings on the car screen](docs/screenshots/settings.png) |
+| Browse the web while parked. | Set the screen's size and theme from the driver's seat. |
 
 ## Features
 
