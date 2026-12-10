@@ -266,6 +266,7 @@ class WifiCarPlayConnector(
                     boundNetwork.set(network)
                     result.set(network)
                     log("WiFi: joined app-only network \"$ssid\" ($network bindProcessToNetwork=$bound) - other apps unaffected")
+                    logWifiState("after joining")
                     logAdapterLink(network)
                     latch.countDown()
                 }
@@ -429,6 +430,35 @@ class WifiCarPlayConnector(
         val dhcp = AdapterNetwork.dhcpServer(connectivityManager, network)
         val gateway = AdapterNetwork.defaultGateway(connectivityManager, network)
         log("WiFi: adapter link dhcpServer=${dhcp ?: "none"} defaultGateway=${gateway ?: "none (router-less, expected)"}")
+    }
+
+    /**
+     * One line per Wi-Fi network Android has up, plus whether the phone can hold two at once. A
+     * car link that shares the radio with home Wi-Fi on another channel shows up here as two
+     * networks on different frequencies. Never logs names: these logs get attached to bug reports.
+     */
+    fun logWifiState(whenText: String) {
+        try {
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            val concurrency =
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    wifiManager?.isStaConcurrencyForLocalOnlyConnectionsSupported
+                } else {
+                    null
+                }
+            val networks =
+                connectivityManager.allNetworks.mapNotNull { network ->
+                    val caps = connectivityManager.getNetworkCapabilities(network) ?: return@mapNotNull null
+                    if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return@mapNotNull null
+                    val frequency = (caps.transportInfo as? android.net.wifi.WifiInfo)?.frequency
+                    val role = if (network == boundNetwork.get()) "car" else "other"
+                    val internet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    "$role ${frequency ?: "?"}MHz internet=$internet"
+                }
+            log("WiFi: state $whenText - staConcurrencyLocalOnly=$concurrency, wifi networks up: ${networks.ifEmpty { listOf("none") }}")
+        } catch (error: Exception) {
+            log("WiFi: state $whenText - couldn't read (${error.message})")
+        }
     }
 
     fun release() {

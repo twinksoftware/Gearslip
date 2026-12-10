@@ -279,6 +279,7 @@ class CarPlaySession(
             if (cancelled) return false
             // A new network means a new round: an invite from the last one says nothing now.
             ctrl?.resetInviteCount()
+            connector.logWifiState("before joining")
             val result =
                 connector.joinCarPlayNetwork(
                     ssid = config.ssid,
