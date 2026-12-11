@@ -293,7 +293,7 @@ private fun NavigationBars(
                         )
                     }
                     estimate?.let {
-                        ChromeSurface(Modifier.width(tripWidth).padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
+                        ChromeSurface(Modifier.width(tripWidth).padding(top = if (routing != null || message != null) 12.dp else 0.dp), seeThrough = true) {
                             TripRow(it, Modifier.fillMaxWidth())
                         }
                     }
