@@ -205,7 +205,7 @@ object DirectionsVoice {
     /**
      * The map app will hand over its own voice ([MapVoiceService]): the directions channel's
      * rate and channels, or null when its voice can't reach the car now. From here Gearslip's
-     * own spoken turns stay quiet for the connection, as when Shizuku hears the map app speak.
+     * own spoken turns stay quiet while [app] is the map app shown ([forgetClaimIfMapChanged]).
      */
     fun mapAppSpeaks(app: String): Pair<Int, Int>? = synchronized(claimLock) {
         // Not voiceLock: a prompt being written to a car that acks slowly holds that for seconds,
