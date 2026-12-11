@@ -385,7 +385,11 @@ class GearslipRunner(
             }
             return
         }
-        if (messageId !in setOf(MSG_VERSION_REQUEST, MSG_ENCAPSULATED_SSL, MSG_AUTH_COMPLETE,
+        // A Sony XAV-AX6000 sends its service discovery answer in the clear, though everything
+        // around it is encrypted (issue #107). Dropped, the session waited on it forever.
+        val discoveryInClear = messageId == MSG_SERVICE_DISCOVERY_RESPONSE && state == State.WAIT_SDR && !frame.encrypted
+        if (discoveryInClear) log.i("service discovery: the car sent its answer unencrypted - taking it")
+        if (!discoveryInClear && messageId !in setOf(MSG_VERSION_REQUEST, MSG_ENCAPSULATED_SSL, MSG_AUTH_COMPLETE,
                 MSG_BYEBYE_REQUEST, MSG_BYEBYE_RESPONSE, MSG_UNEXPECTED_MESSAGE, MSG_FRAMING_ERROR) &&
             (!frame.encrypted || state != State.DONE && state != State.WAIT_SDR)) return
 
