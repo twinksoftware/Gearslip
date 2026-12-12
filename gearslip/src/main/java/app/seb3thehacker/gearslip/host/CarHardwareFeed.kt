@@ -91,8 +91,8 @@ internal class CarHardwareFeed(
     }
 
     private fun valueOf(type: Int, s: CarData.Snapshot): Any? {
-        val imperial = CarSettings.imperial()
-        val distanceUnit = known(if (imperial) CarUnit.MILE else CarUnit.KILOMETER)
+        val miles = CarSettings.unitSystem().miles
+        val distanceUnit = known(if (miles) CarUnit.MILE else CarUnit.KILOMETER)
         val at = s.updatedAt[SENSOR_OF[type]] ?: System.currentTimeMillis()
         fun <T : Any> v(value: T) = CarValue(value, at, CarValue.STATUS_SUCCESS)
         return when (type) {
@@ -103,7 +103,7 @@ internal class CarHardwareFeed(
                 Speed.Builder()
                     .setRawSpeedMetersPerSecond(v(it))
                     .setDisplaySpeedMetersPerSecond(v(it))
-                    .setSpeedDisplayUnit(known(if (imperial) CarUnit.MILES_PER_HOUR else CarUnit.KILOMETERS_PER_HOUR))
+                    .setSpeedDisplayUnit(known(if (miles) CarUnit.MILES_PER_HOUR else CarUnit.KILOMETERS_PER_HOUR))
                     .build()
             }
             TYPE_MILEAGE -> s.odometerKm?.let {
