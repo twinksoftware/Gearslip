@@ -1155,8 +1155,12 @@ class GearslipRunner(
         if (touchSequence.fixed > before && touchSequence.fixed <= 3) {
             log.i("touch: the car's gesture had no press, sent as ${sent.joinToString { it.action.toString() }}")
         }
-        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points) }
+        val at = touchClock.stamp(Wire.varint(Wire.fields(body), 1) ?: 0L, action == ACTION_DOWN)
+        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points, at) }
     }
+
+    /** The car's touch times on the phone's clock, so a flick keeps its speed. */
+    private val touchClock = app.seb3thehacker.gearslip.protocol.TouchClock()
 
     /** Repairs gestures from cars that never send a press (issue #81). */
     private val touchSequence = app.seb3thehacker.gearslip.protocol.TouchSequence()

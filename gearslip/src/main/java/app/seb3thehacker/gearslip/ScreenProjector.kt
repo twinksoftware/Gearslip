@@ -199,10 +199,11 @@ class ScreenProjector(private val context: Context) {
      * hold every finger down, with [actionIndex] naming the one the action is about. Two fingers
      * arrive as one gesture, so pinch and two-finger drags work as they do on the phone itself.
      */
-    fun dispatchTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
+    fun dispatchTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long = SystemClock.uptimeMillis()) {
         val target = root ?: return
         if (points.isEmpty()) return
-        val now = SystemClock.uptimeMillis()
+        // When the car saw it, not when the main thread got round to it: a flick keeps its speed.
+        val now = eventTime
         if (action == MotionEvent.ACTION_DOWN || downTime == 0L) downTime = now
 
         val properties = Array(points.size) { i ->

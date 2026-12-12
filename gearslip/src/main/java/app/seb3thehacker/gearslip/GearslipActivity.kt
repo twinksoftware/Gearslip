@@ -726,7 +726,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         }
     }
 
-    private class PendingTouch(val action: Int, val actionIndex: Int, val points: List<TouchPoint>)
+    private class PendingTouch(val action: Int, val actionIndex: Int, val points: List<TouchPoint>, val eventTime: Long)
 
     private val pendingTouches = java.util.concurrent.ConcurrentLinkedQueue<PendingTouch>()
     private val touchDrainPosted = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -737,16 +737,16 @@ class GearslipActivity : ComponentActivity(), Projection {
             val touch = pendingTouches.poll() ?: break
             // Mirroring drives one phone touch at a time, so it follows the first finger only.
             if (PhoneMirror.active.value) touch.points.firstOrNull()?.let { relayTouch(touch.action, it.x, it.y) }
-            else screenProjector?.dispatchTouch(touch.action, touch.actionIndex, touch.points)
+            else screenProjector?.dispatchTouch(touch.action, touch.actionIndex, touch.points, touch.eventTime)
         }
     }
 
-    override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
+    override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long) {
         // To the front of the main thread's queue: a touch waiting behind other work is lag the
         // driver feels, while the work it jumps ahead of can wait a frame. One drain for all of
         // them, though: posting each touch to the front put an up that came 5 ms after its down
         // (a CarPlay car sends them that close) ahead of it, and the tap never clicked.
-        pendingTouches.add(PendingTouch(action, actionIndex, points))
+        pendingTouches.add(PendingTouch(action, actionIndex, points, eventTime))
         if (touchDrainPosted.compareAndSet(false, true)) mainHandler.postAtFrontOfQueue(drainTouches)
     }
 
