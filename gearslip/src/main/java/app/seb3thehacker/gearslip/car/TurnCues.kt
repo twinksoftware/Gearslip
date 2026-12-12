@@ -59,7 +59,8 @@ private fun turnCue(): Pair<Int, Float>? {
 @Composable
 internal fun TurnGlowOverlay() {
     val on by CarSettings.turnGlow.collectAsState()
-    if (!on) return
+    val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
+    if (!on || !experimental) return
     val cue by produceState<Pair<Int, Float>?>(null) {
         while (true) {
             value = runCatching { turnCue() }.getOrNull()

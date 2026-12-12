@@ -592,10 +592,6 @@ val appColors by CarSettings.appColors.collectAsState()
                 )
             }
             SettingsDivider()
-            Toggle(stringResource(R.string.car_turn_chime), turnChime, CarSettings::setTurnChime, note = stringResource(R.string.car_turn_chime_note))
-            SettingsDivider()
-            Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
-            SettingsDivider()
             Toggle(
                 stringResource(R.string.car_phone_speech),
                 systemSpeech,
@@ -644,6 +640,10 @@ val appColors by CarSettings.appColors.collectAsState()
                     CarSettings::setAdaptiveVideoEnabled,
                     note = stringResource(R.string.car_adaptive_video_note),
                 )
+                SettingsDivider()
+                Toggle(stringResource(R.string.car_turn_chime), turnChime, CarSettings::setTurnChime, note = stringResource(R.string.car_turn_chime_note))
+                SettingsDivider()
+                Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
             } else if (adaptiveVideo) {
                 // Turned on from the intro without the experimental switch: still there to turn off.
                 SettingsDivider()

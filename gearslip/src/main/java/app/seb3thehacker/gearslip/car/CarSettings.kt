@@ -500,10 +500,10 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Gearslip reads the map app's turns aloud on the car's directions channel; see DirectionsVoice. */
     val speakDirections: StateFlow<Boolean> = speakDirectionsFlow
 
-    /** The edge of the car screen on the turn's side glows as the turn comes up. */
+    /** The edge of the car screen on the turn's side glows as the turn comes up. Experimental: applies only while [experimentalFeaturesEnabled] is on too. */
     val turnGlow: StateFlow<Boolean> = turnGlowFlow
 
-    /** A short chime from the turn's side of the car (or rising for right, falling for left) just before it. */
+    /** A short chime from the turn's side of the car (or rising for right, falling for left) just before it. Experimental, as [turnGlow]. */
     val turnChime: StateFlow<Boolean> = turnChimeFlow
 
     /** The turns go out on the music channel instead, for cars the directions channel upsets. */
