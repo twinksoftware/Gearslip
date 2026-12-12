@@ -46,7 +46,8 @@ enum class HoldMarkerStyle {
 }
 
 /**
- * The hold marker for one control, drawn under its content. [container] is the control's own
+ * The hold marker for one control, drawn over its content, so the fold covers whatever is on the
+ * corner it lifts: the icon goes back with the paper. [container] is the control's own
  * colour, so the peel's flap matches whatever it sits on. Round and pill-shaped controls get the
  * dot whatever the theme says: a circle has no corner to peel.
  */
@@ -135,13 +136,15 @@ private fun pathOf(points: List<Offset>): Path = Path().apply {
 /**
  * The top layer peeling back from the corner, showing a second layer underneath with the same
  * rounded corner, so the control's outline never changes. Sized from the control: a launcher
- * tile folds about 27dp at rest and 64dp held, a nav bar button far less.
+ * tile folds about 19dp at rest and 75dp held, over its icon; a nav bar button far less.
  */
 private fun DrawScope.drawPeel(r: Float, side: Float, face: Color, accent: Color, onAccent: Color, lift: Float) {
     val w = size.width
     val h = size.height
     val rest = curveDepth(r) + (side * 0.1f).coerceIn(4.dp.toPx(), 11.dp.toPx())
-    val held = rest + min(37.dp.toPx(), side * 0.35f)
+    // A launcher tile folds far enough to take the corner of its icon with it; a small button
+    // keeps the shallower fold.
+    val held = rest + if (side > 90.dp.toPx()) min(56.dp.toPx(), side * 0.5f) else min(37.dp.toPx(), side * 0.35f)
     val e = rest + (held - rest) * lift
     val c = w + h - e
     val region = cornerRegion(w, h, r, c)
