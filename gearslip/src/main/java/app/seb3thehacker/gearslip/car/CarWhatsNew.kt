@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.Changelog
 import app.seb3thehacker.gearslip.car.theme.GsButton
 import app.seb3thehacker.gearslip.car.theme.GsSwitch
-import app.seb3thehacker.gearslip.notify.CarMotion
 
 /**
  * What's new in this build, once, the first time the car screen shows after an update - or any
@@ -49,14 +48,8 @@ fun CarWhatsNew() {
     val afterUpdates by CarSettings.whatsNewAfterUpdates.collectAsState()
     val seen by CarSettings.whatsNewSeen.collectAsState()
     val open by CarSettings.whatsNewOpen.collectAsState()
-    // Polled: CarMotion is a plain value, and the card should appear once the car stops.
-    val moving by produceState(CarMotion.moving) {
-        while (true) {
-            value = CarMotion.moving
-            delay(5_000)
-        }
-    }
-    val due = afterUpdates && seen < release.versionCode && !moving
+    val driving by DrivingState.state.collectAsState()
+    val due = afterUpdates && seen < release.versionCode && !driving.moving
     if (!open && !due) return
     val close = { CarSettings.closeWhatsNew(release.versionCode) }
 

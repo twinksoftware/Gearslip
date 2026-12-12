@@ -1245,4 +1245,27 @@
     <string name="home_app">App</string>
     <string name="status_cert_hint">If the car turned Gearslip down, set up another certificate under Connection.</string>
     <string name="status_cert_button">Certificate settings</string>
+    <!-- Driving lock -->
+    <string name="drive_lock_title">Paused while driving</string>
+    <string name="drive_lock_body">It comes back when you park.</string>
+    <string name="drive_lock_body_video">Video stays off while the car moves.</string>
+    <string name="drive_lock_back">Back to apps</string>
+    <string name="drive_lock_passenger">I\'m a passenger</string>
+    <string name="drive_lock_prompt_title">Only for passengers</string>
+    <string name="drive_lock_prompt_body">The driver must never unlock this. Hold the button for two seconds.</string>
+    <string name="drive_lock_prompt_phone">Tap Unlock on the phone to finish.</string>
+    <string name="drive_lock_hold">Hold to unlock</string>
+    <string name="drive_lock_cancel">Cancel</string>
+    <string name="drive_lock_close">Close</string>
+    <string name="drive_lock_keyboard">Typing is off while the car moves.</string>
+    <string name="drive_lock_parked_only">Only available while parked</string>
+    <string name="drive_lock_channel">Passenger unlock</string>
+    <string name="drive_lock_phone_title">Unlock for a passenger?</string>
+    <string name="drive_lock_phone_body">A passenger asked to use this on the car screen while it moves.</string>
+    <string name="drive_lock_phone_action">Unlock</string>
+    <string name="car_passenger_unlock">Passenger unlock</string>
+    <string name="car_passenger_unlock_note">While the car moves, a passenger can unlock typing and parked-only screens for five minutes. The web browser also needs a tap on this phone. Video never unlocks.</string>
+    <string name="passenger_unlock_warning_title">For passengers only</string>
+    <string name="passenger_unlock_warning_body">The driver must never use it. Using a screen while driving is dangerous and against the law in many places. You turn this on at your own risk.</string>
+    <string name="passenger_unlock_warning_confirm">Turn on</string>
 </resources>

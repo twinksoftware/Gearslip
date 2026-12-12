@@ -388,6 +388,14 @@ internal fun DebugSection() {
             icon = Icons.Filled.Info,
         )
         SettingsDivider()
+        val pretend by app.seb3thehacker.gearslip.car.DrivingState.pretendMoving.collectAsState()
+        SettingsRow(
+            "Pretend the car is moving",
+            Modifier.clickable { app.seb3thehacker.gearslip.car.DrivingState.setPretendMoving(!pretend) },
+            subtitle = "Turns the driving lock on at a desk",
+            trailing = { Switch(checked = pretend, onCheckedChange = null) },
+        )
+        SettingsDivider()
         val badge by CarSettings.debugBadge.collectAsState()
         SettingsRow(
             "Debug badge on the car screen",

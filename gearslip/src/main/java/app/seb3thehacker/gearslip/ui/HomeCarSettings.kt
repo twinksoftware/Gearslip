@@ -644,6 +644,8 @@ val appColors by CarSettings.appColors.collectAsState()
                 Toggle(stringResource(R.string.car_turn_chime), turnChime, CarSettings::setTurnChime, note = stringResource(R.string.car_turn_chime_note))
                 SettingsDivider()
                 Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
+                SettingsDivider()
+                PassengerUnlockToggle()
             } else if (adaptiveVideo) {
                 // Turned on from the intro without the experimental switch: still there to turn off.
                 SettingsDivider()
@@ -999,4 +1001,31 @@ private fun WallpaperPhotoRow(dark: Boolean, single: Boolean) {
             }
         } else null,
     )
+}
+
+/** Passenger unlock, which asks the driver to accept a warning before it turns on. */
+@Composable
+private fun PassengerUnlockToggle() {
+    val on by CarSettings.passengerUnlock.collectAsState()
+    var warning by remember { mutableStateOf(false) }
+    Toggle(
+        stringResource(R.string.car_passenger_unlock),
+        on,
+        { want -> if (want) warning = true else CarSettings.setPassengerUnlock(false) },
+        note = stringResource(R.string.car_passenger_unlock_note),
+    )
+    if (warning) {
+        AlertDialog(
+            onDismissRequest = { warning = false },
+            title = { Text(stringResource(R.string.passenger_unlock_warning_title)) },
+            text = { Text(stringResource(R.string.passenger_unlock_warning_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    CarSettings.setPassengerUnlock(true)
+                    warning = false
+                }) { Text(stringResource(R.string.passenger_unlock_warning_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { warning = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 }

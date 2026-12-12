@@ -317,6 +317,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".car.PassengerUnlockReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false">
             <intent-filter>

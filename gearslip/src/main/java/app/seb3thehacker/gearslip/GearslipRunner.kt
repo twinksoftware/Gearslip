@@ -1051,6 +1051,7 @@ class GearslipRunner(
             MSG_SENSOR_EVENT_INDICATION -> {
                 CarSensors.onEvent(body)
                 app.seb3thehacker.gearslip.car.CarData.onEvent(body)
+                app.seb3thehacker.gearslip.car.DrivingState.onSensorEvent(body)
                 logSensorEvent(body)
                 onNightSensor(body)
             }

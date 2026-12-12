@@ -258,6 +258,8 @@ fun CarUi() {
                     )
                 }
                 val screen = navigator.current
+                // A passenger's unlock lasts only as long as the screen it was made on.
+                LaunchedEffect(screen) { DrivingLock.screenChanged(screen) }
                 val safetyWarningSeen by CarSettings.hasSeenSafetyWarning.collectAsState()
                 val keyboardVisible by CarKeyboardVisibility.state
                 // The bar always lies over the map and every other screen rather than taking a row
@@ -358,7 +360,7 @@ fun CarUi() {
                                         CarScreen.VehicleData -> VehicleDataScreen()
                                         is CarScreen.Notifications -> NotificationsScreen(shown.replyTo)
                                         is CarScreen.Messages -> MessagesScreen(shown.packageName)
-                                        is CarScreen.App -> CarApps.find(shown.id)?.content?.invoke()
+                                        is CarScreen.App -> DrivingLockedApp(shown.id) { CarApps.find(shown.id)?.content?.invoke() }
                                     }
                                 }
                             }
@@ -378,6 +380,7 @@ fun CarUi() {
                         // Above the popup: a call is more urgent than any notification.
                         VoiceHelpOverlay(Modifier.align(Alignment.Center))
                         CallOverlay()
+                        PassengerPromptHost()
                         AssistantOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
                         val badge by CarSettings.debugBadge.collectAsState()
                         if (app.seb3thehacker.gearslip.BuildConfig.DEBUG && badge) {

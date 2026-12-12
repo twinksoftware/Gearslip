@@ -78,6 +78,7 @@ fun CarKeyboard(
     submitIcon: Boolean = true,
     submitImage: ImageVector? = null,
     onDismiss: (() -> Unit)? = null,
+    lockWhileMoving: Boolean = true,
 ) {
     var symbols by remember { mutableStateOf(false) }
     var shifted by remember { mutableStateOf(false) }
@@ -98,6 +99,11 @@ fun CarKeyboard(
     DisposableEffect(phoneField) { onDispose { PhoneTyping.close(phoneField) } }
     LaunchedEffect(text) { PhoneTyping.carText(phoneField, text) }
     if (preview) return
+    // Typing on the car screen is off while moving. The phone's own field above stays open.
+    if (lockWhileMoving && DrivingLock.rememberBlocked(DrivingLock.Tier.PASSENGER, DrivingState.Restriction.KEYBOARD)) {
+        KeyboardLockedBar(modifier, onDismiss)
+        return
+    }
 
     val rows = if (symbols) SYMBOL_ROWS else LETTER_ROWS
     val keyHeight = keyHeight(LocalConfiguration.current.screenHeightDp)

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.update
 
+import app.seb3thehacker.gearslip.car.DrivingState
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationChannel
@@ -22,7 +23,6 @@ import app.seb3thehacker.gearslip.GearslipActivity
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.SessionStatus
-import app.seb3thehacker.gearslip.notify.CarMotion
 import app.seb3thehacker.gearslip.notify.CarNotification
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import app.seb3thehacker.gearslip.wireless.WirelessAuto
@@ -221,7 +221,7 @@ object UpdateChecker {
             val release = foundRelease(app) ?: return@Thread
             if (prefs(app).getString(KEY_CAR_NOTIFIED, null) == release.version) return@Thread
             Thread.sleep(CAR_DELAY_MS)
-            if (!carConnected || CarMotion.moving) return@Thread
+            if (!carConnected || DrivingState.moving) return@Thread
             CarNotifications.post(
                 CarNotification(
                     key = "gearslip-update",

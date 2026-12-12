@@ -9,6 +9,7 @@ import androidx.car.app.model.CarText
 import androidx.car.app.model.Distance
 import androidx.car.app.model.InputCallbackDelegate
 import androidx.car.app.model.OnClickDelegate
+import app.seb3thehacker.gearslip.car.DrivingLock
 import androidx.car.app.model.OnContentRefreshDelegate
 import androidx.car.app.model.SearchCallbackDelegate
 import androidx.car.app.model.TabCallbackDelegate
@@ -313,11 +314,15 @@ fun androidx.car.app.model.DateTimeWithZone?.clockTime(context: Context?): Strin
  * Tells the app something was tapped.
  *
  * [OnClickDelegate.isParkedOnly] marks an action the app itself considers unsafe while moving.
- * Gearslip has no speed signal yet, so these are allowed through and the decision is recorded
- * here as the place to gate them once the sensor channel exists.
+ * While the driving lock is on, such a tap stops here, as on Android Auto: see [DrivingLock].
  */
 fun OnClickDelegate?.click(label: String = "action") {
     val delegate = this ?: return
+    if (delegate.isParkedOnly && DrivingLock.blocked(DrivingLock.Tier.PASSENGER)) {
+        GearslipLog.i("host: held back a parked-only $label tap while moving")
+        DrivingLock.parkedOnlyTapped()
+        return
+    }
     if (label != AutoRoute.AUTO_LABEL) AutoRoute.driverTappedAt = android.os.SystemClock.elapsedRealtime()
     runCatching { delegate.sendClick(doneCallback("a $label tap")) }
         .onFailure { GearslipLog.w("host: could not send a $label tap: ${it.message}") }

@@ -204,17 +204,19 @@ private fun MessageContent(template: MessageTemplate, modifier: Modifier) {
 
 /**
  * The long form is the same idea with a scroll: it's what apps use for terms and conditions,
- * which is also why it is only ever shown parked.
+ * which is also why the driving lock hides its text while moving. Its actions still work.
  */
 @Composable
 private fun LongMessageContent(template: LongMessageTemplate, modifier: Modifier) {
+    val locked = DrivingLock.rememberBlocked(DrivingLock.Tier.PASSENGER)
     ContentSurface(modifier) {
         HeaderBar(
             template.title.text(),
             template.headerAction,
             actionStrip = template.actionStrip,
         )
-        Text(
+        if (locked) DrivingLockCover(DrivingLock.Tier.PASSENGER, Modifier.weight(1f))
+        else Text(
             template.message.text(),
             style = ChromeType.body,
             modifier = Modifier
@@ -368,6 +370,7 @@ internal fun SearchField(
  */
 @Composable
 private fun SignInContent(template: SignInTemplate, modifier: Modifier) {
+    val locked = DrivingLock.rememberBlocked(DrivingLock.Tier.PASSENGER)
     ContentSurface(modifier) {
         HeaderBar(
             template.title.text(),
@@ -376,6 +379,12 @@ private fun SignInContent(template: SignInTemplate, modifier: Modifier) {
         )
         if (template.isLoading) {
             Loading()
+            return@ContentSurface
+        }
+        // Signing in is for when you're parked, as on Android Auto: its actions still work.
+        if (locked) {
+            DrivingLockCover(DrivingLock.Tier.PASSENGER, Modifier.weight(1f))
+            ActionRow(template.actions.orEmpty(), Modifier.padding(12.dp))
             return@ContentSurface
         }
 

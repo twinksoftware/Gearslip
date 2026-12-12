@@ -15,7 +15,6 @@ import app.seb3thehacker.gearslip.api.IGearslipHost
 import app.seb3thehacker.gearslip.api.IScreenCallback
 import app.seb3thehacker.gearslip.car.CarEnvironment
 import app.seb3thehacker.gearslip.car.CarServices
-import app.seb3thehacker.gearslip.notify.CarMotion
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -271,7 +270,7 @@ class GearslipAppSession(context: Context, val component: ComponentName) {
             return JSONObject()
                 .put("protocol", GearslipScreen.PROTOCOL)
                 .put("darkOutside", CarEnvironment.darkOutside.value)
-                .put("moving", CarMotion.moving)
+                .put("moving", app.seb3thehacker.gearslip.car.DrivingState.moving)
                 .put("frameWidth", frame.width)
                 .put("frameHeight", frame.height)
                 .put("densityDpi", frame.densityDpi)
