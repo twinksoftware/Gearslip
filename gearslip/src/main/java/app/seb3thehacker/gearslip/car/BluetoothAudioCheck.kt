@@ -128,7 +128,9 @@ object BluetoothAudioCheck {
         }
         audioToCar { ok ->
             if (ok == null) return@audioToCar
-            if (!ok && connectedAtStart == true) return@audioToCar switchToGearslip()
+            // A drop Gearslip can't answer by taking the music (no usable car address, no music
+            // channel) still gets the warning.
+            if (!ok && connectedAtStart == true && switchToGearslip()) return@audioToCar
             if (!CarSettings.bluetoothWarning.value) {
                 set(false, "the warning is turned off")
                 return@audioToCar
@@ -137,16 +139,20 @@ object BluetoothAudioCheck {
         }
     }
 
-    /** The car dropped Bluetooth music once Gearslip was up: send this car's music through Gearslip. */
-    private fun switchToGearslip() {
-        val car = CarBluetooth.carAddress ?: return
-        val context = appContext ?: return
-        if (!app.seb3thehacker.gearslip.audio.CarAudio.sinkOffered) return
+    /**
+     * The car dropped Bluetooth music once Gearslip was up: send this car's music through
+     * Gearslip. False when it can't, and nothing was changed.
+     */
+    private fun switchToGearslip(): Boolean {
+        val car = CarBluetooth.carAddress ?: return false
+        val context = appContext ?: return false
+        if (!app.seb3thehacker.gearslip.audio.CarAudio.sinkOffered) return false
         log.i("Bluetooth audio: the car turned it off with Gearslip running, so this car's music goes through Gearslip")
         CarSettings.rememberAudioCar(car)
         set(false, "audio goes through Gearslip")
         app.seb3thehacker.gearslip.audio.CarAudio.request()
         CarToasts.show(this, context.getString(R.string.car_audio_switched), androidx.car.app.CarToast.LENGTH_LONG)
+        return true
     }
 
     /**

@@ -73,8 +73,12 @@ object CarBluetooth {
     @Volatile private var announcing = false
     private var receiver: BroadcastReceiver? = null
 
-    /** The car's Bluetooth address, when it named one in its service list. */
-    val carAddress: String? get() = car?.service?.carAddress
+    /**
+     * The car's Bluetooth address, when it named a real one in its service list. Some head units
+     * name something that isn't an address at all; that counts as none, so checks that look for
+     * the car's own connection fall back to any connection instead of never finding it.
+     */
+    val carAddress: String? get() = car?.service?.carAddress?.uppercase()?.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
 
     /** The car's Bluetooth channel once the driver has asked to pair, -1 otherwise. */
     val channelId: Int get() = car?.takeIf { pairing || announcing }?.service?.serviceId ?: -1
@@ -367,7 +371,8 @@ object CarBluetooth {
             log.w("can't check pairing: Bluetooth isn't set up yet")
             return null
         }
-        val address = car?.service?.carAddress ?: return null
+        // Upper case: Android rejects an address with lower-case letters as not one.
+        val address = car?.service?.carAddress?.uppercase() ?: return null
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             log.i("can't check pairing: the Bluetooth permission isn't granted")
             return null
