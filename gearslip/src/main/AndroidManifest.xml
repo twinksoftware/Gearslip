@@ -353,6 +353,18 @@
             android:foregroundServiceType="mediaProjection|microphone" />
 
         <!--
+          The map app in the car hands its own spoken directions to the car's directions channel
+          through this service. It answers only the map app the car is showing.
+        -->
+        <service
+            android:name=".car.MapVoiceService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.seb3thehacker.gearslip.action.MAP_VOICE" />
+            </intent-filter>
+        </service>
+
+        <!--
           Touch on the car screen is replayed onto the phone through this service.
           dispatchGesture is the only public way for an app to inject input into another app,
           and it is unavailable until the user enables Gearslip under Settings > Accessibility.
