@@ -286,6 +286,7 @@ private fun NavHomeButton(navigator: CarNavigator, entries: List<Entry>, running
         else navColors(selected),
         latched = selected,
         onLongClick = navId?.let { id -> { navigator.showAppMenu(id) } },
+        holdOpen = navId != null && navigator.appMenu == navId,
     ) {
         val icon = navEntry?.icon
         if (icon != null) {
@@ -332,6 +333,7 @@ private fun NavEntryIcon(
             open = slot != null,
             showing = slot != null && slot.isShowing(navigator.current),
             onLongClick = { navigator.showAppMenu(id) },
+            holdOpen = navigator.appMenu == id,
         ) { openApp(entry, slot, navigator, frame) }
     }
 }
@@ -343,6 +345,7 @@ private fun NavAppIcon(
     open: Boolean,
     showing: Boolean,
     onLongClick: () -> Unit,
+    holdOpen: Boolean = false,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -359,6 +362,7 @@ private fun NavAppIcon(
         else GsColors(scheme.surfaceVariant, scheme.onSurfaceVariant),
         latched = showing,
         onLongClick = onLongClick,
+        holdOpen = holdOpen,
     ) {
         entry.icon?.let { Image(it, entry.label, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))) }
         entry.builtIn?.let { Icon(it.glyph, entry.shownLabel(), Modifier.size(26.dp)) }

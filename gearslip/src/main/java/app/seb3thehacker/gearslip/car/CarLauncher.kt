@@ -626,6 +626,7 @@ private fun AppTile(tile: Tile, modifier: Modifier = Modifier) {
     GsIconBox(
         onClick = tile.onClick,
         onLongClick = tile.onLongClick,
+        holdOpen = tile.id != null && LocalCarNavigator.current.appMenu == tile.id,
         modifier = modifier.height(120.dp),
         colors = tileColors,
         shape = shape,

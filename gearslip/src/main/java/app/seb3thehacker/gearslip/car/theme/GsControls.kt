@@ -358,6 +358,8 @@ fun GsIconBox(
     latched: Boolean = false,
     /** Also marks the control with the theme's hold marker, so the hold can be found. */
     onLongClick: (() -> Unit)? = null,
+    /** What the hold opened is still up (an app's menu): the marker stays fully peeled until it goes. */
+    holdOpen: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val c = colors.disabled(enabled, MaterialTheme.colorScheme.onSurface)
@@ -371,6 +373,6 @@ fun GsIconBox(
     ) {
         CompositionLocalProvider(LocalContentColor provides c.content) { content() }
         // Over the content: the corner folds back across the icon and label, not just the tile behind them.
-        if (onLongClick != null && enabled) GsHoldMarker(gsLook().holdMarker, c.container, shape, source)
+        if (onLongClick != null && enabled) GsHoldMarker(gsLook().holdMarker, c.container, shape, source, holdOpen)
     }
 }

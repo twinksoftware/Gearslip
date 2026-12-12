@@ -54,14 +54,20 @@ enum class HoldMarkerStyle {
 private const val SHOW_HOLD_DOT = false
 
 @Composable
-internal fun BoxScope.GsHoldMarker(style: HoldMarkerStyle, container: Color, shape: Shape, press: InteractionSource) {
+internal fun BoxScope.GsHoldMarker(style: HoldMarkerStyle, container: Color, shape: Shape, press: InteractionSource, open: Boolean = false) {
     if (style == HoldMarkerStyle.NONE) return
     val pressed by press.collectIsPressedAsState()
     val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.toInt()
     val lift = remember { Animatable(0f) }
     if (style == HoldMarkerStyle.PEEL) {
-        LaunchedEffect(pressed) {
-            if (pressed) lift.animateTo(1f, tween(timeout, easing = LinearEasing)) else lift.animateTo(0f, tween(220))
+        // Held, it peels over the long-press time; once the hold has opened something (a menu),
+        // it stays fully back until that closes, so the menu reads as coming from under the corner.
+        LaunchedEffect(pressed, open) {
+            when {
+                open -> lift.animateTo(1f, tween(120))
+                pressed -> lift.animateTo(1f, tween(timeout, easing = LinearEasing))
+                else -> lift.animateTo(0f, tween(220))
+            }
         }
     }
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -170,15 +176,24 @@ private fun DrawScope.drawPeel(r: Float, side: Float, face: Color, accent: Color
             drawCircle(onAccent.copy(alpha = a), radius = 2.2.dp.toPx(), center = centre + Offset(k * gap * 0.71f, -k * gap * 0.71f))
         }
     }
-    // 3. The flap: the same corner folded back over the face, its rounded tip and all.
+    // 3. The flap: the same corner folded back over the face, its rounded tip and all. Its
+    // shadow spreads, softens and falls further away as the hold goes on, so the corner seems to
+    // float higher off the page the longer it's held.
     val flap = region.map { Offset(c - it.y, c - it.x) }
-    translate(-1.5.dp.toPx(), -1.5.dp.toPx()) {
-        drawPath(pathOf(flap), Color.Black.copy(alpha = 0.30f))
+    val flapPath = pathOf(flap)
+    val reach = (1.5f + 9f * lift).dp.toPx()
+    val layers = 1 + (lift * 4).toInt()
+    for (i in layers downTo 1) {
+        val d = reach * i / layers
+        translate(-d, -d) {
+            drawPath(flapPath, Color.Black.copy(alpha = (0.30f - 0.08f * lift) / layers * (1.6f - 0.6f * i / layers)))
+        }
     }
     drawPath(
         pathOf(flap),
         Brush.linearGradient(
-            listOf(lerp(face, Color.White, 0.30f), lerp(face, Color.White, 0.08f)),
+            // Lit more as it lifts towards the light.
+            listOf(lerp(face, Color.White, 0.30f + 0.15f * lift), lerp(face, Color.White, 0.08f + 0.10f * lift)),
             start = Offset(c - h, c - w),
             end = mid,
         ),
