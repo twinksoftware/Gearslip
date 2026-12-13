@@ -129,6 +129,8 @@ object WirelessLink {
         SessionStatus.setRoute(SessionStatus.Route.ANDROID_AUTO_WIFI)
         val app = context.applicationContext
         WirelessAuto.driveStarted(app, device.address)
+        // Now, while Gearslip is on screen: see WirelessKeepAlive.
+        WirelessKeepAlive.start(app)
         worker = Thread({
             // A test feature: anything unexpected ends the attempt, not the app.
             try {
@@ -247,6 +249,7 @@ object WirelessLink {
         rfcomm = socket
         log.i("Bluetooth: channel open")
         // Before the Wi-Fi request: Android may refuse one from an app it sees as in the background.
+        // Usually running since start() already, which makes this a no-op; a second chance if not.
         WirelessKeepAlive.start(context)
         SessionStatus.connecting("Bluetooth: talking to $name")
 

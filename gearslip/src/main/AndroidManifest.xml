@@ -41,6 +41,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Wireless auto-connect: Android tells Gearslip when a car it manages connects. -->
     <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <!--
+        Lets WirelessKeepAlive start with Gearslip in the background, for a car it manages. Refused,
+        Android also refused the car's Wi-Fi a moment later (issues #58 and #187).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission
