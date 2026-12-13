@@ -60,8 +60,9 @@ import app.seb3thehacker.gearslip.car.theme.GsButton
 
 /**
  * A browser inside the car UI. [content] is a URL, or raw HTML when it does not look like one;
- * blank opens [BrowserStartPage], the search bar and bookmark tiles. The bottom bar's Back walks
- * the page history first, then returns to the start page, and only then leaves the app.
+ * blank opens [BrowserStartPage], the search bar and bookmark tiles. The header's Back button,
+ * and the bottom bar's, walk the page history first, then return to the start page, and only
+ * then leave the app.
  *
  * Every request a page makes passes [AdBlockManager] first, and [CosmeticFilterBridge] hides the
  * ad slots that are left (issue #85). Both are switched from the phone's browser settings.
@@ -165,7 +166,12 @@ fun WebApp(content: String) {
                     .let { if (it.length > 40) "…" + it.takeLast(39) else it } + "|"
                 else -> pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }
             }
-            ScreenHeader(heading, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            ScreenHeader(
+                heading,
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                // The start page covers the WebView, so there is nothing to go back to from it.
+                onBack = if (atStart) null else navigator::back,
+            ) {
                 val url = pageUrl
                 if (!atStart && url != null && url.startsWith("http")) {
                     val saved = remember(bookmarks, url) { BrowserSettings.isBookmarked(url) }
