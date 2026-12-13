@@ -75,6 +75,9 @@ android {
         // Where opted-in phones send their daily usage note: the stats-worker/ Worker's address,
         // set as gearslipStatsUrl in gradle.properties. Left empty, nothing is ever sent.
         buildConfigField("String", "STATS_URL", "\"${project.findProperty("gearslipStatsUrl") ?: ""}\"")
+        // A debug (.dev) build, whether or not it's debuggable. Use this, not BuildConfig.DEBUG,
+        // which follows isDebuggable and so turns false in a normal debug build.
+        buildConfigField("boolean", "DEV_BUILD", "false")
     }
 
     signingConfigs {
@@ -104,6 +107,11 @@ android {
             applicationIdSuffix = ".dev"
             signingConfigs.findByName("release")?.let { signingConfig = it }
             manifestPlaceholders["appLabel"] = "Gearslip Debug"
+            buildConfigField("boolean", "DEV_BUILD", "true")
+            // Not debuggable, so it runs at release speed: a debuggable app can't use ART's fast
+            // interpreter, and scrolling stalled 70-110 ms on new rows. -Pdebuggable turns it back on
+            // for a debugger or adb run-as. Perfetto and simpleperf still work (profileable).
+            isDebuggable = project.hasProperty("debuggable")
             // English (XA) and Arabic (XB) under the phone's languages: stretched, accented and
             // right-to-left text, which shows what's still hardcoded and what doesn't fit.
             isPseudoLocalesEnabled = true

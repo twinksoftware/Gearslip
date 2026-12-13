@@ -417,7 +417,7 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                 }
                 CarGroup.ABOUT -> {
                     AboutSection(onReplayTutorial)
-                    if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) DebugSection()
+                    if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) DebugSection()
                 }
                 CarGroup.SOUND -> {
                     CarAudioSection()
@@ -941,7 +941,7 @@ private fun WallpaperRows() {
         listOf(
             app.seb3thehacker.gearslip.car.CarWallpaper.Mode.OFF to stringResource(R.string.choice_wallpaper_off),
             app.seb3thehacker.gearslip.car.CarWallpaper.Mode.PHOTO to stringResource(R.string.choice_wallpaper_photo),
-        ) + if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) {
+        ) + if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
             // The live weather isn't finished, so only debug builds offer it for now. The demo
             // isn't translated: it's for checking every scene.
             listOf(
@@ -952,7 +952,7 @@ private fun WallpaperRows() {
         mode,
         { app.seb3thehacker.gearslip.car.CarWallpaper.setMode(context, it) },
         // The note describes the live weather, which release builds don't offer yet.
-        note = if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) stringResource(R.string.car_wallpaper_note) else null,
+        note = if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) stringResource(R.string.car_wallpaper_note) else null,
     )
     if (mode == app.seb3thehacker.gearslip.car.CarWallpaper.Mode.PHOTO) {
         SettingsDivider()

@@ -148,11 +148,11 @@ object UpdateChecker {
         if (current is State.Checking || current is State.Downloading) return
         updatesDir(context).deleteRecursively()
         flow.value = State.Idle
-        if (autoCheckEnabled(context) && !BuildConfig.DEBUG) check(context)
+        if (autoCheckEnabled(context) && !BuildConfig.DEV_BUILD) check(context)
     }
 
     private fun dueForCheck(context: Context) =
-        !BuildConfig.DEBUG && autoCheckEnabled(context) && System.currentTimeMillis() - prefs(context).getLong(KEY_CHECKED_AT, 0) >= DAY_MS
+        !BuildConfig.DEV_BUILD && autoCheckEnabled(context) && System.currentTimeMillis() - prefs(context).getLong(KEY_CHECKED_AT, 0) >= DAY_MS
 
     /** Gearslip came to the front: check if a day has passed, and finish an install that waited on permission. */
     fun onAppOpened(context: Context) {
@@ -307,7 +307,7 @@ object UpdateChecker {
      * didn't start, so the caller tells the driver the usual way.
      */
     private fun installQuietly(app: Context, release: Release): Boolean {
-        val ok = !BuildConfig.DEBUG && autoCheckEnabled(app) && silentEnabled(app) &&
+        val ok = !BuildConfig.DEV_BUILD && autoCheckEnabled(app) && silentEnabled(app) &&
             !carConnected && onWifi(app) &&
             app.packageManager.canRequestPackageInstalls() &&
             prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version &&

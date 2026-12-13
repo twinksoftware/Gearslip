@@ -230,7 +230,7 @@ private fun WhatsNewCard() {
 /** The app's name and version, fixed above Home's scrolling cards. Settings are rows on Home itself. */
 @Composable
 private fun HomeHeader() {
-    val debug = BuildConfig.DEBUG
+    val debug = BuildConfig.DEV_BUILD
     val content = if (debug) OnDebugYellow else MaterialTheme.colorScheme.onBackground
     Surface(color = if (debug) DebugYellow else Color.Transparent, contentColor = content) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
@@ -464,7 +464,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             WirelessButton()
             CableButton()
             // Cars with only CarPlay: debug builds until it's been tested in a car.
-            if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) AppleCarButton()
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) AppleCarButton()
         }
       }
     }

@@ -179,7 +179,7 @@ private fun notePreview(context: Context): String {
 /** What's different about where this build's notes go; null for a normal release. */
 private fun buildNote(context: Context): String? = when {
     BuildConfig.STATS_URL.isBlank() -> context.getString(R.string.usage_no_server)
-    BuildConfig.DEBUG -> context.getString(R.string.usage_debug_build)
+    BuildConfig.DEV_BUILD -> context.getString(R.string.usage_debug_build)
     else -> null
 }
 

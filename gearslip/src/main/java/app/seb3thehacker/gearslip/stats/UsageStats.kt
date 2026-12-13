@@ -279,7 +279,7 @@ object UsageStats {
             .put("id", installId(context))
             .put("version", BuildConfig.VERSION_NAME)
             .put("code", BuildConfig.VERSION_CODE)
-            .put("build", if (BuildConfig.DEBUG) "debug" else "release")
+            .put("build", if (BuildConfig.DEV_BUILD) "debug" else "release")
             // Who signed this copy, so a fork's builds can be told from Gearslip's own. Every copy
             // from the same publisher sends the same value, so it says nothing about the phone.
             .put("signer", signer(context))

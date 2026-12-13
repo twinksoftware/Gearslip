@@ -73,7 +73,7 @@ object DrivingState {
     val pretendMoving: StateFlow<Boolean> = pretendFlow
 
     fun setPretendMoving(on: Boolean) {
-        pretendFlow.value = on && BuildConfig.DEBUG
+        pretendFlow.value = on && BuildConfig.DEV_BUILD
         evaluate()
     }
 

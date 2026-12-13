@@ -481,7 +481,7 @@ internal fun LyricsPanel(
             if (state.result.synced) SyncedLyrics(now, state.result, lineStyle, Modifier.weight(1f).fillMaxWidth())
             else PlainLyrics(state.result, lineStyle, Modifier.weight(1f).fillMaxWidth())
             // Debug builds name the service the lyrics came from, to see which one answers.
-            if (app.seb3thehacker.gearslip.BuildConfig.DEBUG) {
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
                 val from = state.result.source.ifEmpty { "an older cache" }
                 val kind = when {
                     state.result.lines.any { it.words.isNotEmpty() } -> "word-timed"

@@ -102,7 +102,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     }
 
     // On a debug build, Home's yellow header runs up behind the status bar, whose icons then go dark.
-    val debugHeader = BuildConfig.DEBUG && screen == Screen.HOME
+    val debugHeader = BuildConfig.DEV_BUILD && screen == Screen.HOME
     val view = LocalView.current
     val darkTheme = gearslipDark()
     SideEffect {

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <!-- Lets perfetto and simpleperf profile the dev build, which isn't debuggable. -->
+        <profileable android:shell="true" />
         <!-- Debug builds only: renders the car UI to PNGs so it can be checked without a car. -->
         <activity android:name="app.seb3thehacker.gearslip.CarPreviewActivity" android:exported="true" />
     </application>

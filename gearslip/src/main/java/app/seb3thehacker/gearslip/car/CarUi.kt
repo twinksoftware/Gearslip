@@ -383,7 +383,7 @@ fun CarUi() {
                         PassengerPromptHost()
                         AssistantOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
                         val badge by CarSettings.debugBadge.collectAsState()
-                        if (app.seb3thehacker.gearslip.BuildConfig.DEBUG && badge) {
+                        if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && badge) {
                             // Bottom corner, not top: a screen's own header almost always puts
                             // something in the top-right (settings, search, a Liked Songs
                             // shortcut) and this badge used to sit right on top of it, hiding

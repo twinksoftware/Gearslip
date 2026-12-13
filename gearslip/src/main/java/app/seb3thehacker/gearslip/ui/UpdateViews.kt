@@ -109,7 +109,7 @@ fun UpdateCard() {
 /** What the update check found, in a line. */
 @Composable
 private fun statusLine(state: State): String = when (state) {
-    State.Idle -> stringResource(if (BuildConfig.DEBUG) R.string.update_debug_manual else R.string.update_checks_daily)
+    State.Idle -> stringResource(if (BuildConfig.DEV_BUILD) R.string.update_debug_manual else R.string.update_checks_daily)
     State.Checking -> stringResource(R.string.update_checking)
     State.UpToDate -> stringResource(R.string.update_latest)
     is State.Available -> stringResource(R.string.update_version_out, state.release.version)
@@ -165,7 +165,7 @@ private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
                 UpdateModeChoices()
-                if (BuildConfig.DEBUG) {
+                if (BuildConfig.DEV_BUILD) {
                     Text(
                         stringResource(R.string.update_debug_manual),
                         style = MaterialTheme.typography.bodySmall,
