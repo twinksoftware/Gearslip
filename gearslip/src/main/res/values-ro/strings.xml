@@ -1074,4 +1074,6 @@
     <string name="setup_updates_body">Gearslip poate verifica GitHub pentru a vedea dacă au apărut versiuni noi. Alege ce acțiune să întreprindă atunci când apare una.</string>
     <string name="setup_update_off_sub">Verifică oricând în Setări, Actualizări.</string>
     <string name="setup_disclaimer">Gearslip se furnizează „așa cum este”, fără niciun fel de garanție. Utilizarea acestuia se face pe propria răspundere. Twink Software LLC nu își asumă răspunderea pentru niciun accident, vătămare, pagubă, amendă sau altă pierdere care rezultă din utilizarea acestuia.</string>
+    <string name="update_prereleases">Include versiunile preliminare</string>
+    <string name="update_prereleases_sub">Obține versiunile de testare cât mai devreme. Este posibil să conțină erori.</string>
 </resources>
