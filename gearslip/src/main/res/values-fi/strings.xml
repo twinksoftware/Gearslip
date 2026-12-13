@@ -82,4 +82,7 @@
     <string name="car_size">Koko</string>
     <string name="choice_density_car">Autosta</string>
     <string name="choice_density_dpi">%1$d DPI</string>
+    <string name="touch_relay_description">Antaa Gearslipin toistaa kosketuksia auton näytöstä puhelimeen peilauksen aikana. Gearslip ei lue näytön sisältöä.</string>
+    <string name="guide_calendar_body">Autonäyttö näyttää seuraavan tapahtuman. Gearslip lukee vain kalenteriasi.</string>
+    <string name="guide_voice_title">Puhe.</string>
 </resources>
