@@ -242,6 +242,9 @@ object DirectionsVoice {
         val key = "${step.road.text()}|${step.maneuver?.type}|${step.maneuver?.roundaboutExitNumber}|${step.cue.text()}"
         if (key != turnKey) {
             turnKey = key
+            // Distances only, never road names: a log of a turn spoken with no distance (issue
+            // #185) shows whether the map app sent none, zero, or a real number.
+            GearslipLog.i("guidance: new turn type=${step.maneuver?.type} distance=${turn.distance?.let { "${it.displayDistance} unit ${it.displayUnit}" } ?: "none"} seconds=${turn.seconds ?: "none"} close=$close")
             if (step.maneuver?.type == Maneuver.TYPE_DEPART) {
                 stage = Stage.DONE
                 return
