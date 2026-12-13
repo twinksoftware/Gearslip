@@ -203,6 +203,9 @@ class GearslipActivity : ComponentActivity(), Projection {
         // Before any car connects: CarServices only starts once the car shows Gearslip's screen,
         // and a car that waits to know the phone before it shows it would never hear (issue #43).
         app.seb3thehacker.gearslip.car.CarBluetooth.init(this)
+        // Before any car connects too: many cars drop Bluetooth music the moment a session
+        // starts, and on a cable's first connection this was too late to see it (issue #57).
+        app.seb3thehacker.gearslip.car.BluetoothAudioCheck.init(this)
         app.seb3thehacker.gearslip.browser.BrowserSettings.init(this)
         AppSettings.applyGearslipEnabled(this)
         // A capture that died without tidying up would leave notifications exposed to every

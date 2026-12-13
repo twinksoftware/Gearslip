@@ -50,8 +50,66 @@ object BluetoothAudioCheck {
     /** Whether Bluetooth audio to the car was up when the car showed Gearslip; null until known. */
     private var connectedAtStart: Boolean? = null
 
+    /** When this session started, on the uptime clock; 0 between sessions. */
+    private var sessionStartedAt = 0L
+    /** The devices the phone played Bluetooth audio to as the session started. */
+    private var connectedAtSession: Set<String> = emptySet()
+    /** Each device's last Bluetooth audio drop, on the uptime clock, by address. */
+    private val drops = mutableMapOf<String, Long>()
+    private var dropWatcher: BroadcastReceiver? = null
+
+    /**
+     * Called before any car connects, and again by the car screen; only the first call counts.
+     * From then on it notes every Bluetooth audio drop, since a car can drop it before
+     * the session gets far enough to ask (a Honda, a Pioneer).
+     */
     fun init(context: Context) {
+        if (appContext != null) return
         appContext = context.applicationContext
+        watchDrops(context.applicationContext)
+    }
+
+    private fun watchDrops(context: Context) {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
+                val before = intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1)
+                if (state != BluetoothProfile.STATE_DISCONNECTED) return
+                if (before != BluetoothProfile.STATE_CONNECTED && before != BluetoothProfile.STATE_DISCONNECTING) return
+                @Suppress("DEPRECATION")
+                val device = intent.getParcelableExtra<android.bluetooth.BluetoothDevice>(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
+                    ?: return
+                val now = android.os.SystemClock.elapsedRealtime()
+                drops[device.address.uppercase()] = now
+                if (sessionStartedAt != 0L) {
+                    log.i("Bluetooth audio to a device dropped, ${"%.1f".format((now - sessionStartedAt) / 1000.0)}s into the session")
+                }
+            }
+        }
+        runCatching {
+            context.registerReceiver(r, IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED), null, main, Context.RECEIVER_EXPORTED)
+            dropWatcher = r
+        }
+    }
+
+    /** The car opened a session: note which devices Bluetooth audio goes to, before the car can drop it. */
+    fun onSessionStarting() = main.post {
+        sessionStartedAt = android.os.SystemClock.elapsedRealtime()
+        connectedAtSession = emptySet()
+        connectedDevices { connectedAtSession = it.orEmpty() }
+    }
+
+    /**
+     * Whether Bluetooth audio to [car] was up as the session started: connected then, or dropped
+     * a moment before. A car drops it as it gets ready for Android Auto, which can be before
+     * Gearslip hears from it.
+     */
+    private fun wasUpAtSession(car: String?): Boolean {
+        if (car == null || sessionStartedAt == 0L) return false
+        val key = car.uppercase()
+        if (key in connectedAtSession) return true
+        val dropped = drops[key] ?: return false
+        return dropped >= sessionStartedAt - DROP_LOOKBACK_MS
     }
 
     /** Whether Bluetooth audio to the car was up when the car first answered, before its screen. */
@@ -80,6 +138,8 @@ object BluetoothAudioCheck {
         armed = false
         connectedAtStart = null
         connectedEarly = null
+        sessionStartedAt = 0L
+        connectedAtSession = emptySet()
         main.removeCallbacksAndMessages(null)
         stopWatching()
         _missing.value = false
@@ -128,7 +188,7 @@ object BluetoothAudioCheck {
         }
         audioToCar { ok ->
             if (ok == null) return@audioToCar
-            if (!ok && connectedAtStart == true) return@audioToCar switchToGearslip()
+            if (!ok && (connectedAtStart == true || wasUpAtSession(CarBluetooth.carAddress))) return@audioToCar switchToGearslip()
             if (!CarSettings.bluetoothWarning.value) {
                 set(false, "the warning is turned off")
                 return@audioToCar
@@ -153,22 +213,31 @@ object BluetoothAudioCheck {
      * Whether the phone's Bluetooth audio is connected to the car, on the main thread: null when
      * that can't be told (no permission). Bluetooth switched off counts as not connected.
      */
+    private fun audioToCar(result: (Boolean?) -> Unit) = connectedDevices { connected ->
+        if (connected == null) return@connectedDevices result(null)
+        val car = CarBluetooth.carAddress?.uppercase()
+        result(if (car != null) car in connected else connected.isNotEmpty())
+    }
+
+    /**
+     * The addresses the phone plays Bluetooth audio to, upper case, on the main thread: null when
+     * that can't be told (no permission). Bluetooth switched off gives none.
+     */
     @SuppressLint("MissingPermission")
-    private fun audioToCar(result: (Boolean?) -> Unit) {
+    private fun connectedDevices(result: (Set<String>?) -> Unit) {
         val context = appContext ?: return result(null)
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             log.i("can't check the audio connection: the Bluetooth permission isn't granted")
             return result(null)
         }
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return result(null)
-        if (!adapter.isEnabled) return result(false)
-        val car = CarBluetooth.carAddress?.uppercase()
+        if (!adapter.isEnabled) return result(emptySet())
         val asked = adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                 val connected = runCatching { proxy.connectedDevices }.getOrDefault(emptyList())
                 adapter.closeProfileProxy(profile, proxy)
-                val ok = if (car != null) connected.any { it.address.uppercase() == car } else connected.isNotEmpty()
-                main.post { result(ok) }
+                val addresses = connected.map { it.address.uppercase() }.toSet()
+                main.post { result(addresses) }
             }
 
             override fun onServiceDisconnected(profile: Int) {}
@@ -190,4 +259,6 @@ object BluetoothAudioCheck {
 
     private const val WAIT_MS = 20_000L
     private const val SETTLE_MS = 1_000L
+    /** A drop this long before the session started still counts as the car's doing. */
+    private const val DROP_LOOKBACK_MS = 30_000L
 }

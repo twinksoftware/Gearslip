@@ -165,6 +165,7 @@ class GearslipRunner(
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
         SessionReport.begin(wireless)
         log.i("--- session starting ---")
+        app.seb3thehacker.gearslip.car.BluetoothAudioCheck.onSessionStarting()
         SessionStatus.connecting("Connected to the head unit")
         log.i("device=${Build.MANUFACTURER} ${Build.MODEL}  android=${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
 
