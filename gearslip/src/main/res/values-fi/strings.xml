@@ -85,4 +85,25 @@
     <string name="touch_relay_description">Antaa Gearslipin toistaa kosketuksia auton näytöstä puhelimeen peilauksen aikana. Gearslip ei lue näytön sisältöä.</string>
     <string name="guide_calendar_body">Autonäyttö näyttää seuraavan tapahtuman. Gearslip lukee vain kalenteriasi.</string>
     <string name="guide_voice_title">Puhe.</string>
+    <string name="passenger_unlock_warning_title">Vain matkustajille</string>
+    <string name="drive_lock_parked_only">Saatavilla vain pysäköitynä</string>
+    <string name="drive_lock_keyboard">Kirjoittaminen on poissa, kun auto liikkuu.</string>
+    <string name="drive_lock_close">Sulje</string>
+    <string name="drive_lock_cancel">Peruuta</string>
+    <string name="drive_lock_prompt_title">Ainoastaan matkustajille</string>
+    <string name="drive_lock_passenger">Olen matkustaja</string>
+    <string name="drive_lock_back">Takaisin sovelluksiin</string>
+    <string name="home_app">Sovellus</string>
+    <string name="perm_calendar">Kalenteri</string>
+    <string name="perm_microphone">Mikrofoni</string>
+    <string name="perm_notifications">Ilmoitukset</string>
+    <string name="perm_location">Sijainti</string>
+    <string name="perm_open_settings">Avaa asetukset</string>
+    <string name="perm_allow">Salli</string>
+    <string name="perm_allowed">Sallittu</string>
+    <string name="update_prereleases">Sisällytä esijulkaisut</string>
+    <string name="update_mode_auto">Asenna automaattisesti</string>
+    <string name="github">GitHub</string>
+    <string name="loading">Ladataan…</string>
+    <string name="logs_jump">Siirry viimeisimpään</string>
 </resources>
