@@ -158,6 +158,23 @@ object BluetoothAudioCheck {
         _missing.value = false
     }
 
+    /** Whether the car has a music channel, so the warning can offer to play through Gearslip. */
+    val canPlayThroughGearslip: Boolean get() = app.seb3thehacker.gearslip.audio.CarAudio.sinkOffered
+
+    /**
+     * The driver tapped "Play through Gearslip" on the warning: this car's music goes through
+     * Gearslip from now on, as when Gearslip sees the car drop Bluetooth music by itself. With
+     * no address to remember the car by, the audio setting itself changes.
+     */
+    fun playThroughGearslip() {
+        val car = CarBluetooth.carAddress
+        if (car != null) CarSettings.rememberAudioCar(car) else CarSettings.setPipeAudio(true)
+        log.i("Bluetooth audio: the driver chose to play through Gearslip" + if (car != null) " in this car" else "")
+        _carDismissed.value = true
+        set(false, "audio goes through Gearslip")
+        app.seb3thehacker.gearslip.audio.CarAudio.request()
+    }
+
     private fun start() {
         if (!armed) return
         check()

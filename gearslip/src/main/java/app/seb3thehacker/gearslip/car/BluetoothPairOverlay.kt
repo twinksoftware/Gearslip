@@ -50,7 +50,13 @@ internal fun BluetoothPairOverlay() {
                 title = stringResource(R.string.home_bt_title),
                 body = stringResource(R.string.overlay_bt_body),
                 secondary = stringResource(R.string.overlay_dont_show) to BluetoothAudioCheck::neverAgain,
-                primary = stringResource(R.string.overlay_ok) to BluetoothAudioCheck::dismissOnCar,
+                // A car that dropped Bluetooth music before Gearslip could see it still has the
+                // music channel: one tap sends the music there instead (issues #39, #57).
+                primary = if (BluetoothAudioCheck.canPlayThroughGearslip) {
+                    stringResource(R.string.bt_play_through_gearslip) to BluetoothAudioCheck::playThroughGearslip
+                } else {
+                    stringResource(R.string.overlay_ok) to BluetoothAudioCheck::dismissOnCar
+                },
             ) else if (locationOff && !locationDismissed) PairCard(
                 title = stringResource(R.string.overlay_location_off),
                 body = stringResource(R.string.overlay_location_body),

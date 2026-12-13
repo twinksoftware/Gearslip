@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import android.content.Context
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.graphics.Color
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.car.BluetoothAudioCheck
@@ -282,6 +283,13 @@ private fun BluetoothMissingCard() {
                 },
                 modifier = Modifier.padding(top = 4.dp),
             ) { Text(stringResource(R.string.bluetooth_settings)) }
+            if (BluetoothAudioCheck.canPlayThroughGearslip) {
+                OutlinedButton(
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = content),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, content),
+                    onClick = BluetoothAudioCheck::playThroughGearslip,
+                ) { Text(stringResource(R.string.bt_play_through_gearslip)) }
+            }
         }
     }
 }
