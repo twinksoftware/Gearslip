@@ -101,6 +101,13 @@ class GearslipRunner(
 
     /** What the car UI draws at when [stretcher] is on; touches are scaled into it. */
     @Volatile private var drawSize: Pair<Int, Int>? = null
+
+    /**
+     * The strips of the frame the car keeps for itself, from its UpdateUiConfigRequest. A LuTuo
+     * box offered 1280x720 with no margins, showed only the top 480 rows on a 1280x480 screen,
+     * and said so only here, as a 240-row bottom inset (issue #199).
+     */
+    @Volatile private var carUiInsets: Insets? = null
     @Volatile private var inFlight = 0
     /** Guards [inFlight]: the encoder thread waits on it for the head unit's acks. */
     private val ackLock = Object()
@@ -712,6 +719,7 @@ class GearslipRunner(
         }
         videoChannelId = video.serviceId
         videoConfigs = video.configs
+        carUiInsets = null
 
         log.i("video service: channel=${video.serviceId} codec=${video.codecName} display=${video.displayId}")
         video.configs.forEachIndexed { index, config ->
@@ -1336,6 +1344,14 @@ class GearslipRunner(
             MSG_VIDEO_UI_CONFIG -> {
                 log.i("<- UpdateUiConfigRequest (${body.size} bytes) - sending the stream's start again")
                 log.hex("   ui config", body, limit = 64)
+                uiConfigInsets(body)?.takeIf { it != Insets.NONE && it != carUiInsets }?.let { insets ->
+                    carUiInsets = insets
+                    log.i("the car keeps clear on the main screen: $insets")
+                    videoConfigs.getOrNull(selectedConfigIndex ?: 0)?.let { config ->
+                        val (width, height) = config.pixelSize() ?: return@let
+                        applyInsets(config, drawSize ?: (width to height))
+                    }
+                }
                 lastCodecConfig?.let { send(MSG_MEDIA_CODEC_CONFIG, it, encrypted = true, channel = videoChannelId) }
                 videoSource?.requestSyncFrame()
                 // A still screen has no new frame to carry the keyframe; this is one.
@@ -1438,6 +1454,37 @@ class GearslipRunner(
         return Insets(top = sideY / 2, bottom = sideY - sideY / 2, left = sideX / 2, right = sideX - sideX / 2)
     }
 
+    /**
+     * Keeps the car UI out of the strips the car doesn't show, in the [draw]n picture's pixels.
+     * A vehicle profile's own insets win, since someone tuned them for that car. Otherwise the
+     * larger, edge by edge, of the car's margins (or a crop set in Settings, see [marginsFor]) and
+     * what its UpdateUiConfigRequest asked for.
+     */
+    private fun applyInsets(config: ServiceDiscovery.VideoConfig, draw: Pair<Int, Int>) {
+        val (width, height) = config.pixelSize() ?: return
+        val (drawW, drawH) = draw
+        val stretched = draw != (width to height)
+        val profileInsets = vehicleProfile?.insets?.takeIf { it != Insets.NONE }
+        // Unstretched, the profile's insets are already set (and may be being tuned in car Settings).
+        if (profileInsets != null && !stretched) return
+        val frame = profileInsets ?: marginsFor(config).let { margins ->
+            val car = carUiInsets ?: return@let margins
+            Insets(
+                top = maxOf(margins.top, car.top), bottom = maxOf(margins.bottom, car.bottom),
+                left = maxOf(margins.left, car.left), right = maxOf(margins.right, car.right),
+            )
+        }
+        // A stretched picture still has the car's strips cut off it, in proportion.
+        val insets = Insets(
+            top = frame.top * drawH / height, bottom = frame.bottom * drawH / height,
+            left = frame.left * drawW / width, right = frame.right * drawW / width,
+        )
+        CarEnvironment.setInsets(insets)
+        if (insets != Insets.NONE) {
+            log.i("keeping the UI clear of the car's ${if (profileInsets != null) "profile insets" else "margins"}: $insets")
+        }
+    }
+
     private fun startVideoSource() {
         lastKeyframeSentAt = System.currentTimeMillis() // frame #1 is always a keyframe
         // From the start of the stream, not 1970: the first full window reset at once.
@@ -1479,21 +1526,7 @@ class GearslipRunner(
                     "${if (squash) "drawing" else "cropping to"} ${shape.first}x${shape.second} of the ${width}x$height frame",
             )
         }
-        if (squash) {
-            // The car still cuts its margins off the stretched frame: keep the UI out of them.
-            val (drawW, drawH) = shape
-            val margins = config.marginInsets()
-            CarEnvironment.setInsets(
-                Insets(
-                    top = margins.top * drawH / height, bottom = margins.bottom * drawH / height,
-                    left = margins.left * drawW / width, right = margins.right * drawW / width,
-                ),
-            )
-        } else if (vehicleProfile?.insets.let { it == null || it == Insets.NONE }) {
-            val insets = marginsFor(config)
-            CarEnvironment.setInsets(insets)
-            if (insets != Insets.NONE) log.i("keeping the UI clear of the car's margins: $insets")
-        }
+        applyInsets(config, shape?.takeIf { squash } ?: (width to height))
 
         val useProjection = projection != null
         // 60fps only over a cable: over Wi-Fi it doubles the data for little the driver sees. Light
@@ -2080,6 +2113,17 @@ class GearslipRunner(
     private var liveNotedAt = 0L
 
     internal companion object {
+        /**
+         * UpdateUiConfigRequest { AdditionalVideoConfig { VideoInsets { top = 1; bottom = 2;
+         * left = 3; right = 4 } } }: the strips the car keeps for itself. Null when it sent none.
+         */
+        fun uiConfigInsets(body: ByteArray): Insets? = runCatching {
+            val config = Wire.bytes(Wire.fields(body), 1) ?: return null
+            val insets = Wire.fields(Wire.bytes(Wire.fields(config), 1) ?: return null)
+            fun side(n: Int) = Wire.varint(insets, n)?.toInt() ?: 0
+            Insets(top = side(1), bottom = side(2), left = side(3), right = side(4))
+        }.getOrNull()
+
         /** Light video quality's share of the usual bitrate: still sharp for text, far less work. */
         const val LIGHT_BIT_RATE_SHARE = 0.6f
 
