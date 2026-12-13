@@ -235,7 +235,7 @@ class ConnectionLifecycleTest {
         var touches = 0
         val projection = object : Projection {
             override fun onSurfaceReady(surface: Surface, width: Int, height: Int, densityDpi: Int, frameRate: Int) = Unit
-            override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) { touches++ }
+            override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long) { touches++ }
             override fun onProjectionStopped() = Unit
         }
         val runner = GearslipRunner(ByteArrayInputStream(byteArrayOf()), ByteArrayOutputStream(), ::identity, projection)
