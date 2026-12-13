@@ -26,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +55,9 @@ fun CarWhatsNew() {
     val due = afterUpdates && seen < release.versionCode && !driving.moving
     if (!open && !due) return
     val close = { CarSettings.closeWhatsNew(release.versionCode) }
+    // A knob or D-pad car has no touch to pick a control, so "Got it" takes focus as the card opens.
+    val gotItFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { gotItFocus.requestFocus() } }
 
     Box(
         Modifier
@@ -98,7 +104,7 @@ fun CarWhatsNew() {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    GsButton(onClick = close, modifier = Modifier.height(56.dp)) {
+                    GsButton(onClick = close, modifier = Modifier.height(56.dp).focusRequester(gotItFocus)) {
                         Text(stringResource(R.string.whatsnew_got_it), style = MaterialTheme.typography.titleMedium)
                     }
                 }
