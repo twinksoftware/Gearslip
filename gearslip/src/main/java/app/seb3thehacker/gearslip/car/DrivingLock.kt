@@ -138,7 +138,7 @@ object DrivingLock {
      * activity. A video app never unlocks.
      */
     fun tierFor(context: Context, id: String): Tier? = when {
-        id == "web" || id == "phone" -> Tier.DOUBLE
+        id == "web" -> Tier.DOUBLE
         id.startsWith(NATIVE_APP_PREFIX) -> phoneAppTier(context, id.removePrefix(NATIVE_APP_PREFIX))
         else -> null
     }

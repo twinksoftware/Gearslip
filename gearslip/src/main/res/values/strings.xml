@@ -673,6 +673,7 @@
     <!-- Built-in apps -->
     <string name="app_browser">Browser</string>
     <string name="app_screen_sharing">Screen sharing</string>
+    <string name="screen_share_hint">Your phone will ask what to share. Choose Entire screen.</string>
     <string name="app_exit">Exit</string>
     <string name="navapps_unpin">Unpin from nav bar</string>
     <string name="navapps_full">Nav bar is full (%1$d pinned)</string>

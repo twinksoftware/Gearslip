@@ -30,9 +30,6 @@ object CarApps {
         CarApp("web", "Browser", R.string.app_browser, Icons.Filled.Search) {
             WebApp(content = ProjectedContent.resolve(LocalContext.current))
         },
-        CarApp("phone", "Screen sharing", R.string.app_screen_sharing, Icons.Filled.Share) {
-            PhoneAppsScreen()
-        },
         CarApp("dialer", "Phone", R.string.carset_phone, Icons.Filled.Call) {
             PhoneDialerScreen()
         },

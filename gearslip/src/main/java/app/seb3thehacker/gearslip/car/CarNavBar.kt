@@ -163,7 +163,7 @@ internal fun CarNavBar(navigator: CarNavigator) {
     val pinnedIds by CarSettings.pinnedApps.collectAsState()
     val entries = rememberAllEntries()
     val pinnedEntries = remember(entries, pinnedIds) {
-        pinnedIds.mapNotNull { id -> entries.find { it.componentId == id } }
+        pinnedIds.mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
     }
     val frame by CarEnvironment.frame.collectAsState()
     val running = rememberRunningApps()
@@ -193,7 +193,7 @@ internal fun CarNavBar(navigator: CarNavigator) {
                 // The map app lives on the Home button, so it never gets a second icon here.
                 val runningEntries = running.keys
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
-                    .mapNotNull { id -> entries.find { it.componentId == id } }
+                    .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
                 val shownPins = pinnedEntries.filter { running[it.componentId] != RunningSlot.NAV }
                 if (shownPins.isNotEmpty() || runningEntries.isNotEmpty()) NavDivider()
                 shownPins.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }

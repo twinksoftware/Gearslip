@@ -108,17 +108,30 @@ internal class Entry(
     val messaging: MessagingApp? = null,
     /** An app that speaks the Gearslip app protocol rather than Android Auto's. */
     val gearslip: app.seb3thehacker.gearslip.host.GearslipAppInfo? = null,
+    /** A phone app, opened through Shizuku. */
+    val phoneApp: app.seb3thehacker.gearslip.mirror.PhoneApp? = null,
 ) {
     /** What a pin or a nav-bar shortcut remembers this entry as; null for nothing pinnable. */
     val componentId: String?
         get() = builtIn?.let { BUILT_IN_PREFIX + it.id }
             ?: messaging?.let { MESSAGING_PREFIX + it.packageName }
             ?: gearslip?.let { GEARSLIP_APP_PREFIX + it.component.flattenToString() }
+            ?: phoneApp?.let { NATIVE_APP_PREFIX + it.packageName }
             ?: (template?.component ?: media?.component)?.flattenToString()
 
     val packageName: String?
         get() = template?.component?.packageName ?: media?.component?.packageName ?: messaging?.packageName
-            ?: gearslip?.component?.packageName
+            ?: gearslip?.component?.packageName ?: phoneApp?.packageName
+}
+
+/** A phone app as an entry, for the pin menu and the nav bar; the launcher draws these itself. */
+internal fun phoneEntry(app: app.seb3thehacker.gearslip.mirror.PhoneApp) = Entry(app.label, app.icon, phoneApp = app)
+
+/** The phone app a pinned id names, if it is one and the phone's app list has it. */
+internal fun phoneEntryFor(id: String): Entry? {
+    if (!id.startsWith(NATIVE_APP_PREFIX)) return null
+    val pkg = id.substringAfter(':')
+    return app.seb3thehacker.gearslip.mirror.PhoneApps.cached()?.find { it.packageName == pkg }?.let { phoneEntry(it) }
 }
 
 /** A messaging app has no component of its own to open, so its pin carries the package instead. */
@@ -277,7 +290,7 @@ internal fun launcherOrder(all: List<Entry>, showVehicleData: Boolean, custom: L
 
 /** An app by the id a pin or the running list knows it by, built-in or installed. */
 internal fun findEntry(id: String): Entry? =
-    BuiltInApps.everyEntry.find { it.componentId == id } ?: LauncherCache.entries?.find { it.componentId == id }
+    BuiltInApps.everyEntry.find { it.componentId == id } ?: LauncherCache.entries?.find { it.componentId == id } ?: phoneEntryFor(id)
 
 /** Rescans the car and media apps now, replacing the cached list; the launcher keeps showing the old one meanwhile. */
 fun warmLauncherApps(context: Context) { LauncherCache.load(context, force = true) }
@@ -301,6 +314,7 @@ internal fun launchEntry(entry: Entry, navigator: CarNavigator, frame: CarEnviro
     entry.media?.let { CarServices.openMedia(it); navigator.media() }
     entry.messaging?.let { navigator.messages(it.packageName, it.label) }
     entry.componentId?.takeIf { entry.gearslip != null }?.let { navigator.open(it) }
+    if (entry.phoneApp != null) entry.componentId?.let { navigator.open(it) }
 }
 
 /** The app launcher: every app as an icon grid, grouped Phone, Maps, Music, Messaging, Web, Screen sharing, Settings. */
@@ -405,7 +419,8 @@ fun CarLauncher() {
                 )
             }
             items(phoneApps, key = { "native:" + it.packageName }, contentType = { "tile" }) { app ->
-                AppTile(Tile(app.label, app.icon) { navigator.open(NATIVE_APP_PREFIX + app.packageName) })
+                val id = NATIVE_APP_PREFIX + app.packageName
+                AppTile(Tile(app.label, app.icon, onLongClick = { navigator.showAppMenu(id) }, id = id) { navigator.open(id) })
             }
         }
     }

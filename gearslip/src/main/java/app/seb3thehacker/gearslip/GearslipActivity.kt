@@ -363,7 +363,14 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     private fun requestCapture() {
         val manager = getSystemService(MediaProjectionManager::class.java)
-        runCatching { captureConsent.launch(manager.createScreenCaptureIntent()) }
+        // The whole screen, so the dialog doesn't make the driver pick an app again after
+        // tapping one in the car.
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            manager.createScreenCaptureIntent()
+        }
+        runCatching { captureConsent.launch(intent) }
             .onFailure { GearslipLog.e("could not ask for screen capture", it) }
     }
 

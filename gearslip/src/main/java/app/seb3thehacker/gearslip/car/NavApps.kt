@@ -79,7 +79,15 @@ internal class BuiltInApp(
 
 internal object BuiltInApps {
     val Web = BuiltInApp("web", "Browser", R.string.app_browser, Icons.Filled.Search, CarScreen.App("web")) { it.open("web") }
-    val ScreenSharing = BuiltInApp("phone", "Screen sharing", R.string.app_screen_sharing, Icons.Filled.Share, CarScreen.App("phone")) { it.open("phone") }
+    /** Shares the phone's whole screen at once: phone apps already have their own tiles on the Apps page. */
+    val ScreenSharing = BuiltInApp("phone", "Screen sharing", R.string.app_screen_sharing, Icons.Filled.Share, screen = null) {
+        CarEnvironment.appContext?.let { context ->
+            // Mirroring works without touch, so this warns rather than blocks.
+            val note = if (app.seb3thehacker.gearslip.mirror.TouchRelayService.enabled) R.string.screen_share_hint else R.string.phoneapps_touch_off
+            android.widget.Toast.makeText(context, note, android.widget.Toast.LENGTH_LONG).show()
+        }
+        app.seb3thehacker.gearslip.mirror.PhoneMirror.requestStart()
+    }
     val Phone = BuiltInApp("dialer", "Phone", R.string.carset_phone, Icons.Filled.Call, CarScreen.App("dialer")) { it.open("dialer") }
     val VehicleData = BuiltInApp("vehicle", "Vehicle data", R.string.car_vehicle_data, Icons.Filled.Info, CarScreen.VehicleData) { it.vehicleData() }
     val Settings = BuiltInApp("settings", "Settings", R.string.settings_title, Icons.Filled.Settings, CarScreen.Settings) { it.settings() }
@@ -160,6 +168,7 @@ internal fun rememberRunningApps(): Map<String, RunningSlot> {
         mediaApp?.component?.flattenToString()?.takeIf { mediaLive }?.let { put(it, RunningSlot.MEDIA) }
         BuiltInApps.all.firstOrNull { it.screen != null && it.screen == current }?.let { put(BUILT_IN_PREFIX + it.id, RunningSlot.SCREEN) }
         (current as? CarScreen.Messages)?.let { put(MESSAGING_PREFIX + it.packageName, RunningSlot.SCREEN) }
+        (current as? CarScreen.App)?.id?.takeIf { it.startsWith(NATIVE_APP_PREFIX) }?.let { put(it, RunningSlot.SCREEN) }
     }
 }
 
