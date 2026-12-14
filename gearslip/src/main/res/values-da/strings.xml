@@ -470,4 +470,24 @@
     <string name="audio_keep_asking">Bliv ved med at spørge</string>
     <string name="audio_mic_title">Lyd i bilen har brug for mikrofon tilladelse</string>
     <string name="audio_open_settings">Åbn appindstillinger</string>
+    <string name="about_licenses">Open-source licenser</string>
+    <string name="about_licenses_sub">Koden Gearslip bruger fra andre projekter</string>
+    <string name="apple_connect">Apple-hovedenhed (beta)</string>
+    <string name="apple_address_title">Din telefons Bluetooth-adresse</string>
+    <string name="apple_address_body">Telefonen tjekker denne adresse, og Android skjuler den for apps. Du finder den under Indstillinger, Om telefonen, Status – indtast den derefter her.</string>
+    <string name="apple_address_label">Bluetooth-adresse</string>
+    <string name="apple_address_bad">Skriv den som seks par, eks. 12:34:56:AB:CD:EF.</string>
+    <string name="audio_bt_body">Android behandler den musik, som Gearslip sender til bilen, den beder om tilladelse hver gang du kører, uanset om det er via kabel eller trådløst. Via Bluetooth beder den aldrig om tilladelse. Du kan ændre dette senere under \"Lyd og stemme\" på startskærmen.</string>
+    <string name="audio_keep_usb">Eller lad lyden komme gennem Gearslip og få problemet løst en gang for alle: Tilslut telefonen til en computer, hvor USB-fejlfinding er aktiveret, og kør dette én gang.</string>
+    <string name="audio_mic_body">Android lader en app sende andre apps lyd til bilen, kun hvis den har mikrofon tilladelse. Der er slukket for Gearslip, så musik spiller på telefonen. Slå det til det under tilladelser, så mikrofon.</string>
+    <string name="typing_close">Luk bilens tastatur</string>
+    <string name="typing_label">Type til bilens skærm</string>
+    <string name="typing_search">Søg på bilskærmen</string>
+    <string name="command_tap_copy">Tryk på for at kopiere</string>
+    <string name="command_copied">Kommando kopieret</string>
+    <string name="carset_theme">Tema</string>
+    <string name="carset_imperial">Emperisk (mi, ft, °F)</string>
+    <string name="carset_metric">Metrisk (km, m, °C)</string>
+    <string name="carset_screen_size">Skærmstørrelse (næste forbindelse)</string>
+    <string name="carset_fit">Tilas til skærmen</string>
 </resources>
