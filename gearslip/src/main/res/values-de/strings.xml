@@ -987,4 +987,5 @@
     <string name="setup_page_cert">Zertifikat</string>
     <string name="setup_page_permissions">Berechtigungen</string>
     <string name="setup_page_audio">Audio</string>
+    <string name="apple_address_body">Einmalig per Karte spenden</string>
 </resources>
