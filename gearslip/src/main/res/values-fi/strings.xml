@@ -113,4 +113,7 @@
     <string name="screen_car_screen">Auton näyttö</string>
     <string name="screen_width">Leveys</string>
     <string name="screen_height">Korkeus</string>
+    <string name="passenger_unlock_warning_confirm">Laita päälle</string>
+    <string name="favourites_remove">Poista %1$s</string>
+    <string name="favourites_title">Suosikit</string>
 </resources>
