@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
@@ -80,14 +81,23 @@ object BluetoothAudioCheck {
                 val device = intent.getParcelableExtra<android.bluetooth.BluetoothDevice>(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
                     ?: return
                 val now = android.os.SystemClock.elapsedRealtime()
+                val into = "%.1f".format((now - sessionStartedAt) / 1000.0)
+                // Calls ride their own Bluetooth link, which a car can keep after dropping music.
+                if (intent.action == BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED) {
+                    if (sessionStartedAt != 0L) log.i("Bluetooth calls to a device dropped, ${into}s into the session")
+                    return
+                }
                 drops[device.address.uppercase()] = now
                 if (sessionStartedAt != 0L) {
-                    log.i("Bluetooth audio to a device dropped, ${"%.1f".format((now - sessionStartedAt) / 1000.0)}s into the session")
+                    log.i("Bluetooth audio to a device dropped, ${into}s into the session")
                 }
             }
         }
         runCatching {
-            context.registerReceiver(r, IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED), null, main, Context.RECEIVER_EXPORTED)
+            val filter = IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED).apply {
+                addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+            }
+            context.registerReceiver(r, filter, null, main, Context.RECEIVER_EXPORTED)
             dropWatcher = r
         }
     }
@@ -131,7 +141,19 @@ object BluetoothAudioCheck {
         armed = true
         connectedAtStart = connectedEarly
         audioToCar { if (it != null) connectedAtStart = it || connectedEarly == true }
+        logCalls("as the car shows Gearslip")
         main.postDelayed(::start, WAIT_MS)
+    }
+
+    /**
+     * Call audio never goes through Gearslip, only over the car's Bluetooth call link, so a log
+     * should say whether that link is up. Only the state is logged, never a name or address.
+     */
+    private fun logCalls(moment: String) = connectedDevices(BluetoothProfile.HEADSET) { connected ->
+        if (connected == null) return@connectedDevices
+        val car = CarBluetooth.carAddress?.uppercase()
+        val up = if (car != null) car in connected else connected.isNotEmpty()
+        log.i("Bluetooth calls: ${if (up) "connected" else "not connected"} to the car $moment")
     }
 
     fun onCarDisconnected() = main.post {
@@ -178,6 +200,7 @@ object BluetoothAudioCheck {
     private fun start() {
         if (!armed) return
         check()
+        logCalls("${WAIT_MS / 1000}s later")
         // Connecting later clears the warning, and losing the connection brings it back.
         val context = appContext ?: return
         val r = object : BroadcastReceiver() {
@@ -241,7 +264,7 @@ object BluetoothAudioCheck {
      * that can't be told (no permission). Bluetooth switched off gives none.
      */
     @SuppressLint("MissingPermission")
-    private fun connectedDevices(result: (Set<String>?) -> Unit) {
+    private fun connectedDevices(profile: Int = BluetoothProfile.A2DP, result: (Set<String>?) -> Unit) {
         val context = appContext ?: return result(null)
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             log.i("can't check the audio connection: the Bluetooth permission isn't granted")
@@ -258,7 +281,7 @@ object BluetoothAudioCheck {
             }
 
             override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.A2DP)
+        }, profile)
         if (!asked) result(null)
     }
 
