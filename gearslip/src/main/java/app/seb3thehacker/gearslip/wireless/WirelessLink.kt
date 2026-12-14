@@ -122,7 +122,8 @@ object WirelessLink {
             .orEmpty()
 
     @SuppressLint("MissingPermission")
-    fun name(device: BluetoothDevice): String = device.alias ?: device.name ?: device.address
+    /** The car's Bluetooth name. Never its address, which would land in logs people post publicly. */
+    fun name(device: BluetoothDevice): String = device.alias ?: device.name ?: "the car"
 
     fun start(context: Context, device: BluetoothDevice) {
         stop(context)
@@ -228,7 +229,8 @@ object WirelessLink {
     @SuppressLint("MissingPermission")
     private fun run(context: Context, device: BluetoothDevice): Boolean {
         val name = name(device)
-        log.i("--- wireless start-up with $name (${device.address}) ---")
+        // People post logs on public issues, so the car's Bluetooth address stays out.
+        log.i("--- wireless start-up with $name ---")
         SessionStatus.connecting("Bluetooth: reaching $name")
         val socket = try {
             // A running scan slows the connect, but stopping one needs BLUETOOTH_SCAN on Android
@@ -448,7 +450,7 @@ object WirelessLink {
             log.w("Bluetooth: no car connected within ${LISTEN_MS / 1000}s (${e.message})")
             SessionStatus.failed(
                 "Car didn't connect over Bluetooth",
-                "$name didn't open Android Auto with the phone. Check that wireless Android Auto is " +
+                "${name.replaceFirstChar { it.uppercase() }} didn't open Android Auto with the phone. Check that wireless Android Auto is " +
                     "on in the car's settings, then reconnect the phone from the car's Bluetooth menu.",
             )
             null
