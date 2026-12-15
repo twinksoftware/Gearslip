@@ -122,4 +122,5 @@
     <string name="recommended_about_ytm">Youtube Music soitin.</string>
     <string name="car_group_sound">Ääni ja puhe</string>
     <string name="car_nav_bar">Navigointipalkki</string>
+    <string name="server_model">Malli (valinnainen)</string>
 </resources>
