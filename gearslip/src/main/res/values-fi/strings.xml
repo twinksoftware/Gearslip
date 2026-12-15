@@ -156,4 +156,33 @@
     <string name="browser_bookmark_name">Nimi</string>
     <string name="browser_bookmark_address">Verkko-osoite</string>
     <string name="browser_remove">Poista</string>
+    <string name="setup_group_voice">Puhekomennot</string>
+    <string name="setup_calls_action">Salli puhelut</string>
+    <string name="car_apps_remove">Poista %1$s</string>
+    <string name="settings_language">Kieli</string>
+    <string name="settings_language_phone">Sama kuin puhelimessa</string>
+    <string name="settings_bt_address_invalid">Tuo ei ole Bluetooth-osoite. Se näyttää tältä 12:34:56:78:9A:BC.</string>
+    <plurals name="dir_feet">
+        <item quantity="one">%1$s jalka</item>
+        <item quantity="other">%1$s jalkaa</item>
+    </plurals>
+    <string name="dir_miles_decimal">%1$s mailia</string>
+    <string name="dir_destination_right">Kohteesi on oikealla</string>
+    <string name="dir_roundabout_take">Ympyrässä, ota %1$s ulosmeno</string>
+    <string name="dir_ordinal_1">ensimmäinen</string>
+    <string name="dir_ordinal_2">toinen</string>
+    <string name="dir_ordinal_3">kolmas</string>
+    <string name="dir_ordinal_4">neljäs</string>
+    <string name="dir_ordinal_5">viides</string>
+    <string name="stage_close">Sulje %1$s</string>
+    <string name="stage_close_app">Sulje sovellus</string>
+    <string name="dir_slight_left">Käänny hieman vasemmalle</string>
+    <string name="dir_slight_right">Käänny hieman oikealle</string>
+    <string name="dir_left">Käänny vasemmalle</string>
+    <string name="dir_right">Käänny oikealle</string>
+    <string name="dir_sharp_left">Käänny tiukasti vasemmalle</string>
+    <string name="dir_sharp_right">Käänny tiukasti oikealle</string>
+    <string name="dir_u_turn">Tee U-käännös</string>
+    <string name="dir_keep_left">Pidä vasen</string>
+    <string name="dir_keep_right">Pidä oikea</string>
 </resources>
