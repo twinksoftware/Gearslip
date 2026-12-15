@@ -117,4 +117,7 @@
     <string name="favourites_remove">Poista %1$s</string>
     <string name="favourites_title">Suosikit</string>
     <string name="guide_optional">VAIHTOEHTOINEN</string>
+    <string name="worked_not_now">Ei nyt</string>
+    <string name="recommended_maps">Kartat</string>
+    <string name="recommended_about_ytm">Youtube Music soitin.</string>
 </resources>
