@@ -252,7 +252,7 @@ private fun darkChoices() = listOf(
 @Composable
 private fun nightChoices() = listOf(NightMode.AUTO to stringResource(R.string.choice_auto), NightMode.DAY to stringResource(R.string.choice_night_day), NightMode.NIGHT to stringResource(R.string.choice_night_night))
 @Composable
-private fun unitChoices() = listOf(Units.AUTO to stringResource(R.string.choice_auto), Units.IMPERIAL to stringResource(R.string.choice_units_imperial), Units.METRIC to stringResource(R.string.choice_units_metric))
+private fun unitChoices() = listOf(Units.AUTO to stringResource(R.string.choice_auto), Units.IMPERIAL to stringResource(R.string.choice_units_imperial), Units.UK to stringResource(R.string.choice_units_uk), Units.METRIC to stringResource(R.string.choice_units_metric))
 @Composable
 private fun navBarChoices() = listOf(
     NavBarMode.SHOW to stringResource(R.string.choice_nav_show),
