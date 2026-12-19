@@ -634,6 +634,13 @@ object WirelessLink {
                 }
                 socket.tcpNoDelay = true
                 socket.connect(InetSocketAddress(ip, port), 5_000)
+                // A connect takes up to 5 s, and stop() or a newer run can come meanwhile: the
+                // socket is nobody's then, and handing it over would start a session anyway.
+                if (run != tcpRun) {
+                    log.i("TCP: connected, but the tries were called off meanwhile - closing it")
+                    socket.close()
+                    return
+                }
                 tcp = socket
                 handedOver = true
                 log.i("TCP: connected to $ip:$port (try ${attempt + 1})")
@@ -656,6 +663,8 @@ object WirelessLink {
                 Thread.sleep(1_000)
             }
         }
+        // Called off while trying: the channel and the status belong to whatever came after.
+        if (run != tcpRun) return
         log.e("TCP: gave up on $ip:$port", last)
         if (vpnActive(context)) {
             SessionStatus.failed(
