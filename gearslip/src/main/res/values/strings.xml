@@ -1169,6 +1169,7 @@
     <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one. It can download a public one, or use your own file.</string>
     <string name="setup_cert_done">Ready.</string>
     <string name="setup_cert_action">Get a certificate</string>
+    <string name="setup_cert_change">Change certificate</string>
     <string name="setup_aa_done">Android Auto is off.</string>
     <string name="setup_calls_action">Allow calls</string>
     <string name="setup_location_action">Allow location</string>
