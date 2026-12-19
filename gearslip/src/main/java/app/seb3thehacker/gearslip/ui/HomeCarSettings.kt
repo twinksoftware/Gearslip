@@ -616,7 +616,23 @@ val appColors by CarSettings.appColors.collectAsState()
             Toggle(stringResource(R.string.car_app_commands), appCommands, CarSettings::setAppCommands, note = stringResource(R.string.car_app_commands_note))
         }
         CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
-        CarGroup.CONNECTION -> ConnectionRows()
+        CarGroup.CONNECTION -> {
+            // CarPlay or Android Auto, as chosen in setup: debug builds until CarPlay is tested.
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
+                val system by CarSettings.carSystem.collectAsState()
+                Choice(
+                    stringResource(R.string.setup_car_system),
+                    listOf(
+                        app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO to stringResource(R.string.setup_system_aa),
+                        app.seb3thehacker.gearslip.car.CarSystem.CARPLAY to stringResource(R.string.setup_system_carplay),
+                    ),
+                    system, CarSettings::setCarSystem,
+                    note = stringResource(R.string.car_system_note),
+                )
+                SettingsDivider()
+            }
+            ConnectionRows()
+        }
         CarGroup.PLACES -> Unit
         CarGroup.WARNINGS -> {
             if (!pipeAudio) {

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.car.theme.DarkStyle
 import android.content.Context
@@ -57,6 +58,14 @@ enum class VideoQuality(val maxShortSide: Int) { LIGHT(720), STANDARD(1080), HIG
  * shows blocks. The encoder's own limit still applies, and a Wi-Fi link that can't keep up still
  * makes the rate back off.
  */
+/**
+ * What the car's screen speaks. [ANDROID_AUTO] works over a cable or Wi-Fi and needs a car
+ * certificate. [CARPLAY] is wireless only and needs none, since the phone checks the car rather
+ * than the other way round. CarPlay is a choice in debug builds only until it's been tested in
+ * a car: release builds always read [ANDROID_AUTO].
+ */
+enum class CarSystem { ANDROID_AUTO, CARPLAY }
+
 enum class VideoBitrate(val share: Float) { AUTO(1f), HIGHER(1.5f), HIGHEST(2f) }
 
 /**
@@ -120,6 +129,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_PREVIEW_CUSTOM = "preview_custom_size"
     private const val KEY_VIDEO_QUALITY = "car_video_quality"
     private const val KEY_VIDEO_BITRATE = "car_video_bitrate"
+    private const val KEY_CAR_SYSTEM = "car_system"
     private const val KEY_SHIZUKU_ONLY = "car_shizuku_only"
     private const val KEY_TOUCH_SCALE = "car_touch_scale"
     private const val KEY_SPEECH_SERVER = "speech_server_url"
@@ -222,6 +232,20 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Takes effect the next time the car connects: the video size is agreed at the start. */
     val videoQuality: StateFlow<VideoQuality> = videoQualityFlow
     val touchScale: StateFlow<TouchScale> = touchScaleFlow
+
+    private val carSystemFlow = MutableStateFlow(CarSystem.ANDROID_AUTO)
+
+    /** The driver's choice; see [CarSystem]. Use [carPlay] to ask whether CarPlay is in use. */
+    val carSystem: StateFlow<CarSystem> = carSystemFlow
+
+    /** CarPlay chosen, in a build that offers it. */
+    val carPlay: Boolean
+        get() = BuildConfig.DEV_BUILD && carSystemFlow.value == CarSystem.CARPLAY
+
+    fun setCarSystem(system: CarSystem) {
+        carSystemFlow.value = system
+        AppSettings.putString(app, KEY_CAR_SYSTEM, system.name)
+    }
 
     private val videoBitrateFlow = MutableStateFlow(VideoBitrate.AUTO)
 
@@ -692,6 +716,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         videoQualityFlow.value = runCatching {
             VideoQuality.valueOf(AppSettings.getString(app, KEY_VIDEO_QUALITY, VideoQuality.STANDARD.name))
         }.getOrDefault(VideoQuality.STANDARD)
+        carSystemFlow.value = runCatching {
+            CarSystem.valueOf(AppSettings.getString(app, KEY_CAR_SYSTEM, CarSystem.ANDROID_AUTO.name))
+        }.getOrDefault(CarSystem.ANDROID_AUTO)
         videoBitrateFlow.value = runCatching {
             VideoBitrate.valueOf(AppSettings.getString(app, KEY_VIDEO_BITRATE, VideoBitrate.AUTO.name))
         }.getOrDefault(VideoBitrate.AUTO)

@@ -70,6 +70,7 @@ import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.car.CarSettings
+import app.seb3thehacker.gearslip.car.CarSystem
 import app.seb3thehacker.gearslip.car.Prefetch
 import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
@@ -147,6 +148,8 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     }
 
     val usbAudio by CarSettings.pipeAudio.collectAsState()
+    val system by CarSettings.carSystem.collectAsState()
+    val carPlay = BuildConfig.DEV_BUILD && system == CarSystem.CARPLAY
     // Re-read on each tick; the reads are cheap system lookups.
     val hasCert = remember(tick) { CertProvider.hasAnyCert(context) }
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
@@ -154,7 +157,8 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     val location = remember(tick) { allowed(context, *LOCATION) }
     // The microphone is only for voice and music through Gearslip, so it isn't counted here.
     val needed = buildList {
-        if (!hasCert) add(Needed.CERT)
+        // CarPlay needs no certificate: the phone checks the car, not the other way round.
+        if (!hasCert && !carPlay) add(Needed.CERT)
         if (androidAuto != null) add(Needed.ANDROID_AUTO)
         if (!calls) add(Needed.CALLS)
         if (!location) add(Needed.LOCATION)
@@ -190,7 +194,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(page.title), color = MaterialTheme.colorScheme.onBackground,
+                stringResource(if (page == Page.CERT && BuildConfig.DEV_BUILD) R.string.setup_page_car else page.title), color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
@@ -204,7 +208,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
-                    Page.CERT -> CertPage(c, hasCert, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
+                    Page.CERT -> CertPage(c, hasCert, carPlay, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
                     Page.PERMISSIONS -> PermissionsPage(c, tick, calls, location, next, onRequestCallScreening, ask)
                     Page.AUDIO -> AudioPage(c, tick, usbAudio)
                     Page.SETTINGS -> SettingsPage(c, tick) { tick++ }
@@ -290,17 +294,38 @@ internal fun PageBar(c: IntroColors, current: Int, count: Int) {
 /** The certificate, and Android Auto out of the way: what a car needs to talk to Gearslip at all. */
 @Composable
 private fun CertPage(
-    c: IntroColors, hasCert: Boolean, androidAutoOff: Boolean, next: Needed?,
+    c: IntroColors, hasCert: Boolean, carPlay: Boolean, androidAutoOff: Boolean, next: Needed?,
     onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit,
 ) {
-    GroupLabel(c, stringResource(R.string.setup_for_drive), first = true)
-    Step(
-        c, done = hasCert, current = next == Needed.CERT,
-        title = stringResource(R.string.setup_cert_title),
-        doneLine = stringResource(R.string.setup_cert_done),
-        body = stringResource(R.string.setup_cert_body),
-        action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
-    )
+    // Which the car speaks comes first: CarPlay needs no certificate, so it takes that step away.
+    if (BuildConfig.DEV_BUILD) {
+        GroupLabel(c, stringResource(R.string.setup_car_system), first = true)
+        AudioCard(
+            stringResource(R.string.setup_system_aa), null,
+            stringResource(R.string.setup_system_aa_body),
+            selected = !carPlay,
+        ) { CarSettings.setCarSystem(CarSystem.ANDROID_AUTO) }
+        AudioCard(
+            stringResource(R.string.setup_system_carplay), stringResource(R.string.setup_system_carplay_tag),
+            stringResource(R.string.setup_system_carplay_body),
+            selected = carPlay,
+        ) { CarSettings.setCarSystem(CarSystem.CARPLAY) }
+        if (carPlay && !hasCert) {
+            androidx.compose.material3.TextButton(onClick = onOpenCertSetup) {
+                Text(stringResource(R.string.setup_system_carplay_cert))
+            }
+        }
+    }
+    GroupLabel(c, stringResource(R.string.setup_for_drive), first = !BuildConfig.DEV_BUILD)
+    if (!carPlay) {
+        Step(
+            c, done = hasCert, current = next == Needed.CERT,
+            title = stringResource(R.string.setup_cert_title),
+            doneLine = stringResource(R.string.setup_cert_done),
+            body = stringResource(R.string.setup_cert_body),
+            action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
+        )
+    }
     Step(
         c, done = androidAutoOff, current = next == Needed.ANDROID_AUTO,
         title = stringResource(R.string.guide_android_auto_title).removeSuffix("."),

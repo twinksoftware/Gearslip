@@ -1184,6 +1184,18 @@
     <!-- Setup's pages: "2 of 4" beside the progress bar at the bottom -->
     <string name="setup_page_of">%1$d of %2$d</string>
     <string name="setup_page_cert">Certificate</string>
+    <string name="setup_page_car">Your car</string>
+    <string name="setup_car_system">What your car shows</string>
+    <string name="setup_system_aa">Android Auto</string>
+    <string name="setup_system_aa_body">Connects by cable or wireless, and needs a car certificate.</string>
+    <string name="setup_system_carplay">CarPlay</string>
+    <string name="setup_system_carplay_tag">Beta</string>
+    <string name="setup_system_carplay_body">Connects only wirelessly, and needs no certificate. A cable still connects as Android Auto, which does.</string>
+    <string name="car_system_note">CarPlay connects only wirelessly and needs no certificate. A cable always connects as Android Auto.</string>
+    <string name="setup_system_carplay_cert">Set up a certificate for the cable</string>
+    <string name="carplay_connect">Connect wirelessly with CarPlay</string>
+    <string name="home_cable_cert_title">A cable needs a certificate</string>
+    <string name="home_cable_cert_body">You chose CarPlay, which works only over Wi-Fi. Over a cable, Gearslip connects as Android Auto, and that needs a car certificate.</string>
     <string name="setup_page_permissions">Permissions</string>
     <string name="setup_page_audio">Audio</string>
     <string name="setup_page_settings">App settings</string>

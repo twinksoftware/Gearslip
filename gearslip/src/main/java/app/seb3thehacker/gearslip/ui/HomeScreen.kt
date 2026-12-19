@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.seb3thehacker.gearslip.BuildConfig
+import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.SessionStatus
 import app.seb3thehacker.gearslip.notify.TestMessage
 import app.seb3thehacker.gearslip.stats.WorkedPrompt
@@ -114,6 +115,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(16.dp))
                     StatusCard(status, onOpenCarGroup)
                     if (live) BluetoothMissingCard()
+                    CableNeedsCertCard(status, onOpenCarGroup)
                     if (live) BackgroundLocationCard()
                     BluetoothAddressCard()
                     VoiceDownloadCard()
@@ -264,6 +266,33 @@ private fun HomeHeader() {
 }
 
 /** Bluetooth audio is chosen, but the phone isn't connected to the car. See [BluetoothAudioCheck]. */
+/**
+ * CarPlay was chosen and no certificate is set up, but a car came over the cable. A cable is
+ * always Android Auto, which needs a certificate: say so and open the certificate settings.
+ */
+@Composable
+private fun CableNeedsCertCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit) {
+    val context = LocalContext.current
+    CarSettings.carSystem.collectAsStateWithLifecycle().value
+    val cable = status.route == SessionStatus.Route.ANDROID_AUTO_USB
+    if (!CarSettings.carPlay || !cable || remember(status) { CertProvider.hasAnyCert(context) }) return
+    val dark = gearslipDark()
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
+    Spacer(Modifier.height(16.dp))
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.home_cable_cert_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_cable_cert_body), style = MaterialTheme.typography.bodyMedium)
+            Button(
+                colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = container),
+                onClick = { onOpenCarGroup(CarGroup.CONNECTION) },
+                modifier = Modifier.padding(top = 4.dp),
+            ) { Text(stringResource(R.string.status_cert_button)) }
+        }
+    }
+}
+
 @Composable
 private fun BluetoothMissingCard() {
     val missing by BluetoothAudioCheck.missing.collectAsStateWithLifecycle()
@@ -479,10 +508,12 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {
             Spacer(Modifier.height(20.dp))
-            WirelessButton()
+            // CarPlay chosen in setup takes the wireless button over. Otherwise cars with only
+            // CarPlay get their own button, in debug builds until it's been tested in a car.
+            val system by CarSettings.carSystem.collectAsStateWithLifecycle()
+            if (CarSettings.carPlay) AppleCarButton(main = true) else WirelessButton()
             CableButton()
-            // Cars with only CarPlay: debug builds until it's been tested in a car.
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) AppleCarButton()
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system != app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) AppleCarButton()
         }
       }
     }
