@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -131,14 +132,30 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    // Permissions Android has stopped asking for: refused, with no reason left to show. Their Allow
+    // button opens the app's settings instead, the only place left to turn them on.
+    var blocked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val permissionAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) {
             Prefetch.warm(context, force = true)
             CarCalls.start(context)
         }
+        val activity = context as? Activity
+        blocked = blocked + result.filter { (permission, granted) ->
+            !granted && activity?.shouldShowRequestPermissionRationale(permission) == false
+        }.keys
         tick++
     }
-    val ask = { permissions: Array<String> -> permissionAsk.launch(permissions) }
+    val ask = { permissions: Array<String> ->
+        if (permissions.any { it in blocked && !allowed(context, it) }) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        } else {
+            permissionAsk.launch(permissions)
+        }
+        Unit
+    }
 
     var page by remember { mutableStateOf(lastPage) }
     fun go(to: Page) {
