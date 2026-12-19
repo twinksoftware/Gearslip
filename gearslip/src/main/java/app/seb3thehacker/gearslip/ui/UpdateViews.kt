@@ -165,7 +165,8 @@ private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
                 UpdateModeChoices()
-                if (BuildConfig.DEV_BUILD) {
+                // Before the first check the status line above already says this.
+                if (BuildConfig.DEV_BUILD && state != State.Idle) {
                     Text(
                         stringResource(R.string.update_debug_manual),
                         style = MaterialTheme.typography.bodySmall,
