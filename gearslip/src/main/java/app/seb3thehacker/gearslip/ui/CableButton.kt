@@ -52,7 +52,7 @@ internal fun CableButton() {
             onDismissRequest = { nothingPlugged = false },
             title = { Text(stringResource(R.string.cable_none_title)) },
             text = { Text(stringResource(R.string.cable_none_body)) },
-            confirmButton = { TextButton(onClick = { nothingPlugged = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { nothingPlugged = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 }
