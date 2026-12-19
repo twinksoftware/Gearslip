@@ -137,6 +137,12 @@ object WirelessLink {
             try {
                 startUp(app, device)
             } catch (e: Exception) {
+                // Stopped or replaced: what the interrupt broke isn't a failure to show, and the
+                // status now belongs to whatever came after.
+                if (worker !== Thread.currentThread()) {
+                    log.i("wireless start-up ended after it was stopped (${e.javaClass.simpleName})")
+                    return@Thread
+                }
                 log.e("wireless start-up failed", e)
                 SessionStatus.failed("Wireless start-up failed", "${e.javaClass.simpleName}: ${e.message}")
             }
@@ -443,10 +449,12 @@ object WirelessLink {
                 log.i("Bluetooth: $from connected to the Android Auto service")
             }
         } catch (e: IOException) {
-            knocker.join(500)
+            // stop() interrupts this thread before it closes the listener, so the join throws.
+            runCatching { knocker.join(500) }
             knocked.get()?.let { return it }
             done.set(true)
-            if (listener == null) return null // stopped
+            // stop() clears the worker before it closes the listener; listener is cleared only after.
+            if (listener == null || worker !== Thread.currentThread()) return null // stopped
             log.w("Bluetooth: no car connected within ${LISTEN_MS / 1000}s (${e.message})")
             SessionStatus.failed(
                 "Car didn't connect over Bluetooth",
