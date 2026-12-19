@@ -672,7 +672,10 @@ class GearslipActivity : ComponentActivity(), Projection {
      */
     private fun endedByCar(runner: GearslipRunner) {
         runOnUiThread {
-            if (this.runner === runner) closeAccessory("the car ended the session", goodbye = false, stopWireless = false)
+            if (this.runner !== runner) return@runOnUiThread
+            val wireless = wirelessSocket != null
+            closeAccessory("the car ended the session", goodbye = false, stopWireless = false)
+            if (wireless) app.seb3thehacker.gearslip.wireless.WirelessLink.sessionEnded(this)
         }
     }
 
