@@ -3,6 +3,8 @@ package app.seb3thehacker.gearslip
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** User-facing preferences. Read fresh on every session, so changes apply on the next connect. */
 object AppSettings {
@@ -65,8 +67,17 @@ object AppSettings {
     fun gearslipEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_GEARSLIP_ENABLED, true)
 
+    private val enabledFlow = MutableStateFlow<Boolean?>(null)
+
+    /** The same switch, for screens that show it: Home's cards follow a change made on Home. */
+    fun gearslipEnabledFlow(context: Context): StateFlow<Boolean?> {
+        if (enabledFlow.value == null) enabledFlow.value = gearslipEnabled(context)
+        return enabledFlow
+    }
+
     fun setGearslipEnabled(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_GEARSLIP_ENABLED, value).apply()
+        enabledFlow.value = value
         applyGearslipEnabled(context)
     }
 
