@@ -741,6 +741,10 @@ private fun AppRows() {
     }
 }
 
+/** The names that more than one app in [labels] goes by, in lower case, so the picker can tell them apart. */
+internal fun repeatedLabels(labels: List<String>): Set<String> =
+    labels.groupingBy { it.lowercase() }.eachCount().filterValues { it > 1 }.keys
+
 /**
  * Picks an installed app the car doesn't list, then whether it's music or messages (issue #84).
  * Music plays through Gearslip's player from the app's playback session; messages show from its
@@ -778,6 +782,7 @@ private fun AddCarAppDialog(
                 if (list == null) {
                     Text(stringResource(R.string.car_apps_finding))
                 } else {
+                    val repeated = remember(list) { repeatedLabels(list.map { it.second }) }
                     androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(list.size) { i ->
                             val (pkg, label, icon) = list[i]
@@ -787,7 +792,13 @@ private fun AddCarAppDialog(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 icon?.let { Image(it, contentDescription = null, Modifier.size(36.dp)) }
-                                Text(label, style = MaterialTheme.typography.bodyLarge)
+                                Column {
+                                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                                    // Several apps can share a name, such as a phone's three cameras.
+                                    if (label.lowercase() in repeated) {
+                                        Text(pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
                     }
