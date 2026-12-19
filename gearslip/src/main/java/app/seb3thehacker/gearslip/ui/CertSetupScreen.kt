@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -118,7 +119,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.certsetup_continue))
                 }
                 Spacer(Modifier.height(40.dp))
@@ -140,7 +141,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
                         Text(stringResource(R.string.cert_download))
                     }
@@ -154,7 +155,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                 }
 
                 is DownloadState.Loading -> {
-                    Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
                         DownloadingRow {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Text(stringResource(R.string.cert_downloading), style = MaterialTheme.typography.bodyLarge)
@@ -190,7 +191,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
 
             OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text(stringResource(R.string.cert_import)) }
             Text(
                 stringResource(R.string.certsetup_import_sub),
@@ -206,7 +207,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                     AppSettings.setSkippedCertSetup(context)
                     onDone()
                 },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text(stringResource(R.string.certsetup_skip))
             }

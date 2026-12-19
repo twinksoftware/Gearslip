@@ -7,7 +7,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
@@ -95,8 +98,11 @@ fun LogsScreen(onBack: () -> Unit) {
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                // Three buttons share the row: less padding at their sides leaves the labels room
+                // at large font sizes, and the row's intrinsic height keeps them one height.
+                val labelRoom = PaddingValues(horizontal = 8.dp)
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Button(
@@ -106,15 +112,18 @@ fun LogsScreen(onBack: () -> Unit) {
                                 shareLog(context, uri)
                             }
                         },
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp),
+                        contentPadding = labelRoom,
                     ) { Text(stringResource(R.string.share)) }
                     OutlinedButton(
                         onClick = { pastOpen = true },
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp),
+                        contentPadding = labelRoom,
                     ) { Text(stringResource(R.string.logs_earlier)) }
                     OutlinedButton(
                         onClick = { GearslipLog.clearLive() },
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp),
+                        contentPadding = labelRoom,
                     ) { Text(stringResource(R.string.clear)) }
                 }
             }

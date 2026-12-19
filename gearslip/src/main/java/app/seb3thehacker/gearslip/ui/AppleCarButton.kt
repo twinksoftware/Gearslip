@@ -14,7 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,7 +83,7 @@ internal fun AppleCarButton() {
                 else -> ask.launch(APPLE_PERMISSIONS)
             }
         },
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp),
     ) {
         Icon(Icons.Rounded.DirectionsCar, contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))

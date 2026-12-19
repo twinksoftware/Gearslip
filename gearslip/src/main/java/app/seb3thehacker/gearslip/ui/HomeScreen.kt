@@ -169,7 +169,7 @@ fun HomeScreen(
                 }
 
                 if (live) {
-                    Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(56.dp)) {
+                    Button(onClick = onDisconnect, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 56.dp)) {
                         Text(stringResource(R.string.home_disconnect))
                     }
                 }
@@ -453,7 +453,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             // Full width and the same height as the connect buttons under it, so the card's buttons line up.
             androidx.compose.material3.FilledTonalButton(
                 onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
         // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
@@ -463,7 +463,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.FilledTonalButton(
                 onClick = { onOpenCarGroup(CarGroup.CONNECTION) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.status_cert_button), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
         // The other way in: wireless, right under the cable's instructions.
