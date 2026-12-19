@@ -1,6 +1,8 @@
 package app.seb3thehacker.gearslip.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import android.content.Context
@@ -205,7 +207,13 @@ private fun AppRow(name: String, packageName: String, about: String?, onPage: ()
                 }
             }
         }
-        if (onGitHub != null) OutlinedButton(onClick = onGitHub) { Text(stringResource(R.string.github)) }
+        if (onGitHub != null) {
+            // Every row's button reads "GitHub"; TalkBack hears which app it opens.
+            val description = stringResource(R.string.recommended_github_for, name)
+            OutlinedButton(onClick = onGitHub, modifier = Modifier.semantics { contentDescription = description }) {
+                Text(stringResource(R.string.github))
+            }
+        }
     }
 }
 

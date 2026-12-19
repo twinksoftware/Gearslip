@@ -1212,6 +1212,7 @@
     <string name="loading">Loading…</string>
     <string name="logs_none">No earlier logs yet. Each time Gearslip starts, it begins a new one.</string>
     <string name="github">GitHub</string>
+    <string name="recommended_github_for">Open %1$s on GitHub</string>
     <string name="guide_navigate">Navigate</string>
     <string name="update_mode_off">Check only when I ask</string>
     <string name="update_mode_off_sub">Use Check now below.</string>
