@@ -987,4 +987,15 @@
     <string name="setup_page_cert">Zertifikat</string>
     <string name="setup_page_permissions">Berechtigungen</string>
     <string name="setup_page_audio">Audio</string>
+    <string name="apple_address_body">Einmalig per Karte spenden</string>
+    <string name="screen_share_hint">Ihr Telefon fragt, was Sie teilen möchten. Wählen Sie Gesamter Bildschirm.</string>
+    <string name="status_route_android_auto_usb">Android Auto über USB</string>
+    <string name="status_route_android_auto_wifi">Android Auto über USB</string>
+    <string name="status_route_carplay_wifi">CarPlay über WLAN</string>
+    <string name="setup_page_settings">App-Einstellungen</string>
+    <string name="setup_skip">Überspringen</string>
+    <string name="setup_group_sound">Sound im Auto</string>
+    <string name="setup_group_voice">Sprachkommandos</string>
+    <string name="setup_updates_body">Gearslip kann GitHub auf neue Versionen überprüfen. Wählen Sie, was es tut, wenn ein Update herauskommt.</string>
+    <string name="setup_update_off_sub">Überprüfen Sie jederzeit unter Einstellungen, Updates.</string>
 </resources>
