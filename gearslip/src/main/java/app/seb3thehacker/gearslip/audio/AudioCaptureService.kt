@@ -34,7 +34,7 @@ class AudioCaptureService : Service() {
 
     @Volatile private var reading = false
     private var projection: MediaProjection? = null
-    private var thread: Thread? = null
+    @Volatile private var thread: Thread? = null
     private var mutedPhone = false
 
     /**
@@ -99,6 +99,10 @@ class AudioCaptureService : Service() {
             startForeground(NOTIFICATION_ID, notification(), projectionOnly)
         }
         ScreenShareGuard.lift(this)
+        // The car asked again while this service was still up, as after a capture that failed:
+        // end the old capture first. Redeeming the new token makes Android stop the old one, and
+        // the old capture's thread or callback would otherwise take the new one down with it.
+        endCapture()
         projection = try {
             getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
         } catch (t: Throwable) {
@@ -114,14 +118,15 @@ class AudioCaptureService : Service() {
         token.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 GearslipLog.w("audio: projection stopped")
-                stopSelf()
+                // Only the token in use ends the service; an older one stops when it's replaced.
+                if (projection === token) stopSelf()
             }
         }, null)
-        beginCapture(token)
+        beginCapture(token, startId)
         return START_NOT_STICKY
     }
 
-    private fun beginCapture(token: MediaProjection) {
+    private fun beginCapture(token: MediaProjection, startId: Int) {
         val rate = CarAudio.sampleRate
         val channels = CarAudio.channels
         val record = try {
@@ -153,7 +158,7 @@ class AudioCaptureService : Service() {
         }
 
         reading = true
-        thread = Thread({
+        val worker = Thread({
             // A busy phone (a map app drawing, the video encoder) would otherwise starve this
             // loop, and the car hears every late read as a skip.
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -215,10 +220,38 @@ class AudioCaptureService : Service() {
             } finally {
                 runCatching { record.stop() }
                 record.release()
+                // A newer capture has taken over: the speaker and the car's stream are its now.
+                if (thread === Thread.currentThread()) {
+                    unmutePhone()
+                    CarAudio.captureStopped()
+                    // Ended on its own, not by a stop: nothing else would end the service, and it
+                    // would stay in the foreground with the screen still shared and no sound.
+                    if (reading) {
+                        reading = false
+                        stopSelf(startId)
+                    }
+                }
+            }
+        }, "gearslip-audio").apply { isDaemon = true }
+        thread = worker
+        worker.start()
+    }
+
+    /** Stops the capture thread and the projection, for a new consent to take their place. */
+    private fun endCapture() {
+        thread?.let { old ->
+            reading = false
+            runCatching { old.join(500) }
+            thread = null
+            // Still stuck in a read: it will skip its own clean-up, so do it here.
+            if (old.isAlive) {
                 unmutePhone()
                 CarAudio.captureStopped()
             }
-        }, "gearslip-audio").apply { isDaemon = true; start() }
+        }
+        val token = projection
+        projection = null
+        runCatching { token?.stop() }
     }
 
     override fun onDestroy() {
