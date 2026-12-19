@@ -67,6 +67,7 @@ import app.seb3thehacker.gearslip.car.NavBarMode
 import app.seb3thehacker.gearslip.car.NightMode
 import app.seb3thehacker.gearslip.car.Units
 import app.seb3thehacker.gearslip.car.TouchScale
+import app.seb3thehacker.gearslip.car.VideoBitrate
 import app.seb3thehacker.gearslip.car.VideoQuality
 import app.seb3thehacker.gearslip.car.theme.GsThemes
 import androidx.compose.material.icons.filled.Info
@@ -163,6 +164,12 @@ private fun videoQualityChoices() = listOf(
     VideoQuality.LIGHT to stringResource(R.string.choice_video_light),
     VideoQuality.STANDARD to stringResource(R.string.choice_video_standard),
     VideoQuality.HIGH to stringResource(R.string.choice_video_high),
+)
+@Composable
+private fun videoBitrateChoices() = listOf(
+    VideoBitrate.AUTO to stringResource(R.string.choice_bitrate_auto),
+    VideoBitrate.HIGHER to stringResource(R.string.choice_bitrate_higher),
+    VideoBitrate.HIGHEST to stringResource(R.string.choice_bitrate_highest),
 )
 @Composable
 private fun touchChoices() = listOf(
@@ -513,6 +520,7 @@ val appColors by CarSettings.appColors.collectAsState()
     val adaptiveVideo by CarSettings.adaptiveVideoEnabled.collectAsState()
     val clusterVideo by CarSettings.clusterVideoEnabled.collectAsState()
     val videoQuality by CarSettings.videoQuality.collectAsState()
+    val videoBitrate by CarSettings.videoBitrate.collectAsState()
     val touchScale by CarSettings.touchScale.collectAsState()
     val speechServer by CarSettings.speechServer.collectAsState()
     val aiServer by CarSettings.aiServer.collectAsState()
@@ -557,6 +565,8 @@ val appColors by CarSettings.appColors.collectAsState()
             Choice(stringResource(R.string.car_units), unitChoices(), units, CarSettings::setUnits)
             SettingsDivider()
             Choice(stringResource(R.string.car_video_quality), videoQualityChoices(), videoQuality, CarSettings::setVideoQuality, note = stringResource(R.string.car_video_quality_note))
+            SettingsDivider()
+            Choice(stringResource(R.string.car_video_bitrate), videoBitrateChoices(), videoBitrate, CarSettings::setVideoBitrate, note = stringResource(R.string.car_video_bitrate_note))
             SettingsDivider()
             Choice(stringResource(R.string.car_touch_scale), touchChoices(), touchScale, CarSettings::setTouchScale, note = stringResource(R.string.car_touch_scale_note))
             SettingsDivider()
@@ -915,6 +925,8 @@ internal fun CarAudioSection() {
         }
         // Shizuku chosen: what it still needs, right under it.
         if (route == CarSettings.AudioRoute.SHIZUKU) {
+            val only by CarSettings.shizukuOnly.collectAsState()
+            Toggle(stringResource(R.string.audio_shizuku_only), only, CarSettings::setShizukuOnly, note = stringResource(R.string.audio_shizuku_only_note))
             if (shizuku == app.seb3thehacker.gearslip.shizuku.ShizukuSetup.State.MISSING) {
                 Text(
                     stringResource(R.string.audio_shizuku_missing),

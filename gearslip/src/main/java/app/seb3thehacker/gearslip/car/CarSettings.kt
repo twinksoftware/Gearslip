@@ -52,6 +52,14 @@ enum class PreviewSize { LAST_CAR, FILL, CUSTOM }
 enum class VideoQuality(val maxShortSide: Int) { LIGHT(720), STANDARD(1080), HIGH(2160) }
 
 /**
+ * How much of the picture's data budget the car gets, on top of the quality above. [AUTO] is the
+ * usual rate; [HIGHER] and [HIGHEST] raise it by half and by double, for a dark or AMOLED map that
+ * shows blocks. The encoder's own limit still applies, and a Wi-Fi link that can't keep up still
+ * makes the rate back off.
+ */
+enum class VideoBitrate(val share: Float) { AUTO(1f), HIGHER(1.5f), HIGHEST(2f) }
+
+/**
  * How the car's taps map onto the screen. [AUTO] sends them as the car reports them, the way the
  * 2018 Uconnect needs, until one lands outside the picture, which shows the car is reporting in
  * its touch panel's own size; from then on they're scaled. [AS_SENT] and [SCALED] fix the choice.
@@ -111,6 +119,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_PREVIEW_SIZE = "preview_size"
     private const val KEY_PREVIEW_CUSTOM = "preview_custom_size"
     private const val KEY_VIDEO_QUALITY = "car_video_quality"
+    private const val KEY_VIDEO_BITRATE = "car_video_bitrate"
+    private const val KEY_SHIZUKU_ONLY = "car_shizuku_only"
     private const val KEY_TOUCH_SCALE = "car_touch_scale"
     private const val KEY_SPEECH_SERVER = "speech_server_url"
     private const val KEY_SPEECH_SERVER_MODEL = "speech_server_model"
@@ -213,6 +223,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     val videoQuality: StateFlow<VideoQuality> = videoQualityFlow
     val touchScale: StateFlow<TouchScale> = touchScaleFlow
 
+    private val videoBitrateFlow = MutableStateFlow(VideoBitrate.AUTO)
+
+    /** Takes effect the next time the car connects, like [videoQuality]. */
+    val videoBitrate: StateFlow<VideoBitrate> = videoBitrateFlow
+
+    fun setVideoBitrate(bitrate: VideoBitrate) {
+        videoBitrateFlow.value = bitrate
+        AppSettings.putString(app, KEY_VIDEO_BITRATE, bitrate.name)
+    }
+
     fun setVideoQuality(quality: VideoQuality) {
         videoQualityFlow.value = quality
         AppSettings.putString(app, KEY_VIDEO_QUALITY, quality.name)
@@ -275,6 +295,19 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
      * Spotify, still reach the car.
      */
     val shizukuAudio: StateFlow<Boolean> = shizukuAudioFlow
+
+    private val shizukuOnlyFlow = MutableStateFlow(false)
+
+    /**
+     * With Shizuku chosen, stay silent rather than fall back to sharing the screen when Shizuku
+     * isn't ready or can't record. Without it, the screen-share prompt comes up instead.
+     */
+    val shizukuOnly: StateFlow<Boolean> = shizukuOnlyFlow
+
+    fun setShizukuOnly(on: Boolean) {
+        shizukuOnlyFlow.value = on
+        AppSettings.putString(app, KEY_SHIZUKU_ONLY, on.toString())
+    }
 
     fun setShizukuAudio(on: Boolean) {
         shizukuAudioFlow.value = on
@@ -659,6 +692,10 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         videoQualityFlow.value = runCatching {
             VideoQuality.valueOf(AppSettings.getString(app, KEY_VIDEO_QUALITY, VideoQuality.STANDARD.name))
         }.getOrDefault(VideoQuality.STANDARD)
+        videoBitrateFlow.value = runCatching {
+            VideoBitrate.valueOf(AppSettings.getString(app, KEY_VIDEO_BITRATE, VideoBitrate.AUTO.name))
+        }.getOrDefault(VideoBitrate.AUTO)
+        shizukuOnlyFlow.value = AppSettings.getString(app, KEY_SHIZUKU_ONLY, "false") == "true"
         touchScaleFlow.value = runCatching {
             TouchScale.valueOf(AppSettings.getString(app, KEY_TOUCH_SCALE, TouchScale.AUTO.name))
         }.getOrDefault(TouchScale.AUTO)

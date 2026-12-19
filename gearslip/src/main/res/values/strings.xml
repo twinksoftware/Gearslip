@@ -244,6 +244,13 @@
     <string name="car_video_quality_note">Light is easier on a phone that runs hot or closes apps. Applies on the next connection.</string>
     <string name="choice_video_light">Light (720p)</string>
     <string name="choice_video_standard">Standard (up to 1080p)</string>
+    <string name="car_video_bitrate">Video detail</string>
+    <string name="car_video_bitrate_note">More data per picture keeps dark maps from looking blocky. Over Wi-Fi a higher setting can make the picture stall, and it backs off by itself if the link falls behind. Takes effect at the next connection.</string>
+    <string name="choice_bitrate_auto">Automatic</string>
+    <string name="choice_bitrate_higher">Higher</string>
+    <string name="choice_bitrate_highest">Highest</string>
+    <string name="audio_shizuku_only">Shizuku only</string>
+    <string name="audio_shizuku_only_note">If Shizuku isn\'t ready, stay silent instead of asking to share the screen. The log says why.</string>
     <string name="choice_video_high">High (largest, 60 fps)</string>
     <string name="car_touch_scale">Touch</string>
     <string name="car_touch_scale_note">Change this if taps land in the wrong place, or only reach part of the screen.</string>

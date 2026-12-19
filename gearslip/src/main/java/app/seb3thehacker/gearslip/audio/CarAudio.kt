@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.audio
 
 import app.seb3thehacker.gearslip.GearslipLog
+import app.seb3thehacker.gearslip.car.CarSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,10 +122,28 @@ object CarAudio {
         // Shizuku, when the driver chose it, records without a dialog.
         val context = appContext
         if (context != null && ShellAudio.available(context)) {
-            ShellAudio.start(context, onFailed = ::askForConsent)
+            ShellAudio.start(context, onFailed = ::shizukuFailed)
             return
         }
+        if (CarSettings.shizukuAudio.value) {
+            GearslipLog.w("audio: Shizuku is chosen but isn't ready (${app.seb3thehacker.gearslip.shizuku.ShizukuSetup.state.value})")
+            if (CarSettings.shizukuOnly.value) {
+                GearslipLog.w("audio: Shizuku only is on - no sound until Shizuku is ready")
+                _capture.value = Capture.DENIED
+                return
+            }
+            GearslipLog.i("audio: asking to share the screen's sound instead")
+        }
         askForConsent()
+    }
+
+    private fun shizukuFailed() {
+        if (CarSettings.shizukuOnly.value) {
+            GearslipLog.w("audio: Shizuku only is on - no sound, not asking to share the screen")
+            _capture.value = Capture.DENIED
+        } else {
+            askForConsent()
+        }
     }
 
     private fun askForConsent() {
