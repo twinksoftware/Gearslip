@@ -1188,6 +1188,7 @@
     <string name="setup_page_audio">Audio</string>
     <string name="setup_page_settings">App settings</string>
     <string name="setup_skip">Skip</string>
+    <string name="setup_usage_no">No thanks</string>
     <string name="setup_group_sound">Sound in the car</string>
     <string name="setup_group_voice">Voice commands</string>
     <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
