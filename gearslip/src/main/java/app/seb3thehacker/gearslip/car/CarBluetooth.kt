@@ -55,6 +55,8 @@ object CarBluetooth {
 
     private val log = GearslipLog.tagged("bluetooth")
     private val main = Handler(Looper.getMainLooper())
+    /** Tags the timers one pairing sets, so a session's end clears them before the next one pairs. */
+    private val pairTimers = Any()
     private var appContext: Context? = null
 
     /** This session's car: its channel, how to open and write to it, and who hears its answers. */
@@ -237,6 +239,7 @@ object CarBluetooth {
         car = null
         pairing = false
         announcing = false
+        main.removeCallbacksAndMessages(pairTimers)
         main.post {
             stopWatching()
             _prompt.value = Prompt.NONE
@@ -247,16 +250,17 @@ object CarBluetooth {
     fun pair() {
         val c = car ?: return
         val device = device() ?: return
+        main.removeCallbacksAndMessages(pairTimers)
         pairing = true
         _prompt.value = Prompt.PAIRING
         watchBonding(device)
         c.open()
         log.i("-> ChannelOpenRequest on channel ${c.service.serviceId}")
         // If the car never answers on its channel, pair from the phone anyway.
-        main.postDelayed({ startBond("the car didn't answer the pairing request") }, CAR_REPLY_WAIT_MS)
+        main.postDelayed({ startBond("the car didn't answer the pairing request") }, pairTimers, CAR_REPLY_WAIT_MS)
         main.postDelayed({
             if (pairing) finish(R.string.bt_pair_unfinished)
-        }, GIVE_UP_MS)
+        }, pairTimers, GIVE_UP_MS)
     }
 
     /** The driver tapped Not now: this car isn't asked about again. */
@@ -303,7 +307,7 @@ object CarBluetooth {
                 c.answered()
                 if (!pairing) return
                 // Some cars start pairing themselves once they answer; give them a moment first.
-                main.postDelayed({ startBond("the car answered") }, CAR_BOND_WAIT_MS)
+                main.postDelayed({ startBond("the car answered") }, pairTimers, CAR_BOND_WAIT_MS)
             }
             // Carries the pairing code. Android shows it to the driver, so it stays out of the log.
             MSG_AUTHENTICATION_DATA -> log.i("<- AuthenticationData (${body.size} bytes)")
