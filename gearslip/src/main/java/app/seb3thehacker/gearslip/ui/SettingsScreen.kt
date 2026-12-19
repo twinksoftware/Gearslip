@@ -391,7 +391,7 @@ internal fun DebugSection() {
         val pretend by app.seb3thehacker.gearslip.car.DrivingState.pretendMoving.collectAsState()
         SettingsRow(
             "Pretend the car is moving",
-            Modifier.clickable { app.seb3thehacker.gearslip.car.DrivingState.setPretendMoving(!pretend) },
+            Modifier.toggleable(pretend, role = Role.Switch) { app.seb3thehacker.gearslip.car.DrivingState.setPretendMoving(it) },
             subtitle = "Turns the driving lock on at a desk",
             trailing = { Switch(checked = pretend, onCheckedChange = null) },
         )
@@ -399,7 +399,7 @@ internal fun DebugSection() {
         val badge by CarSettings.debugBadge.collectAsState()
         SettingsRow(
             "Debug badge on the car screen",
-            Modifier.clickable { CarSettings.setDebugBadge(!badge) },
+            Modifier.toggleable(badge, role = Role.Switch) { CarSettings.setDebugBadge(it) },
             subtitle = "Turn it off for screenshots",
             trailing = { Switch(checked = badge, onCheckedChange = null) },
         )

@@ -854,7 +854,7 @@ private fun <T> Choice(title: String, choices: List<Pair<T, String>>, selected: 
 private fun Toggle(title: String, on: Boolean, onChange: (Boolean) -> Unit, note: String? = null) {
     SettingsRow(
         title,
-        Modifier.clickable { onChange(!on) },
+        Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange),
         subtitle = note,
         trailing = { Switch(checked = on, onCheckedChange = null) },
     )
