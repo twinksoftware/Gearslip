@@ -342,7 +342,7 @@
     <string name="help_aa_off">Turn off Android Auto.</string>
     <string name="help_aa_off_detail">Disable or uninstall the Android Auto app, so the car talks to Gearslip instead.</string>
     <string name="help_cert">Load a certificate.</string>
-    <string name="help_cert_detail">In Settings, download the aasdk certificate, which most cars accept. If your car rejects it, import your own instead.</string>
+    <string name="help_cert_detail">Under Connection on the home screen, download the aasdk certificate, which most cars accept. If your car rejects it, import your own instead.</string>
     <string name="help_mic">Allow the microphone.</string>
     <string name="help_mic_detail">Android won\'t let an app pass music to the car without it. Gearslip listens only when you tap the mic or press the talk button on your wheel.</string>
     <string name="help_plug_in">Plug in, or connect wirelessly.</string>
@@ -1028,7 +1028,7 @@
     </plurals>
 
     <!--  -->
-    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under General, then Certificate.</string>
+    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under Connection on the home screen.</string>
 
     <!--  -->
     <string name="cert_downloaded_footer">Car won\'t connect? Some cars from around 2020 on reject the aasdk certificate, so import your own instead. Changes take effect on the next connection.</string>
@@ -1174,7 +1174,7 @@
     <string name="setup_location_action">Allow location</string>
     <string name="setup_allowed">Allowed.</string>
     <string name="setup_done">Done.</string>
-    <string name="setup_answered">Answered. Change it any time under General.</string>
+    <string name="setup_answered">Answered. Change it any time under Usage notes on the home screen.</string>
     <string name="setup_ready">You\'re ready to connect.</string>
     <string name="setup_finish_later">Finish later</string>
     <plurals name="setup_steps_left">
@@ -1191,7 +1191,7 @@
     <string name="setup_group_sound">Sound in the car</string>
     <string name="setup_group_voice">Voice commands</string>
     <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
-    <string name="setup_update_off_sub">Check any time under Settings, Updates.</string>
+    <string name="setup_update_off_sub">Check any time under Updates on the home screen.</string>
     <!-- Setup's first page, under the safety note -->
     <string name="setup_disclaimer">Gearslip comes as is, with no warranty of any kind. You use it at your own risk. Twink Software LLC is not liable for any crash, injury, damage, fine or other loss that comes from using it.</string>
     <!-- Favourites at the top of the car's Phone app -->
