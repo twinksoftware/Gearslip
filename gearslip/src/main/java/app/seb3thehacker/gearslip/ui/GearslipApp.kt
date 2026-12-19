@@ -126,6 +126,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
                     onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
                     onDisconnect = onDisconnect,
+                    onReplaySetup = { screen = Screen.SETUP_GUIDE },
                     onOpenCarGroup = {
                         if (it == CarGroup.PLACES) {
                             screen = Screen.SAVED_PLACES

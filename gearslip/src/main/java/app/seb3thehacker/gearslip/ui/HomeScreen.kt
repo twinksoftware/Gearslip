@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -83,6 +84,7 @@ fun HomeScreen(
     onOpenLogs: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
+    onReplaySetup: () -> Unit = {},
 ) {
     val status by SessionStatus.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -162,6 +164,14 @@ fun HomeScreen(
                             Modifier.clickable(onClick = onOpenLogs),
                             subtitle = stringResource(R.string.home_logs_sub),
                             icon = Icons.AutoMirrored.Filled.List,
+                            trailing = { Arrow() },
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            stringResource(R.string.settings_replay),
+                            Modifier.clickable(onClick = onReplaySetup),
+                            subtitle = stringResource(R.string.settings_replay_sub),
+                            icon = Icons.Filled.Refresh,
                             trailing = { Arrow() },
                         )
                     }
