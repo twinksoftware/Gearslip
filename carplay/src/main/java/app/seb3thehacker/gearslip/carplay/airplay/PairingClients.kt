@@ -29,7 +29,7 @@ class PairSetupClient(
 ) {
     /** 完成后接收端已保存我们的长期公钥；返回接收端静态身份（来自 M6，可选用）。 */
     fun run(): ReceiverIdentity? {
-        // M1: 请求 SRP 参数（Method=None + State=1，对照 catplay PairSetup::start）
+        // M1: 请求 SRP 参数（Method=None + State=1，对照参考实现）
         val m2 =
             Tlv8.decode(
                 transport.exchange(

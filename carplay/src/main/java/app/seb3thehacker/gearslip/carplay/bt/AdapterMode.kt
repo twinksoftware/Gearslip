@@ -6,7 +6,7 @@ package app.seb3thehacker.gearslip.carplay.bt
  *
  * These boxes behave differently from the head units the rest of the app was tuned on
  * (Audi MIB3, BMW, DiPlay), per a working reference sender
- * (unapple-phone, field-tested against a smartBox-136F / Sony XAV-AX8100 identity):
+ * (field-tested against a smartBox-136F / Sony XAV-AX8100 identity):
  *  - The box is the RFCOMM **client**: it dials the phone's `...decacafe` service. It offers
  *    no `...decacaff` service of its own, so the outbound client must stay off (and must not
  *    disconnect the box's other profiles).

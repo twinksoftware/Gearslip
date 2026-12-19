@@ -31,7 +31,7 @@ class VideoSender(
     private val host: String,
     private val dataPort: Int,
     /**
-     * 帧加密方式（catplay `ScreenFrameCodec` 三种形态）：
+     * 帧加密方式（参考实现三种形态）：
      *  - ChaCha：已配对（pair-verify 派生流密钥）
      *  - AesCtr：未配对会话（`et=NONE`，AES-128-CTR + 全零会话密钥）
      */
@@ -47,7 +47,7 @@ class VideoSender(
     /**
      * 屏幕流内 keepAlive 帧是否携带统计体（车机 /info 的 `keepAliveSendStatsAsBody`）。
      * 奥迪 MMI 3315 声明 true → opcode=5 + bplist 统计体；否则 opcode=2 空帧。
-     * 真 iPhone/catplay 在视频持续推流时**仍然每秒发一次**——它不是视频流量的备份，
+     * 真 iPhone/参考实现在视频持续推流时**仍然每秒发一次**——它不是视频流量的备份，
      * 而是接收端屏幕上独立的存活信号（2026-10-19 奥迪 3315 两轮实测：缺它时
      * RECORD 后 10.2s 整轮被 reset，视频/feedback/事件通道全都健康）。
      */
@@ -85,7 +85,7 @@ class VideoSender(
     /** 上一次屏幕流 keepAlive 的时刻（uptimeMillis；0 = 尚未发过）。 */
     private var lastKeepAliveAt = 0L
 
-    /** 两次 keepAlive 之间的帧数/字节数（统计体用，catplay ScreenSenderStats 同义）。 */
+    /** 两次 keepAlive 之间的帧数/字节数（统计体用，参考实现同义）。 */
     private var framesSinceKeepAlive = 0
     private var bytesSinceKeepAlive = 0L
     private var keepAliveCount = 0L
@@ -104,7 +104,7 @@ class VideoSender(
      *
      * 车机看门狗（2026-10-17 奥迪实测）：屏幕流 SETUP 之后 ~2s 内数据端口必须连上，
      * 否则直接 reset 控制通道拆掉整轮会话。音频 SETUP 本身要 ~2.1s，若排在它后面，
-     * 端口连接必然迟到——所以协商音频前先调本方法。catplay 亦然（视频 SETUP 后立即
+     * 端口连接必然迟到——所以协商音频前先调本方法。参考实现亦然（视频 SETUP 后立即
      * finish_tx 连流，再协商音频）。
      */
     fun openDataPort(): Boolean {
@@ -320,13 +320,13 @@ class VideoSender(
     }
 
     /**
-     * 屏幕流 keepAlive 帧（catplay `ScreenTransmitSession::create_keep_alive`，1s 间隔）。
+     * 屏幕流 keepAlive 帧（参考实现，1s 间隔）。
      *
      * 与 UDP keepAlive / RTSP feedback 是三条相互独立的存活信号；接收端（奥迪 3315）
      * 只看视频帧不够——缺这条时 RECORD 后约 10s 会 reset 整轮会话（2026-10-19 两轮
-     * 实测）。帧是**明文**的（catplay 仅对 opcode=VideoFrame 加密），因此不消耗 ChaCha
+     * 实测）。帧是**明文**的（参考实现仅对 opcode=VideoFrame 加密），因此不消耗 ChaCha
      * 帧计数；带统计体时 opcode=5，并把 body 长度写进头部 params[14] 的后 4 字节
-     * （f32 LE），与 catplay 逐字节一致。
+     * （f32 LE），与参考实现逐字节一致。
      */
     private fun maybeSendKeepAlive(output: java.io.OutputStream) {
         if (!running.get()) return
@@ -384,11 +384,11 @@ class VideoSender(
         avcc.write(pps.size and 0xFF)
         avcc.write(pps)
         val body = avcc.toByteArray()
-        // 头部必须与 catplay `ScreenFrame::config` 一致，否则部分车机（Audi/DELPHI 实测：
+        // 头部必须与参考实现一致，否则部分车机（Audi/DELPHI 实测：
         // 连接与触摸都正常、车机屏全黑）会把后续加密帧按明文 NAL 解析 → 解码失败：
-        //  - small_param[1] |= ScreenFlag::Encrypted(0x04)：声明「视频帧是加密的」
+        //  - 头部偏移 6 置 Encrypted(0x04)：声明「视频帧是加密的」
         //  - params[1] = (width, height) 两个 f32 LE：车机据此建立解码器画布
-        //  - params[0] 归零（catplay 的 config 不带 PTS；只有 VideoFrame 才写 params[0]）
+        //  - params[0] 归零（参考实现的 config 不带 PTS；只有 VideoFrame 才写 params[0]）
         // 旧实现三项都没写——DiPlay/WinPlay 只读 body、不校验头，所以测试台一直正常，
         // 真车（Audi 4851）却黑屏（2026-10-19 用户日志）。
         val header = buildVideoConfigHeader(body.size, width, height)
@@ -457,7 +457,7 @@ class VideoSender(
         }
         val plain = packed.toByteArray()
 
-        // 加密方式按会话的 et 选择（catplay ScreenFrameCodec）：
+        // 加密方式按会话的 et 选择（参考实现）：
         //  - ChaCha：header 作 AAD，body 长度含 16B tag；
         //  - AES-128-CTR：无 tag、不改长度，密钥流跨帧连续。
         // keepAlive/config 帧在两种模式下都不加密。头只能构造一次——ChaCha 的 AAD
@@ -571,7 +571,7 @@ class VideoSender(
         private const val TAG_SIZE = 16
 
         /**
-         * 头部位标志（catplay `ScreenFlag`）：写进 `small_param[1]`（头部偏移 6）。
+         * 头部位标志（参考实现）：写进头部偏移 6。
          * `Encrypted = 1<<2`：视频帧是 ChaCha 密封的；VideoConfig 里必须声明，
          * 否则车机按明文 NAL 解析 → 解码失败黑屏（会话与触摸仍正常）。
          */
@@ -580,7 +580,7 @@ class VideoSender(
         /** VideoConfig 头部 `params[1]` 的偏移：8 + 1×8，两个 f32 LE = 宽、高。 */
         private const val CONFIG_WIDTH_HEIGHT_OFFSET = 16
 
-        /** 屏幕流 keepAlive 间隔（catplay `DEFAULT_KEEP_ALIVE` = 1s）。 */
+        /** 屏幕流 keepAlive 间隔（参考实现 = 1s）。 */
         private const val KEEPALIVE_INTERVAL_MS = 1_000L
 
         /**
@@ -597,7 +597,7 @@ class VideoSender(
         ): ByteArray {
             val body =
                 if (withStats) {
-                    // 字段名对照 catplay ScreenSenderStats（serde camelCase）
+                    // 字段名对照参考实现（camelCase）
                     BinaryPlist.encode(
                         linkedMapOf(
                             "txUsageAvg" to bytesPerSecond,
@@ -626,8 +626,8 @@ class VideoSender(
         }
 
         /**
-         * VideoConfig 帧头（catplay `ScreenFrame::config` 逐字节对齐）：
-         *  - `small_param[1]`（偏移 6）置 Encrypted(0x04) —— 声明后续视频帧是密封的
+         * VideoConfig 帧头（参考实现逐字节对齐）：
+         *  - 头部偏移 6 置 Encrypted(0x04) —— 声明后续视频帧是密封的
          *  - `params[1]`（偏移 16）= 宽、高两个 f32 LE —— 车机据此建解码器画布
          *  - `params[0]`（偏移 8..16）保持 0 —— config 不带 PTS
          *

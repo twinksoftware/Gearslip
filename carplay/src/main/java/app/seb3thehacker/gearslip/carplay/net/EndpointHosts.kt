@@ -8,7 +8,7 @@ package app.seb3thehacker.gearslip.carplay.net
  * 丢掉，然后退到 `网关:7000` 兜底；而 4xxx 固件车机的网关/端口未必是
  * `10.174.189.1:7000`，于是永远连不上（2026-10-19 用户反馈的 4851 即此类）。
  *
- * 排序策略（真 iPhone / catplay 也是直接使用 Bonjour 给的地址）：
+ * 排序策略（真 iPhone / 参考实现也是直接使用 Bonjour 给的地址）：
  *  1. IPv4 —— 安卓上最稳；
  *  2. 全局 IPv6；
  *  3. 链路本地 IPv6（必须带 scope 才能用，保留原样由调用方补 `%iface`）。
@@ -92,7 +92,7 @@ object EndpointHosts {
     /**
      * Picks the wireless-adapter AirPlay host. The smartBox Wi-Fi is router-less (DHCP server
      * 192.168.1.101, no default route) and its SRV target is the malformed `(none).local.`
-     * (unapple-phone NEXT_STEPS "Local smartBox field result"), so mDNS may yield no address and
+     * (seen in a smartBox field test), so mDNS may yield no address and
      * the gateway is usually null. Order: mDNS address → DHCP server → ctrl invite peer → gateway.
      * Each candidate must be a real IP literal (not a host name like `(none)`, unspecified or loopback).
      */

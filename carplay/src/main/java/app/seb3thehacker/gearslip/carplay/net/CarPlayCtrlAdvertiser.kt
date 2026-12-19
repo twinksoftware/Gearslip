@@ -33,7 +33,7 @@ class CarPlayCtrlAdvertiser(
         /**
          * 发送端在 ctrl TXT 里自报的版本。
          *
-         * **必须保持 950.7.1**：2026-10-19 奥迪 MMI 3315 实车对照定谳——改成 catplay 的
+         * **必须保持 950.7.1**：2026-10-19 奥迪 MMI 3315 实车对照定谳——改成参考实现的
          * 566.25.21（发送端 SDK 版本）后，车机**连 ctrl-int 探测都不再发**、0x4301 永不到达；
          * 用 950.7.1 时同一台车 0.65 秒内就下发 0x4301。车机在 WiFi 上只看得到这个 TXT，
          * 它显然是按「接收端/系统广播常见版本」来判断对方形态的。
@@ -59,7 +59,7 @@ class CarPlayCtrlAdvertiser(
         /**
          * Reply to one ctrl request. Non-adapter: the Audi-verified `Connection: close` 200, unchanged.
          * Adapter mode, `/ctrl-int/`: keep-alive 200 echoing the request's protocol token and CSeq, as the
-         * reference responder the smartBox accepted (unapple-phone `carplay_ctrl::connect_response`).
+         * reference responder the smartBox accepted.
          */
         internal fun ctrlResponse(
             head: String,
@@ -106,7 +106,7 @@ class CarPlayCtrlAdvertiser(
     /**
      * 车机 ctrl 邀请计数（每次 `GET /ctrl-int/1/connect` 加一）。
      *
-     * catplay 发送端的连接触发点就是这条邀请：它代表「车机已发现我们、并打开了
+     * 参考实现发送端的连接触发点就是这条邀请：它代表「车机已发现我们、并打开了
      * AirPlay 窗口」，收到后立即连 AirPlay，不做固定 sleep。主控据此替代
      * 原先「交接端点后睡 1.6s」的时序猜测。
      */
@@ -194,7 +194,7 @@ class CarPlayCtrlAdvertiser(
         }
         if (registered) {
             log("$TAG: re-registering mDNS advert (${registeredSsid ?: "?"}${if (force) ", post-bind timing fix" else " → $ssid"})")
-            // 只注销服务、**保留监听端口**：Android NSD 没有 catplay/JmDNS 的
+            // 只注销服务、**保留监听端口**：Android NSD 没有参考实现/JmDNS 的
             // reannounce()，重发公告只能注销+重注册；若同时换端口，车机按缓存端口
             // 探测就会连到已关闭的 socket（xcertplay 车机侧每会话 7 次 ×1.5s 探测，
             // 中途换端口整轮作废）。2026-10-22 奥迪日志里端口在 6 次重注册中一路跳
@@ -250,7 +250,7 @@ class CarPlayCtrlAdvertiser(
                     serviceName = SERVICE_NAME
                     serviceType = SERVICE_TYPE
                     setPort(socket.localPort)
-                    // TXT id = 本机真实蓝牙 MAC（catplay CarPlayInviter 实证：车机按此
+                    // TXT id = 本机真实蓝牙 MAC（参考实现实证：车机按此
                     // 匹配待邀请的手机，占位值会导致车机永远不邀请 → 0x4301 永不到达）。
                     setAttribute("id", mac)
                     setAttribute("srcvers", SENDER_SRCVERS)
@@ -337,7 +337,7 @@ class CarPlayCtrlAdvertiser(
             log("$TAG: $peer -> [$requestLine] $headers")
 
             // 车机 ctrl 邀请：这是「车机已发现手机、AirPlay 窗口已开」的权威信号
-            // （catplay CarPlayCtrlSession：收到即把邀请交给连接流程）。
+            // （参考实现：收到即把邀请交给连接流程）。
             if (requestLine.startsWith("GET /ctrl-int/1/connect")) {
                 val receiverId =
                     head
@@ -365,7 +365,7 @@ class CarPlayCtrlAdvertiser(
             output.write(response.toByteArray(Charsets.US_ASCII))
             output.flush()
             if (adapter && requestLine.startsWith("GET /ctrl-int/1/connect")) {
-                // The box re-invites every ~17 s until a session is live (unapple-phone run 20261026T192344Z);
+                // The box re-invites every ~17 s until a session is live (seen in a field test);
                 // the hook lets the session layer react. Duplicate-session guarding is the hook's job.
                 onInvite?.let { hook ->
                     val peer = lastInvitePeer

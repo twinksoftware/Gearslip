@@ -76,7 +76,7 @@ class Iap2SenderSession(
          *
          * 关键位：bit38 `HK_PAIRING_AND_ENCRYPT` = 支持 HomeKit 配对/加密。
          * null = 未知（只有 0x4301、没发现 mDNS）——按「需要配对」处理，保持旧行为。
-         * catplay 用它区分三个时代的接收端：pre-HomeKit（CarPlay 210.81，无该位，
+         * 参考实现用它区分三个时代的接收端：pre-HomeKit（CarPlay 210.81，无该位，
          * 只能 `et=NONE` 明文会话 + AES-CTR 屏幕流）/ 支持但可跳过（280 时代）/
          * 强制配对（现代）。2026-10-19 奥迪 4xxx（4851）连不上与这条分类直接相关。
          */
@@ -240,7 +240,7 @@ class Iap2SenderSession(
         log("iap2 rx=0xaa01 certificate bytes=${certificate.body.size} (verification skipped)")
         // 挑战长度按接收端身份选择（2026-10-11 奥迪字节级实测修正）：
         //  - 真车系（Audi/Delphi MIB 等）：**20B 首试**。真 iPhone 实录（carplay-wifi-extractor
-        //    client）与 catplay 发送端都用 20B；奥迪对 20B 秒答。32B 先行会导致车机
+        //    client）与参考实现发送端都用 20B；奥迪对 20B 秒答。32B 先行会导致车机
         //    ACK 挑战帧后**整段静默**（不回 ACK、不回应答，会话变僵尸）——本日多轮实测，
         //    32B→20B 的会话全部卡死，20B→（记忆命中）的会话全部秒通。
         //  - 测试台 DiPlay（Carlinkit AuthV3 EC 身份）：**只接受精确 32B**，长度不符直接断链。
@@ -298,7 +298,7 @@ class Iap2SenderSession(
         // 就回 0x5703、入网 30ms 后 AirPlay 7000 端口即可连通；而按「清单没声明就跳过」
         // 的那一版，4 轮会话一次 0x5702 都没发，车机 AirPlay 服务**始终没起来**
         // （45 次连接全部 ECONNREFUSED，_airplay._tcp 也没广播）。
-        // 清单是「可实现的能力声明」，不完整的清单不能反证「不支持」——catplay 与
+        // 清单是「可实现的能力声明」，不完整的清单不能反证「不支持」——参考实现与
         // xcertplay 的车机侧都把 0x5702 列进无线清单，说明规范要求声明，但现实车机
         // 常漏写；车机对未声明消息照常 ACK（同日日志：0x4e0d/0x4e0b/0x4e0e 三条不在
         // 清单里，车机逐条 ack 到位）。
@@ -357,7 +357,7 @@ class Iap2SenderSession(
                         "iap2 rx=0x5703 ssid=${parsed.ssid} channel=${parsed.channel} " +
                             "security=${parsed.securityType} psk=${if (parsed.passphrase.isEmpty()) "(empty)" else "***"}",
                     )
-                    // 真车死锁解药（catplay CarPlayInviter 实证）：车机在 WiFi 网络上发现手机的
+                    // 真车死锁解药（参考实现实证）：车机在 WiFi 网络上发现手机的
                     // _carplay-ctrl._tcp 后主动发 GET /ctrl-int/1/connect 邀请，**邀请成功才发 0x4301**。
                     // 因此这里必须立即通知主控绑 WiFi + 广播 ctrl（带真实蓝牙 MAC 作 TXT id）。
                     onWifiCredentials?.invoke(parsed)
@@ -511,7 +511,7 @@ class Iap2SenderSession(
 
     /**
      * Adapter-mode control session, ported from the field-tested reference sender
-     * (unapple-phone bootstrap.rs/bootstrap_rx.rs Path::Carlinkit, smartBox-136F):
+     * (Carlinkit path, smartBox-136F):
      * 0x1D00 → 0x1D01 → 0x1D02+0xAA00 → 0xAA01 → 0xAA02(20 B) → 0xAA03 → 0xAA05+0x5702 → 0x5703
      * → 0x4E0A/0x4E0B/0x4E0D/0x4E0E/0x4300. No deadlines: the box ends the link itself (it drops
      * Bluetooth after AirPlay's disableBluetooth), so this never times out on its own.
@@ -735,7 +735,7 @@ class Iap2SenderSession(
      * 基础顺序与窗口由两端实测决定（2026-10-09/10，缺一不可）：
      *  - **32B 优先**：测试台 DiPlay（Carlinkit AuthV3 EC 身份）**只接受精确 32B**，
      *    长度不对会直接断开链路（实测 70~350ms 内断链）；其应答快（~0.2s），3s 窗口足够。
-     *  - **20B 次之**：真车 Audi MIB3 对 20B 秒答（catplay/extractor 真车实录同款）；
+     *  - **20B 次之**：真车 Audi MIB3 对 20B 秒答（参考实现/extractor 真车实录同款）；
      *    对 32B 的处置两种都出现过——10-09 静默不断链、10-11 拆链。
      *  - **16B 兜底**：部分旧配件。
      *

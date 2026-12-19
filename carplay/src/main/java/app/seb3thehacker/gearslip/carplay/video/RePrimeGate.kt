@@ -3,7 +3,7 @@ package app.seb3thehacker.gearslip.carplay.video
 /**
  * Re-prime state for a receiver whose decoder was torn down (wireless adapter re-entry).
  *
- * The reference sender (unapple-phone 853f400/1d7a4e6) resends VideoConfig + an IDR on
+ * The reference sender resends VideoConfig + an IDR on
  * `requestUI`/`forceKeyFrame` and makes the following frames continue from that IDR: a cold
  * decoder fed `config + IDR` followed by a P-frame of the old GOP shows black. With MediaCodec
  * the IDR arrives a frame or two after the sync request, so frames until then are held back

@@ -16,18 +16,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * CarPlay 主音频发送端（手机 → 车机，RTP over UDP）。
  *
- * 线格式（对照 DiPlay `AudioStream.kt` 解密路径与 catplay `rtp_cipher_chacha.rs`）：
+ * 线格式（对照 DiPlay `AudioStream.kt` 解密路径与参考实现）：
  * ```
  * [RTP 头 12B][ChaCha20-Poly1305 密封的 PCM 负载 + 16B tag][8B LE nonce]
  * ```
  *  - 加密：ChaCha20-Poly1305；AAD = 头 4..12 字节（timestamp+ssrc 的 BE 表示，
- *    catplay 的 "modern AAD"；DiPlay 解密即取同一范围）
+ *    参考实现的 "modern AAD"；DiPlay 解密即取同一范围）
  *  - nonce（12B）= 4 字节零 + 尾 8 字节（小端计数，从 0 逐包递增）→ [AirPlayCrypto.nonce64]
  *  - RTP 字段：version=2、PT=流类型（100=PCM 通路 / 102=AAC-LC 通路；
- *    对照 catplay `payload_type = stream_type`）、
- *    SSRC=0（catplay 同款）、timestamp = 累计样本帧数、seq 逐包递增
+ *    对照参考实现）、
+ *    SSRC=0（参考实现同款）、timestamp = 累计样本帧数、seq 逐包递增
  *  - **首个音频包置 Marker 位**（规范：RECORD/FLUSH 之后的首包要打标记，接收端据此
- *    切分播放边界；catplay 恒 false，但我们的会话是「RECORD 之后才加入音频流」，
+ *    切分播放边界；参考实现恒 false，但我们的会话是「RECORD 之后才加入音频流」，
  *    首包标记能帮接收端重新对齐）
  *
  * 旁路：
@@ -66,7 +66,7 @@ class AudioSender(
         const val CHANNELS = 2
 
         /**
-         * 每包样本帧数 = AirPlay 标准 SPF 352（catplay `MAX_FRAMES_PER_PACKET_PCM`，
+         * 每包样本帧数 = AirPlay 标准 SPF 352（参考实现，
          * 真车验证）。48000/352 ≈ 136 包/秒（7.33ms/包）。
          * 2026-10-17 实测：此前用 512 帧（10.67ms/包），奥迪接收端无声音——
          * 与真 iPhone 的包长不一致时接收端可能按固定 SPF 缓冲而丢弃。
@@ -138,7 +138,7 @@ class AudioSender(
         get() = if (codec == AudioCodec.AAC_LC) AacLcEncoder.FRAME_SAMPLES.toLong() else SAMPLES_PER_PACKET.toLong()
 
     /**
-     * RTP SSRC：固定 0（catplay `prepare_header` 在真车上即用 0；DiPlay 收端不校验）。
+     * RTP SSRC：固定 0（参考实现在真车上即用 0；DiPlay 收端不校验）。
      * 2026-10-17 实测：此前用随机值，奥迪接收端无声音——部分车机按 SSRC 关联 SETUP
      * 声明的流（非 0 视为未知流丢弃）。
      */
@@ -556,7 +556,7 @@ class AudioSender(
         marker: Boolean = false,
     ): ByteArray {
         val header = buildRtpHeader(sequence, timestamp, marker)
-        // AAD = header 的 timestamp+ssrc 段（字节 4..12）——catplay "modern AAD" / DiPlay 解密同款
+        // AAD = header 的 timestamp+ssrc 段（字节 4..12）——参考实现 "modern AAD" / DiPlay 解密同款
         val aad = header.copyOfRange(4, RTP_HEADER_LEN)
         // 关键：CarPlay 线格式的 LPCM 是**大端** s16 样本——接收端对收到的负载做
         // byteSwapS16 转回小端再喂 AudioTrack（DiPlay AndroidMediaSink.kt:1687）。
@@ -584,7 +584,7 @@ class AudioSender(
     ): ByteArray {
         val header = ByteArray(RTP_HEADER_LEN)
         header[0] = 0x80.toByte() // version=2
-        // PT 跟随流类型（catplay `payload_type = stream_type`）：100=PCM 通路、102=AAC 通路
+        // PT 跟随流类型（参考实现）：100=PCM 通路、102=AAC 通路
         header[1] = ((if (marker) 0x80 else 0) or (streamType.toInt() and 0x7F)).toByte()
         header[2] = ((sequence ushr 8) and 0xFF).toByte()
         header[3] = (sequence and 0xFF).toByte()

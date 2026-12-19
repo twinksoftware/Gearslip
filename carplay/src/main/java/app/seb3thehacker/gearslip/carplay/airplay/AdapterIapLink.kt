@@ -10,8 +10,7 @@ import java.util.Locale
  * The Wi-Fi iAP2 session of a wireless CarPlay *adapter* (Carlinkit / smartBox, Apple's
  * 320.17 receiver), used only while `AdapterMode.active`.
  *
- * Ported from the field-tested reference sender (unapple-phone `iap_tunnel.rs`, `iap2/link*.rs`,
- * `iap2/bootstrap_rx.rs` with `Path::Tunnel`):
+ * Ported from a field-tested reference sender's Wi-Fi tunnel path:
  *  - box→phone link bytes arrive as event-channel `iAPSendMessage` ([onCarBytes]);
  *    phone→box bytes are posted as control-channel `iAPSendMessage` ([post]).
  *  - **Receive-driven**: nothing is posted before the box sends its first `iAPSendMessage`.

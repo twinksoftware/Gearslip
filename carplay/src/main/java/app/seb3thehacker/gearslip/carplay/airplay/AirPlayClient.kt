@@ -56,7 +56,7 @@ class AirPlayClient(
      * `_airplay._tcp`**，而我们在 4s 邀请窗口超时后只对着网关 `:7000` 空转 54s
      * （`ECONNREFUSED`），期间既不再公告、也不报告「mDNS 一条都没发现」。
      * 车机的 Bonjour 可能错过首次公告；周期性重播给它是真实 iPhone 的做法
-     * （catplay 每 1s force_announce）。
+     * （参考实现每 1s force_announce）。
      */
     private val retryTick: ((attempt: Int) -> Unit)? = null,
 ) {
@@ -80,7 +80,7 @@ class AirPlayClient(
      * 车机（尤其奥迪）的 `_airplay._tcp` / 0x4301 常常只给 **IPv6 link-local**；
      * 旧实现只认 IPv4（`contains('.')`），这类端点会被当成「无地址」，退回
      * 网关:7000 兜底——4xxx 固件的车机网关/端口未必是 .1:7000，于是永远连不上。
-     * 现在按 catplay 的做法直接使用 Bonjour/0x4301 给的地址，IPv4 优先、IPv6 兜底，
+     * 现在按参考实现的做法直接使用 Bonjour/0x4301 给的地址，IPv4 优先、IPv6 兜底，
      * 并把**真正连通的地址**交给视频/音频/事件通道（它们必须与配对走同一地址）。
      */
     @Volatile
@@ -132,7 +132,7 @@ class AirPlayClient(
     /**
      * 接收端**根本不支持** HomeKit 配对（/pair-setup 回 404/405/501 或 455）。
      *
-     * 这类是 pre-HomeKit 老车机（CarPlay 210.81 时代，catplay 的接收端分类 1）：
+     * 这类是 pre-HomeKit 老车机（CarPlay 210.81 时代，参考实现的接收端分类 1）：
      * 它们只接受 `et=NONE` 明文会话 + AES-CTR 屏幕流。继续在配对窗口里重试
      * 120 秒毫无意义——实测用户看到的就是「一直连不上」（2026-10-19 奥迪 4xxx）。
      */
@@ -147,8 +147,7 @@ class AirPlayClient(
      * 跳过 HomeKit 配对，直接走 `et=NONE` 明文会话（pre-HomeKit 老车机）。
      *
      * 依据是 `_airplay._tcp` TXT features 未声明 bit38 HK_PAIRING_AND_ENCRYPT
-     * （catplay 的接收端分类 1：「pre-HomeKit: has no /pair-setup and no
-     * HK_PAIRING_AND_ENCRYPT Bonjour flag (v210 era +/-)」）。
+     * （接收端分类 1：没有 /pair-setup，Bonjour 也不带 HomeKit 配对加密标志，约 v210 时代）。
      * 不试 pair-setup 可以省掉注定失败的请求；若 TXT 判断有误，配对仍会在
      * SETUP 被拒后由调用方回退（不会比旧行为更差）。
      */
@@ -161,7 +160,7 @@ class AirPlayClient(
     fun reconnect(timeoutMillis: Int = 5_000): Boolean = ensureConnected(timeoutMillis)
 
     /**
-     * 明文 SETUP 被拒后的「加密升级」重试（catplay `handle_setup_result` 同义）：
+     * 明文 SETUP 被拒后的「加密升级」重试（参考实现同义）：
      * 先按 pre-HomeKit 车机走 `et=NONE`，若 SETUP 被拒且此前没试过配对，
      * 就补做一次 pair-setup/pair-verify 再 SETUP。TXT features 判断错误时不至于直接失败。
      */
@@ -179,8 +178,8 @@ class AirPlayClient(
      * 每次重试都换全新 TCP 连接（部分接收端按连接维护状态机）。
      *
      * 不预热 /info：真车实测（2026-10-11）车机对未配对连接上的 /info 应答 455
-     * 且此后同连接上的 pair-setup 被 403；Apple 客户端与 catplay 均直接进配对。
-     * 配对请求头按 catplay PairingHelperTx 逐字对齐（X-Apple-HKP / X-Apple-PD）。
+     * 且此后同连接上的 pair-setup 被 403；Apple 客户端与参考实现均直接进配对。
+     * 配对请求头按参考实现逐字对齐（X-Apple-HKP / X-Apple-PD）。
      */
 
     /** 取消标志（会话退役时置位）：配对重试循环立即退出，不再跑满等待窗口。 */
@@ -350,13 +349,13 @@ class AirPlayClient(
     }
 
     /**
-     * KeepAlive UDP 心跳（对照 catplay KeepAliveClient）：向车机 keepAlivePort 发 4 字节
+     * KeepAlive UDP 心跳（对照参考实现）：向车机 keepAlivePort 发 4 字节
      * 随机 UDP；协议无应答。**缺失时车机 10s 看门狗拆整轮会话**。
      *
-     * 间隔取 **5s** 而不是 catplay 的 10s：10s 与车机看门狗等长，`Thread.sleep` 的
+     * 间隔取 **5s** 而不是参考实现的 10s：10s 与车机看门狗等长，`Thread.sleep` 的
      * 毫秒级抖动会让每次心跳都晚到 deadline 之后 1ms（2026-10-19 奥迪 3315 两轮实测：
      * ping #2 距 #1 恰好 10.001s，随后 213~247ms 内整轮被 reset，RECORD 后 10.2s）。
-     * catplay 的 10s 只适用于它自家接收端；对真车必须留出至少一半的余量。
+     * 参考实现的 10s 只适用于它自家接收端；对真车必须留出至少一半的余量。
      */
     fun startKeepAlive(
         host: String,
@@ -395,7 +394,7 @@ class AirPlayClient(
     }
 
     /**
-     * RTSP /feedback 心跳（对照 catplay FEEDBACK_INTERVAL=1000ms）：每秒 POST 空体
+     * RTSP /feedback 心跳（间隔 1000ms）：每秒 POST 空体
      * /feedback——接收端的活动看门狗。RTSP 事务由 [rtspLock] 串行化。
      */
     fun startFeedbackLoop() {
@@ -430,7 +429,7 @@ class AirPlayClient(
         }
     }
 
-    /** 解析并打印 /feedback 应答（bplist）。字段对照 catplay `StreamFeedback`：
+    /** 解析并打印 /feedback 应答（bplist）。字段对照参考实现：
      *  sr / type / streamConnectionID / sampleTime / timestamp / timestampRawNs
      *  （没有包计数——车机回的是自己侧的播放时钟，可据此判断音频流是否被推进）。 */
     private fun logFeedbackBody(body: ByteArray) {
@@ -483,7 +482,7 @@ class AirPlayClient(
 
     /**
      * 声明 HID 输入模式（hidSetInputMode，FromDevice 方向——手机→车机的触摸启用命令）。
-     * 对照 catplay CommandHidSetInputMode {hidInputMode u8, uuid string}；
+     * 对照参考实现 {hidInputMode u8, uuid string}；
      * uuid 为 /info hidDevices[].uuid 的十六进制串（DiPlay sendHidReport 同款 uid.toString(16)）。
      * 奥迪 display features=0x08（高保真触摸）+ hidDevices 齐备，触摸无报文的最大嫌疑
      * 是缺这一步武装。
@@ -514,7 +513,7 @@ class AirPlayClient(
     }
 
     /**
-     * 声明资源归属（modesChanged）：手机持有主屏 + 主音频（对照 catplay assert_modes）。
+     * 声明资源归属（modesChanged）：手机持有主屏 + 主音频（对照参考实现）。
      * 真车验证的顺序：modesChanged → 屏幕流 SETUP。跳过此声明时 Audi MIB3 对
      * 屏幕流 SETUP 直接 400（资源仲裁未通过）。appStates：话机/导航归 None（0）、
      * 语音 None（-1）；resources：主屏(1)/主音频(2)，entity=permanent=Controller(1)。
@@ -528,7 +527,7 @@ class AirPlayClient(
     @Volatile
     private var eventCommandSocket: Socket? = null
 
-    /** null = 明文事件通道（et=NONE 的老车机会话，catplay `EventsServer::unencrypted`）。 */
+    /** null = 明文事件通道（et=NONE 的老车机会话，参考实现）。 */
     @Volatile
     private var eventCommandCipher: ControlCipher? = null
 
@@ -657,10 +656,10 @@ class AirPlayClient(
      * enabledFeatures = 车机支持 ∩ 手机提议，**不在提议里的能力一律不启用**。
      * 2026-10-11 奥迪实测教训：只提议 ["videoPlayback"] 时车机返回
      * enabledFeatures=[]（视频管线未启用），随后的屏幕流 SETUP 被 400。
-     * 清单对照 catplay（真车验证的发送端，含 viewAreas/uiContext 等视频必需项）。
+     * 清单对照参考实现（真车验证的发送端，含 viewAreas/uiContext 等视频必需项）。
      */
     fun runSetup(): SetupInfo? {
-        // 计时端口：catplay 真车实现始终绑定真实 UDP timing server 通告给车机
+        // 计时端口：参考实现真车实现始终绑定真实 UDP timing server 通告给车机
         // （媒体时钟同步源）；timingPort=0 曾是我们的屏幕流 400 头号嫌疑。
         if (!timingServer.start()) {
             log("AIRPLAY: timing server not started (continuing, but media clock cannot sync)")
@@ -690,7 +689,7 @@ class AirPlayClient(
         )
         val (statusLine, responseBody) =
             try {
-                // 请求 URI 用相对路径 `/setup`（catplay AirPlayRtspClient::initial_setup 同款）：
+                // 请求 URI 用相对路径 `/setup`（参考实现同款）：
                 // 部分老固件（210.81 时代）只认相对 URI，发绝对 `rtsp://host:port/` 会 404/400。
                 request(
                     "SETUP",
@@ -1309,7 +1308,7 @@ class AirPlayClient(
 
     /**
      * 手机→车机 iAP2 消息：事件通道 iAPSendMessage 命令（对照 DiPlay sendIapMessage，
-     * params 信封 + data 字节，catplay CommandIApSendMessage 同款）。
+     * params 信封 + data 字节，参考实现同款）。
      */
     fun sendIap(data: ByteArray): Boolean {
         val sent =
@@ -1482,7 +1481,7 @@ class AirPlayClient(
      */
     val adapterStyleReceiver: Boolean
         get() = AdapterMode.active || endpoint.sourceVersion?.startsWith(ADAPTER_RECEIVER_VERSION) == true
-    // Wireless transition as in the reference sender (unapple-phone phone.rs): RECORD, the
+    // Wireless transition as in the reference sender: RECORD, the
     // receive-driven Wi-Fi iAP2 tunnel, disableBluetooth{deviceID = BT MAC}, then RFCOMM release.
 
     /** `disableBluetooth` answered 200 (the box now starts its Wi-Fi iAP2 tunnel). Once per session. */
@@ -1755,7 +1754,7 @@ class AirPlayClient(
         const val AUDIO_STREAM_TYPE = 100L
 
         /**
-         * 高质量主音频流类型（catplay `StreamType::MainHighAudio`）。
+         * 高质量主音频流类型（参考实现）。
          *
          * 部分车机（2026-10-20 Honda HFT / Alpine 8A250-30A 实测）的**真媒体通路**在这条：
          * `type=102 media` 只声明 AAC-LC，而 `type=100 media` 只声明 PCM——往 100 推 PCM
@@ -1764,16 +1763,16 @@ class AirPlayClient(
          */
         const val AUDIO_STREAM_TYPE_MAIN_HIGH = 102L
 
-        /** 音频格式位：PCM 48000Hz 16bit 立体声（catplay AudioFormat 定义 1<<15）。 */
+        /** 音频格式位：PCM 48000Hz 16bit 立体声（参考实现定义 1<<15）。 */
         const val AUDIO_FORMAT_PCM_48K_STEREO = 1L shl 15
 
         /** 音频格式位：PCM 44100Hz 16bit 立体声（1<<11；48k 不可用时的回退）。 */
         const val AUDIO_FORMAT_PCM_44K_STEREO = 1L shl 11
 
-        /** AAC-LC 44100Hz 立体声（1<<22；catplay `AAC_LC_44100_STEREO`）。 */
+        /** AAC-LC 44100Hz 立体声（1<<22；参考实现）。 */
         const val AUDIO_FORMAT_AAC_LC_44K_STEREO = 1L shl 22
 
-        /** AAC-LC 48000Hz 立体声（1<<23；catplay `AAC_LC_48000_STEREO`）。 */
+        /** AAC-LC 48000Hz 立体声（1<<23；参考实现）。 */
         const val AUDIO_FORMAT_AAC_48K_STEREO = 1L shl 23
 
         /**
@@ -1785,7 +1784,7 @@ class AirPlayClient(
 
         /**
          * 音频延迟兜底值（ms）：车机 /info 的 audioLatencies 里没给 outputLatencyMicros 时用。
-         * catplay 注释：AirPlay 推流最低 250ms 才稳定（clamp 32..2000）——兜底取 250。
+         * 参考实现注释：AirPlay 推流最低 250ms 才稳定（clamp 32..2000）——兜底取 250。
          */
         const val AUDIO_LATENCY_FALLBACK_MS = 250L
 
@@ -1801,7 +1800,7 @@ class AirPlayClient(
         /**
          * SETUP 里的 iPhone 能力清单（接收端按「车机支持 ∩ 提议」计算 enabledFeatures，
          * 缺失的能力整个功能被关——2026-10-11 奥迪实测：videoPlayback 单独提议时
-         * 视频管线未启用、屏幕流 400）。清单对照 catplay 真车发送端。
+         * 视频管线未启用、屏幕流 400）。清单对照参考实现真车发送端。
          */
         val CONTROLLER_FEATURES =
             listOf(
@@ -1833,11 +1832,11 @@ class AirPlayClient(
          */
         private val PAIRING_UNSUPPORTED_STATUS = listOf("404", "405", "455", "501")
 
-        /** 发送端自报的 AirPlay 版本（catplay 真车验证值，iOS 15.0.2 时代；勿用车机的版本）。 */
+        /** 发送端自报的 AirPlay 版本（参考实现真车验证值，iOS 15.0.2 时代；勿用车机的版本）。 */
         private const val SENDER_SOURCE_VERSION = "566.25.21"
 
         /**
-         * UDP keepAlive 间隔。catplay 用 10s，但那是它自家接收端的口径；真车（奥迪
+         * UDP keepAlive 间隔。参考实现用 10s，但那是它自家接收端的口径；真车（奥迪
          * MMI 3315）看门狗同为 10s，等长即必输（sleep 抖动让心跳晚 1ms 到）。
          */
         private const val KEEPALIVE_INTERVAL_MS = 5_000L
@@ -1845,7 +1844,7 @@ class AirPlayClient(
         /** 读线程结束/连接关闭时投递给等待者的哨兵状态行（非真实 RTSP 应答）。 */
         private const val RTSP_CLOSED_MARK = "__closed__"
 
-        /** 屏幕流延迟（catplay c2a car_manager 实测值）。 */
+        /** 屏幕流延迟（参考实现实测值）。 */
         private const val SCREEN_LATENCY_MS = 25L
 
         /** iAP DataStream 的 clientTypeUUID（DiPlay IAP_DATASTREAM_UUID，真 iPhone 同款）。 */
@@ -1900,12 +1899,12 @@ class AirPlayClient(
      * 手机把 PCM 帧按 [AudioSender] 的格式发过去。密钥 = HKDF(shared,
      * "DataStream-Salt<音频 connId>", "DataStream-Output-Encryption-Key")。
      *
-     * 字段按 catplay 发送端（`StreamDescriptionAudio::new`）对齐：
+     * 字段按参考实现发送端对齐：
      *  - `audioLatencyMs` 必填（接收端会读；漏发会让严格实现拆会话）
      *  - `audioType` **按车机 /info 声明协商**（见 [negotiateAudio]）：媒体音频优先
      *    `media` 通道；曾经写死 `compatibility` 时车机接受 SETUP、给端口、照收包，
      *    但不接入播放通路（无声）——这是 2026-10-17 的主根因之一
-     *  - `streamConnectionID` 用随机正 i64（catplay 同款 `rand::random::<u64>()`）：时间戳
+     *  - `streamConnectionID` 用随机正 i64（参考实现同款）：时间戳
      *    余数在短时间重连时会撞号
      *  - 不额外 GET /info（实测多花 ~2.5s；/info 已在握手阶段拉过并缓存复用）
      *
@@ -1945,7 +1944,7 @@ class AirPlayClient(
                                 put("audioFormat", negotiation.formatBit)
                                 put("audioType", negotiation.audioType)
                                 put("audioLatencyMs", negotiation.latencyMs)
-                                // 与 catplay 发送端（StreamDescriptionAudio::new）逐字段对齐：
+                                // 与参考实现发送端逐字段对齐：
                                 // input=false（只下行，无麦克风上行）、
                                 // supportsRTPPacketRedundancy=false（我们不打包冗余帧）。
                                 // 缺这两个布尔时部分严格实现的接收端会按「未声明=不支持」处理，
@@ -2227,7 +2226,7 @@ class AirPlayClient(
                 ?.takeIf { it > 0 }
                 ?.let { it / 1000 }
         // 下限 250ms：车机声明的 outputLatencyMicros 只是它自己的输出延迟（实测 35ms），
-        // 拿它当端到端缓冲会让 WiFi 抖动直接变成欠载。catplay 对 AirPlay 镜像同样是
+        // 拿它当端到端缓冲会让 WiFi 抖动直接变成欠载。参考实现对 AirPlay 镜像同样是
         // `max(声明值, 250ms)`。
         return declaredMs?.coerceAtLeast(AUDIO_LATENCY_FALLBACK_MS) ?: AUDIO_LATENCY_FALLBACK_MS
     }
@@ -2248,13 +2247,13 @@ class AirPlayClient(
      * 两端各自按会话加密方式派生流密钥；接收端开 TCP 数据端口并在应答里返回。
      *
      * [sessionKey]：pair-verify 派生的共享密钥；null = 未配对会话（`et=NONE`），
-     * 按 catplay 走 AES-128-CTR + 全零会话密钥。
+     * 按参考实现走 AES-128-CTR + 全零会话密钥。
      */
     fun runScreenStream(
         sessionKey: ByteArray?,
         displayUuid: String? = null,
     ): ScreenStreamInfo? {
-        // 对照 catplay（真车验证）：streamConnectionID = 随机 u64（+1 保证非零）
+        // 对照参考实现（真车验证）：streamConnectionID = 随机 u64（+1 保证非零）
         val connectionId = java.security.SecureRandom().nextLong() and Long.MAX_VALUE or 1L
         val streamUuid =
             displayUuid ?: java.util.UUID
@@ -2276,16 +2275,16 @@ class AirPlayClient(
                             linkedMapOf<String, Any?>(
                                 "type" to SCREEN_STREAM_TYPE, // 110 = 主屏（100 是音频，DiPlay 会开 UDP 端口）
                                 "streamConnectionID" to connectionId,
-                                // 真实 iPhone / catplay 发送端：uuid 与 latencyMs 都必带。
+                                // 真实 iPhone / 参考实现发送端：uuid 与 latencyMs 都必带。
                                 // uuid 必须是接收端 /info displays[] 声明的显示屏 UUID（真车会校验；
-                                // 随机值曾致 Audi 直接 400 拆会话）。latencyMs=25 为 catplay 实测值。
+                                // 随机值曾致 Audi 直接 400 拆会话）。latencyMs=25 为参考实现实测值。
                                 "uuid" to streamUuid,
                                 "latencyMs" to SCREEN_LATENCY_MS,
                             ),
                         ),
                 ),
             )
-        // 请求路径与 catplay 完全一致：流 SETUP 走 "/"（初始 SETUP 走 "/setup"）。
+        // 请求路径与参考实现完全一致：流 SETUP 走 "/"（初始 SETUP 走 "/setup"）。
         // 部分接收端（Audi 固件）对路径敏感，路径不符会整包 400。
         val (statusLine, responseBody) =
             try {
@@ -2343,7 +2342,7 @@ class AirPlayClient(
         return ScreenStreamInfo(connectionId, dataPort, cipher)
     }
 
-    /** RECORD：激活会话（接收端 onSessionActive）。路径用相对 `/`（catplay record() 同款）。 */
+    /** RECORD：激活会话（接收端 onSessionActive）。路径用相对 `/`（参考实现同款）。 */
     fun record(): Boolean =
         try {
             val (statusLine, _) =
@@ -2368,7 +2367,7 @@ class AirPlayClient(
      * 连接事件通道（接收端在 SETUP 应答的 eventPort 上等我们）。
      *
      * [sessionKey] 非 null 时用 Events 密钥加密（注意方向标签与直觉相反：接收端用
-     * Events-Read 读我们的数据）；**null = 未配对会话，通道全程明文**（catplay
+     * Events-Read 读我们的数据）；**null = 未配对会话，通道全程明文**（参考实现
      * `EventsServer::unencrypted` 同款，pre-HomeKit 老车机只认这种）。
      * 读取线程把明文按 RTSP 报文重组、解析 plist 命令（如 hidSendReport 触摸）并回调 [onCommand]。
      */
@@ -2550,7 +2549,7 @@ class AirPlayClient(
     }
 
     /**
-     * `GET /info`（catplay `AirPlayRtspClient::info` 同款）：
+     * `GET /info`（参考实现同款）：
      * body 是**空的 bplist 字典**（不是零长度），Content-Type 必须是
      * `application/x-apple-binary-plist`。老固件（210.81 时代）对无 body/错
      * Content-Type 的 /info 会回 400/455，后续 SETUP 直接失败。
@@ -2675,8 +2674,8 @@ class AirPlayClient(
     }
 
     /**
-     * 配对请求（pair-setup / pair-verify）：Apple 客户端与 catplay PairingHelperTx 同款头。
-     * carplay 真车实测（catplay TX 方向工作于真实车机）：
+     * 配对请求（pair-setup / pair-verify）：Apple 客户端与参考实现同款头。
+     * carplay 真车实测（参考实现的发送方向在真实车机上可用）：
      *  - Content-Type: application/pairing+tlv8
      *  - X-Apple-HKP: 2（HomeKit 配对 v2，Apple 客户端的标识头）
      *  - X-Apple-PD: 1（Pair-Derive，pair-verify 专用）
@@ -3046,7 +3045,7 @@ class AirPlayClient(
     internal fun buildSessionSetupBody(
         deviceId: String,
         timingPort: Int,
-        /** false = 未配对/未加密会话：必须显式带 `et=NONE`（catplay do_initial_setup 同款）。 */
+        /** false = 未配对/未加密会话：必须显式带 `et=NONE`（参考实现同款）。 */
         encrypted: Boolean = true,
         /** Adapter mode passes the Wi-Fi interface MAC; everyone else keeps the legacy value. */
         macAddress: String = DEFAULT_SETUP_MAC_ADDRESS,
@@ -3060,7 +3059,7 @@ class AirPlayClient(
                 "osName" to "iPhone OS",
                 "osBuildVersion" to "19A404",
                 "osVersion" to "15.0.2",
-                // iPhone 自己的 AirPlay 版本（catplay 实证值）；此前误用车机的 320.17.7
+                // iPhone 自己的 AirPlay 版本（参考实现实证值）；此前误用车机的 320.17.7
                 "sourceVersion" to SENDER_SOURCE_VERSION,
                 "timingPort" to timingPort.toLong(),
                 "sessionUUID" to
@@ -3079,7 +3078,7 @@ class AirPlayClient(
                 "features" to CONTROLLER_FEATURES,
             )
         if (!encrypted) {
-            // AirPlayEncryptionType::NONE = 1<<0（catplay 未走 /pair-setup 时的降级值）。
+            // 加密类型 NONE = 1<<0（参考实现未走 /pair-setup 时的降级值）。
             // 缺这个键时严格接收端可能把会话当成「加密但无密钥」而拒绝。
             fields["et"] = 1L
         }

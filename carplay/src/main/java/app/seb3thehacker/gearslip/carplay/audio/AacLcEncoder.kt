@@ -13,7 +13,7 @@ import android.media.MediaFormat
  * 收包却不消费（`/feedback` 里 `sampleTime` 恒 0），约 6.5s 后拆会话。
  * 真 iPhone 的媒体音频走的就是 102 + AAC-LC，所以必须自己编 AAC。
  *
- * 线格式（对照 catplay `aac_encoder.rs` + `rtp_recorder.rs`）：编码器输出的是
+ * 线格式（对照参考实现）：编码器输出的是
  * **裸 AAC 帧** —— 没有 ADTS 头、没有 RFC3640 的 AU header，RTP 负载就是该帧本身，
  * 一包一帧。Android `MediaCodec` 的 AAC 编码器同样输出裸帧，可直接使用。
  *
@@ -271,7 +271,7 @@ class AacLcEncoder(
     /**
      * 去掉 ADTS 头（若存在）。
      *
-     * 线上格式要求是**裸 AAC 帧**（catplay `rtp_recorder` 直接把编码器输出当负载）。
+     * 线上格式要求是**裸 AAC 帧**（参考实现直接把编码器输出当负载）。
      * 多数 MediaCodec 实现输出裸帧，但个别硬件编码器会带 7/9 字节 ADTS 头——带上就是
      * 非法负载，车机解码器会整条流丢弃。这里按同步字识别并剥掉，属于防御性处理。
      */

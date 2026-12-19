@@ -15,7 +15,7 @@ import app.seb3thehacker.gearslip.carplay.net.AirPlayFeatures
  *  2. **判定必须可解释**——[describe] 把依据写进日志，判错时一眼能看出是哪条信号误导。
  */
 object ReceiverProfile {
-    /** 三时代（对照 catplay 分类，§9f）。UNKNOWN = 信号缺失，保持旧路径不激进。 */
+    /** 三时代（对照参考实现分类，§9f）。UNKNOWN = 信号缺失，保持旧路径不激进。 */
     enum class Era { PRE_HOMEKIT, OPTIONAL_PAIRING, MODERN, UNKNOWN }
 
     /** WiFi 凭据交换协议代际（PR #10 的分派依据，收口进画像）。 */

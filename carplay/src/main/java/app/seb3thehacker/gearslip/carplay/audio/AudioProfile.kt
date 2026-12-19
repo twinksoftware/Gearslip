@@ -28,7 +28,7 @@ enum class AudioCodec {
 data class AudioProfile(
     /** audioType 原值（media / compatibility / default …），SETUP 里原样回给车机。 */
     val audioType: String,
-    /** 音频格式位（catplay `AudioFormat`：PCM48k=1<<15、PCM44.1k=1<<11、AAC-LC44.1k=1<<22）。 */
+    /** 音频格式位（参考实现：PCM48k=1<<15、PCM44.1k=1<<11、AAC-LC44.1k=1<<22）。 */
     val formatBit: Long,
     /** 与 [formatBit] 对应的采集采样率——`AudioSender` 必须用同一值采集。 */
     val sampleRate: Int,

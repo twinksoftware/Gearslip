@@ -190,7 +190,7 @@ class Iap2LinkEngine(
 
     /**
      * Wireless CarPlay adapter (smartBox) responder mode, per the field-tested reference sender
-     * (unapple-phone link.rs AwaitPeer + echo_peer_parameters): we never send our own SYN; the box's
+     * (wait for the peer, echo its parameters): we never send our own SYN; the box's
      * first SYN payload is echoed byte-for-byte in a SYN|ACK, its parameters (one-packet window,
      * retransmit timeout/limit, session IDs) drive our sending, and the link is NORMAL only once
      * the box ACKs that SYN|ACK. Default false: every other path is unchanged.
@@ -262,7 +262,7 @@ class Iap2LinkEngine(
     }
 
     /**
-     * 静默进入协商（DETECT 语义，对照 catplay LinkLayer server 角色）：
+     * 静默进入协商（DETECT 语义，对照参考实现 server 角色）：
      * 不发任何字节——对端（客户端）每 200ms 重发 DETECT，我们**收到一次回一次**、
      * 绝不主动重发（服务器重发 DETECT 会把客户端状态机打回 Detecting，
      * SYN 永远出不来——2026-10-11 事件通道实测）。
@@ -443,7 +443,7 @@ class Iap2LinkEngine(
                 lastReceivedInOrder = sequence
                 // **每次** SYN 都只回一帧 SYN|ACK（不回裸 ACK）：
                 //  ① 语义完整：SYN|ACK 自带确认位与 ack 字段，裸 ACK 是冗余的
-                //     （catplay `on_recv_neg_host` 正是只发 SYN+ACK）；
+                //     （参考实现正是只发 SYN+ACK）；
                 //  ② 序号不能撞：裸 ACK 用当前 sentSequence，而 SYN|ACK 会自增，下一次
                 //     裸 ACK 就复用上一帧 SYN|ACK 的序号——BMW 把同序号帧当重复丢弃；
                 //  ③ 重传同一 SYN 时整帧原样重放，字节级幂等。
@@ -579,7 +579,7 @@ class Iap2LinkEngine(
     /**
      * 回显对端 sync（SYN|ACK，载荷与对端完全一致）——声明「手机采纳车机会话表」。
      *
-     * **必须消耗一个新发送序号**：对端按自己的序号账法校验回包（catplay
+     * **必须消耗一个新发送序号**：对端按自己的序号账法校验回包（参考实现
      * `NegotiationTx::SynAck` 用 `take_own_seq()` 自增）。旧实现复用 `sentSequence`
      * （发 SYN 后从未自增），于是 SYN 与 SYN-ACK 同为 seq=99，BMW 判为重复帧丢弃——
      * 14 轮协商全部超时、车机一条 ACK 都没回（2026-10-19 实车日志定谳）。
@@ -816,7 +816,7 @@ class Iap2LinkEngine(
         const val SESSION_EA = 11
         const val SESSION_FILE_TRANSFER = 12
 
-        /** 会话描述符里的类型字段：0 = 控制会话（xcertplay/extractor/catplay 一致）。 */
+        /** 会话描述符里的类型字段：0 = 控制会话（xcertplay/extractor/参考实现一致）。 */
         private const val CONTROL_KIND = 0
 
         val MARKER = byteArrayOf(0xFF.toByte(), 0x55, 0x02, 0x00, 0xEE.toByte(), 0x10)

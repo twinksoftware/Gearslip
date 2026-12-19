@@ -41,7 +41,7 @@ class CarPlayServiceBrowser(
 
     /**
      * 已解析到的 `_airplay._tcp`（本网段）。在加入车机热点的瞬间就开始后台发现，
-     * 到真正需要端点地址时通常已命中——对照 catplay：它用常驻 Bonjour cache +
+     * 到真正需要端点地址时通常已命中——对照参考实现：它用常驻 Bonjour cache +
      * `watch`，收到 ctrl 邀请时地址现成；我们此前才在配对前现查，白等好几秒。
      */
     @Volatile
@@ -122,7 +122,7 @@ class CarPlayServiceBrowser(
         attempts: Int,
     ) {
         // Adapter mode only: the smartBox's SRV target is `(none).local.`, so resolution can fail,
-        // hang, or return no usable host (unapple-phone NEXT_STEPS "Local smartBox field result").
+        // hang, or return no usable host (seen in a smartBox field test).
         val adapter = AdapterMode.active && serviceInfo.serviceType.orEmpty().contains(AIRPLAY_TYPE)
         val settled = AtomicBoolean(false)
         val listener =

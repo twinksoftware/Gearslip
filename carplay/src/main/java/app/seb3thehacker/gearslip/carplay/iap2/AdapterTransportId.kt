@@ -6,8 +6,8 @@ import java.security.SecureRandom
 /**
  * UDID-shaped transport identifier for 0x4E0E param 1 in adapter mode, stable per install.
  *
- * Same shape as the reference sender (unapple-phone session.rs `random_udid`, field-tested with
- * the smartBox): "00008150" + 16 uppercase hex digits = 24 hex characters.
+ * Same shape as the reference sender (field-tested
+ * with the smartBox): "00008150" + 16 uppercase hex digits = 24 hex characters.
  */
 object AdapterTransportId {
     private const val FILE = "adapter_identity"

@@ -145,7 +145,7 @@ class Iap2LinkChannel(
                     if (terminated) return
                     dumpInbound(buffer.copyOf(count))
                     if (adapterMode && !responderStarted) {
-                        // Reference (bluetooth.rs): start the link on the box's first bytes, answering
+                        // As the reference sender does: start the link on the box's first bytes, answering
                         // its detect marker with ours (re-sent each 1 s until its SYN arrives).
                         responderStarted = true
                         val marker = buffer.copyOf(count).startsWith(Iap2LinkEngine.MARKER)

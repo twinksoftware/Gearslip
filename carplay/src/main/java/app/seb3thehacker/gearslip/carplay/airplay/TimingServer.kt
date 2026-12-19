@@ -4,12 +4,12 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 
 /**
- * AirPlay 计时服务（NTP over RTCP，对照 catplay clock/timing_server.rs + rtcp_timesync.rs）。
+ * AirPlay 计时服务（NTP over RTCP，对照参考实现）。
  *
  * 初始 SETUP 通告本端口（timingPort）；车机（媒体时钟主）向它发 32 字节 timesync 请求，
  * 我们按 NTP 语义应答：t1=回显请求 t3（客户端发送时刻）、t2=本地接收时刻、t3=本地发送时刻。
  * 缺失时序：此前通告 timingPort=0，车机无法与我们同步媒体时钟——屏幕流 SETUP 被 400 的
- * 头号嫌疑（catplay 真车实现始终绑定真实端口）。
+ * 头号嫌疑（参考实现真车实现始终绑定真实端口）。
  *
  * 线格式（大端）：[0x80][pt][length=7][rtp_ts=0][t1(8)][t2(8)][t3(8)]，
  * pt：0xD2 请求 / 0xD3 应答；时间 = NTP 64 位（秒<<32 | 2^32 分数），取自单调时钟。

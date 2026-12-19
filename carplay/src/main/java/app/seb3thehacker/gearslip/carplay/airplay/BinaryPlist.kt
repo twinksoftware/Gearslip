@@ -38,14 +38,13 @@ object BinaryPlist {
         writeUint(out, tableOffset.toLong(), 8)
         // 根对象必须位于字节 8：本编码器先递归编码子对象、最后才追加根容器，
         // 默认根在末尾。CarPlay 210.81 一类的老车机**不查 trailer 的 topObject，
-        // 直接读偏移 8**（catplay 上游 9ad3a7e「fix recent encoder regression with
-        // CarPlay 210.81 that hardcodes expected offset of the root object」）。
+        // 直接读偏移 8**（这类车机把根对象偏移写死了）。
         // Apple 的编码器本来也是根在前，这里按同一布局重排以匹配真实 iPhone。
         return makeRootFirst(out.toByteArray())
     }
 
     /**
-     * 把根对象整体移到偏移 8，并修正偏移表（catplay `make_root_first` 同算法）。
+     * 把根对象整体移到偏移 8，并修正偏移表（参考实现同算法）。
      * 输入必须是本类刚生成的合法 bplist（根是最后一个对象），异常布局原样返回。
      */
     private fun makeRootFirst(data: ByteArray): ByteArray {
