@@ -55,7 +55,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.car.AppTheme
@@ -833,7 +835,16 @@ private fun <T> Choice(title: String, choices: List<Pair<T, String>>, selected: 
         trailing = {
             // The menu hangs from the value it changes, at the row's end.
             Box {
-                Text(choices.label(selected), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                // A long value wraps within part of the row, so the title and its note keep room.
+                Text(
+                    choices.label(selected), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val max = if (constraints.hasBoundedWidth) (constraints.maxWidth * 0.4f).toInt() else constraints.maxWidth
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = max))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    },
+                )
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     choices.forEach { (value, label) ->
                         DropdownMenuItem(
