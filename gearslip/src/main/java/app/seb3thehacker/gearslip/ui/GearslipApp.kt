@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -111,11 +110,14 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
+        // The theme's background, not transparent: the activity handles light/dark switches itself,
+        // so the window behind keeps the colour it started with. After a switch to dark, that
+        // showed here as a light strip under white status bar icons.
         Spacer(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(if (debugHeader) DebugYellow else Color.Transparent),
+                .background(if (debugHeader) DebugYellow else MaterialTheme.colorScheme.background),
         )
 
         Column(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
