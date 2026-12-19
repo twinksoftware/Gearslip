@@ -306,9 +306,9 @@ private fun CertPage(
             selected = !carPlay,
         ) { CarSettings.setCarSystem(CarSystem.ANDROID_AUTO) }
         AudioCard(
-            stringResource(R.string.setup_system_carplay), stringResource(R.string.setup_system_carplay_tag),
+            stringResource(R.string.apple_connect), null,
             stringResource(R.string.setup_system_carplay_body),
-            selected = carPlay,
+            selected = carPlay, alpha = true,
         ) { CarSettings.setCarSystem(CarSystem.CARPLAY) }
         if (carPlay && !hasCert) {
             androidx.compose.material3.TextButton(onClick = onOpenCertSetup) {

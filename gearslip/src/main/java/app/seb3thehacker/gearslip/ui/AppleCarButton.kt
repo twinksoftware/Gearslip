@@ -84,17 +84,22 @@ internal fun AppleCarButton(main: Boolean = false) {
         }
     }
     // With CarPlay chosen it is the wireless button itself, in that button's place and look.
+    // Either way it carries a large Alpha badge: this is experimental and should look it.
     if (main) {
         androidx.compose.material3.Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.carplay_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.apple_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(10.dp))
+            AlphaBadge()
         }
     } else {
         FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp)) {
             Icon(Icons.Rounded.DirectionsCar, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.apple_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(10.dp))
+            AlphaBadge()
         }
     }
 
@@ -175,6 +180,21 @@ internal fun AppleCarButton(main: Boolean = false) {
                 }) { Text(stringResource(R.string.bluetooth_settings)) }
             },
             confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** "Alpha", big and amber, beside anything CarPlay: it is experimental and may not work. */
+@Composable
+internal fun AlphaBadge() {
+    val dark = gearslipDark()
+    androidx.compose.material3.Surface(
+        color = warningContainer(dark), contentColor = onWarningContainer(dark),
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            stringResource(R.string.alpha_badge), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }

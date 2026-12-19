@@ -76,7 +76,7 @@ object AppSettings {
      * Only the alias changes: the driver's "always open with Gearslip" choice for the car is kept.
      */
     fun applyGearslipEnabled(context: Context) {
-        val value = gearslipEnabled(context) && cableEnabled(context)
+        val value = gearslipEnabled(context) && cableEnabled(context) && !usbWaitsForCert(context)
         val appContext = context.applicationContext
         // The class name comes from the code's namespace, not the package: a debug build installs
         // as ".dev", but the alias is still app.seb3thehacker.gearslip.GearslipUsbAccessory.
@@ -96,6 +96,13 @@ object AppSettings {
      * Whether Gearslip answers the car's USB connection. Off, the cable is left to stock Android
      * Auto (or just charges), while wireless keeps working. On by default.
      */
+    /**
+     * The CarPlay protocol is chosen and no certificate is set up. A cable always speaks Android
+     * Auto, which can't work without one, so Gearslip leaves the cable alone until there is one.
+     */
+    fun usbWaitsForCert(context: Context): Boolean =
+        app.seb3thehacker.gearslip.car.CarSettings.carPlay && !CertProvider.hasAnyCert(context)
+
     fun cableEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_CABLE_ENABLED, true)
 

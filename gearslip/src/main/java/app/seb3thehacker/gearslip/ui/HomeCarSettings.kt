@@ -624,7 +624,7 @@ val appColors by CarSettings.appColors.collectAsState()
                     stringResource(R.string.setup_car_system),
                     listOf(
                         app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO to stringResource(R.string.setup_system_aa),
-                        app.seb3thehacker.gearslip.car.CarSystem.CARPLAY to stringResource(R.string.setup_system_carplay),
+                        app.seb3thehacker.gearslip.car.CarSystem.CARPLAY to stringResource(R.string.car_system_carplay),
                     ),
                     system, CarSettings::setCarSystem,
                     note = stringResource(R.string.car_system_note),

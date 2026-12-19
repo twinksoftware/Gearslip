@@ -285,6 +285,8 @@ class GearslipActivity : ComponentActivity(), Projection {
     override fun onResume() {
         super.onResume()
         shownOnPhone = true
+        // A certificate set up or removed since, or the car system changed: the cable follows.
+        AppSettings.applyGearslipEnabled(this)
     }
 
     override fun onStop() {
@@ -433,6 +435,10 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("accessory attached, but Gearslip is switched off - not connecting")
             return
         }
+        if (AppSettings.usbWaitsForCert(this)) {
+            GearslipLog.i("accessory attached, but CarPlay is chosen and there's no certificate for the cable - not connecting")
+            return
+        }
         val accessory = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
         if (accessory == null) {
             GearslipLog.e("attach intent carried no accessory")
@@ -479,7 +485,7 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** Wireless gave up before reaching the car: use the cable if there is one. */
     private fun fallBackToCable() {
-        if (!AppSettings.gearslipEnabled(this) || !AppSettings.cableEnabled(this)) return
+        if (!AppSettings.gearslipEnabled(this) || !AppSettings.cableEnabled(this) || AppSettings.usbWaitsForCert(this)) return
         if (descriptor != null || wirelessSocket != null) return
         val accessory = deferredAccessory ?: CableLink.attached(this) ?: return
         deferredAccessory = null
@@ -489,7 +495,7 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** Home's Connect with cable. */
     private fun connectCableByHand() {
-        if (!AppSettings.gearslipEnabled(this)) return
+        if (!AppSettings.gearslipEnabled(this) || AppSettings.usbWaitsForCert(this)) return
         val accessory = deferredAccessory ?: CableLink.attached(this)
         if (accessory == null) {
             GearslipLog.w("cable: nothing is plugged in")

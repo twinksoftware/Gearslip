@@ -245,6 +245,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setCarSystem(system: CarSystem) {
         carSystemFlow.value = system
         AppSettings.putString(app, KEY_CAR_SYSTEM, system.name)
+        AppSettings.applyGearslipEnabled(app)
     }
 
     private val videoBitrateFlow = MutableStateFlow(VideoBitrate.AUTO)

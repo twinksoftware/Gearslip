@@ -62,6 +62,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -432,7 +433,7 @@ internal fun AudioChoice() {
 }
 
 @Composable
-internal fun AudioCard(title: String, tag: String?, body: String, selected: Boolean, onClick: () -> Unit) {
+internal fun AudioCard(title: String, tag: String?, body: String, selected: Boolean, alpha: Boolean = false, onClick: () -> Unit) {
     val c = introColors()
     val shape = MaterialTheme.shapes.extraLarge
     Row(
@@ -447,7 +448,15 @@ internal fun AudioCard(title: String, tag: String?, body: String, selected: Bool
     ) {
         RadioButton(selected = selected, onClick = null)
         Column(Modifier.padding(start = 12.dp)) {
-            Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.bodyLarge)
+            if (alpha) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.width(10.dp))
+                    AlphaBadge()
+                }
+            } else {
+                Text(title, color = if (selected) c.onPrimaryC else c.onSurface, style = MaterialTheme.typography.bodyLarge)
+            }
             tag?.let { Text(it, color = c.primary, style = MaterialTheme.typography.labelMedium) }
             Text(
                 body, color = if (selected) c.onPrimaryC else c.onVariant,

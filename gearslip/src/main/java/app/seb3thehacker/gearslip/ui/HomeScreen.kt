@@ -274,8 +274,16 @@ private fun HomeHeader() {
 private fun CableNeedsCertCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit) {
     val context = LocalContext.current
     CarSettings.carSystem.collectAsStateWithLifecycle().value
-    val cable = status.route == SessionStatus.Route.ANDROID_AUTO_USB
-    if (!CarSettings.carPlay || !cable || remember(status) { CertProvider.hasAnyCert(context) }) return
+    // Gearslip doesn't answer the cable in this case, so look for the car on it every few seconds.
+    var plugged by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            plugged = app.seb3thehacker.gearslip.AppSettings.usbWaitsForCert(context) &&
+                app.seb3thehacker.gearslip.CableLink.attached(context) != null
+            kotlinx.coroutines.delay(2_000)
+        }
+    }
+    if (!plugged) return
     val dark = gearslipDark()
     val container = warningContainer(dark)
     val content = onWarningContainer(dark)
@@ -511,7 +519,19 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             // CarPlay chosen in setup takes the wireless button over. Otherwise cars with only
             // CarPlay get their own button, in debug builds until it's been tested in a car.
             val system by CarSettings.carSystem.collectAsStateWithLifecycle()
-            if (CarSettings.carPlay) AppleCarButton(main = true) else WirelessButton()
+            if (CarSettings.carPlay) {
+                AppleCarButton(main = true)
+                // Back to Android Auto in one tap, landing where its certificate is set up.
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        CarSettings.setCarSystem(app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO)
+                        onOpenCarGroup(CarGroup.CONNECTION)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.home_use_android_auto)) }
+            } else {
+                WirelessButton()
+            }
             CableButton()
             if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system != app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) AppleCarButton()
         }
