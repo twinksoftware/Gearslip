@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -480,13 +482,18 @@ private fun Step(
     var opened by rememberSaveable(title) { mutableStateOf(false) }
     val expanded = !done || opened || doneLine == null
     val shape = MaterialTheme.shapes.extraLarge
+    // The tick says it to the eye; TalkBack hears it as the card's state, and what a tap on a done
+    // card does.
+    val state = stringResource(if (done) R.string.setup_state_done else R.string.setup_state_to_do)
+    val tapLabel = stringResource(if (opened) R.string.setup_hide_details else R.string.setup_show_details)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(if (current) Modifier.border(BorderStroke(2.dp, c.primary), shape) else Modifier)
-            .clickable(enabled = done && doneLine != null) { opened = !opened }
+            .semantics(mergeDescendants = true) { stateDescription = state }
+            .then(if (done && doneLine != null) Modifier.clickable(onClickLabel = tapLabel) { opened = !opened } else Modifier)
             .animateContentSize()
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
