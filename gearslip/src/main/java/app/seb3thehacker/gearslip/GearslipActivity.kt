@@ -464,7 +464,13 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** A wireless session, or its start-up, is under way. */
     private fun wirelessActive(): Boolean =
-        wirelessSocket != null || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+        wirelessSessionRunning() || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+
+    /**
+     * A session runs on [wirelessSocket]. The socket alone doesn't say: one the car ended stays
+     * set until Gearslip ends a session itself, and held a plugged-in cable back for good.
+     */
+    private fun wirelessSessionRunning(): Boolean = wirelessSocket != null && worker?.isAlive == true
 
     /**
      * [accessory] is the one plugged in, compared by what it says it is: [UsbAccessory.equals]
@@ -480,7 +486,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     /** Wireless gave up before reaching the car: use the cable if there is one. */
     private fun fallBackToCable() {
         if (!AppSettings.gearslipEnabled(this) || !AppSettings.cableEnabled(this)) return
-        if (descriptor != null || wirelessSocket != null) return
+        if (descriptor != null || wirelessSessionRunning()) return
         val accessory = deferredAccessory ?: CableLink.attached(this) ?: return
         deferredAccessory = null
         GearslipLog.i("wireless gave up - trying the cable")
