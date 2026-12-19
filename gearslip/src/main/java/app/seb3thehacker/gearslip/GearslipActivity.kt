@@ -634,6 +634,7 @@ class GearslipActivity : ComponentActivity(), Projection {
             vehicleProfileFor = { info -> VehicleProfiles.find(VehicleProfiles.load(this), info) },
             phoneIcons = { PhoneIcons.pngs(this) },
         )
+        runner.onEnded = { endedByCar(runner) }
         this.runner = runner
         worker = Thread { runner.run() }.apply { name = "gearslip"; start() }
         holdLocation()
@@ -658,9 +659,21 @@ class GearslipActivity : ComponentActivity(), Projection {
             wireless = true,
             phoneIcons = { PhoneIcons.pngs(this) },
         )
+        runner.onEnded = { endedByCar(runner) }
         this.runner = runner
         worker = Thread { runner.run() }.apply { name = "gearslip"; start() }
         holdLocation()
+    }
+
+    /**
+     * The car ended [runner]'s session: a goodbye, a dropped link or a rejection. Torn down as if
+     * Gearslip had ended it, or the car screen, the encoder and the location service ran on in
+     * the driver's pocket. The car's Bluetooth stays, so a car that asks again gets a new session.
+     */
+    private fun endedByCar(runner: GearslipRunner) {
+        runOnUiThread {
+            if (this.runner === runner) closeAccessory("the car ended the session", goodbye = false, stopWireless = false)
+        }
     }
 
     /** Whether this session holds [app.seb3thehacker.gearslip.host.LocationKeepAlive]. */
