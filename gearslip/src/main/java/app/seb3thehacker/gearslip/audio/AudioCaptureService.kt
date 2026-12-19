@@ -305,9 +305,14 @@ class AudioCaptureService : Service() {
             )
         }
 
+        /**
+         * stopService, not startService with [ACTION_STOP]: Android refuses to start a service for
+         * an app that has sat in the background, and this runs from there too (the car-gone timer,
+         * a car that left with the phone locked), where the refusal crashed the app.
+         */
         fun stop() {
             val context = appContext ?: return
-            context.startService(Intent(context, AudioCaptureService::class.java).setAction(ACTION_STOP))
+            context.stopService(Intent(context, AudioCaptureService::class.java))
         }
     }
 }
