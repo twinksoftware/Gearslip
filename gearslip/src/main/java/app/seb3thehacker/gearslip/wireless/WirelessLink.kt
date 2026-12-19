@@ -89,8 +89,12 @@ object WirelessLink {
     /** Set by the activity: a start-up ended without reaching the car, so the cable can have a go. */
     @Volatile var onGaveUp: (() -> Unit)? = null
 
-    /** Set by the activity: whether the session on the socket still waits for the car's first message. */
-    @Volatile var sessionWaiting: (() -> Boolean)? = null
+    /**
+     * Set by the activity: whether the session on the socket can't carry the drive, because it
+     * still waits for the car's first message or has already ended. A box that starts over then
+     * needs a fresh connection.
+     */
+    @Volatile var sessionIdle: (() -> Boolean)? = null
 
     @Volatile private var rfcomm: BluetoothSocket? = null
     @Volatile private var listener: BluetoothServerSocket? = null
@@ -295,12 +299,13 @@ object WirelessLink {
                         log.i("<- StartRequest: projection at $ip:$port")
                         target = ip to port
                         // The car asks again while the connection it got still hasn't heard from
-                        // it: it started its side over, and waits on a fresh connection. Issue #18:
-                        // a Bolt left Gearslip waiting 88 seconds on the old one, then hung up.
-                        // A session already under way is left alone.
+                        // it, or after that connection ended: it started its side over, and waits
+                        // on a fresh connection. Issue #18: a Bolt left Gearslip waiting 88 seconds
+                        // on the old one, then hung up. A wireless box whose car side drops does
+                        // the same after the session ended. A session under way is left alone.
                         val net = joinedNet
-                        if (net != null && activeSsid != null && handedOver && sessionWaiting?.invoke() == true) {
-                            log.w("the car asked again while the connection still waits for it - connecting again")
+                        if (net != null && activeSsid != null && handedOver && sessionIdle?.invoke() == true) {
+                            log.w("the car asked again while no session runs on the connection - connecting again")
                             val run = ++tcpRun
                             Thread({ connectTcp(context, output, name, net, ip, port, run) }, "gearslip-wireless-tcp").start()
                             continue
@@ -327,7 +332,18 @@ object WirelessLink {
                         // stream, which aborts its socket; a phone running Android Auto just
                         // carries on, so the repeat is ignored while that network is in use.
                         if (ssid == activeSsid) {
-                            log.i("InfoResponse again for \"$ssid\", which the phone is already on - ignoring it")
+                            // But with no session on the connection (it ended, or the car never
+                            // spoke), the car is starting over: answering nothing left a box
+                            // waiting until it dropped Bluetooth and began again, in a loop.
+                            val net = joinedNet
+                            val known = target
+                            if (net != null && known != null && handedOver && sessionIdle?.invoke() == true) {
+                                log.w("InfoResponse again for \"$ssid\" with no session running - connecting again on it")
+                                val run = ++tcpRun
+                                Thread({ connectTcp(context, output, name, net, known.first, known.second, run) }, "gearslip-wireless-tcp").start()
+                            } else {
+                                log.i("InfoResponse again for \"$ssid\", which the phone is already on - ignoring it")
+                            }
                             continue
                         }
                         val join = { ip: String, port: Int -> joinWifi(context, output, name, ssid, password, bssid, ip, port) }

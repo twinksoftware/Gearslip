@@ -187,7 +187,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = { socket ->
             runOnUiThread { startWireless(socket) }
         }
-        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = { runner?.waitingForVersion == true }
+        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionIdle = { runner?.idle ?: true }
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = { runOnUiThread { fallBackToCable() } }
         // CarPlay cars (beta): the session draws through this activity, like an Android Auto one.
         app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = this
@@ -300,7 +300,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     override fun onDestroy() {
         super.onDestroy()
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = null
-        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = null
+        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionIdle = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = null
         CableLink.connect = null
