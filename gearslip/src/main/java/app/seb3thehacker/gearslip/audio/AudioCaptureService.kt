@@ -17,6 +17,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.IBinder
 import android.os.Process
+import androidx.core.content.IntentCompat
 import app.seb3thehacker.gearslip.GearslipLog
 import kotlin.math.abs
 
@@ -74,7 +75,7 @@ class AudioCaptureService : Service() {
             return START_NOT_STICKY
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        val data = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_RESULT_DATA, Intent::class.java) }
         if (data == null) {
             GearslipLog.e("audio: started without a consent result")
             CarAudio.denied()

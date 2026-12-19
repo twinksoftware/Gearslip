@@ -41,7 +41,9 @@ object GearslipAppCatalog {
     fun installed(context: Context): List<GearslipAppInfo> {
         val pm = context.packageManager
         val found = runCatching {
-            pm.queryIntentServices(Intent(ACTION), PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+            // The flags-object overload is API 33; the int one still works and is all 12 has.
+            @Suppress("DEPRECATION")
+            pm.queryIntentServices(Intent(ACTION), PackageManager.GET_META_DATA)
         }.getOrDefault(emptyList())
         return found.mapNotNull { info ->
             val service = info.serviceInfo ?: return@mapNotNull null
