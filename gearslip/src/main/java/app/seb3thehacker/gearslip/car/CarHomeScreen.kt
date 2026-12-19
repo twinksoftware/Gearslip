@@ -193,6 +193,13 @@ private fun MapPane(status: CarAppConnection.Status, frame: CarEnvironment.Frame
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Nothing can be installed from the car, so say where on the phone to look.
+                Text(
+                    stringResource(R.string.home_no_maps_phone),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             } else if (hasLast) {
                 // IDLE with a last app on record means the driver stopped it themselves - it will
                 // not come back on its own, so the screen must offer a way to bring it back rather
