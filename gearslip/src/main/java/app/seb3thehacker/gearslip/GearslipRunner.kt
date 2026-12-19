@@ -167,6 +167,12 @@ class GearslipRunner(
     @Volatile private var resyncAttempts = 0
     @Volatile private var lastKeyframeSentAt = 0L
 
+    /**
+     * Called on the session's thread when the session ends without [stop]: the car hung up or
+     * said goodbye, or the link failed. Whoever started the session tears it down from there.
+     */
+    @Volatile var onEnded: (() -> Unit)? = null
+
     fun run() {
         // This thread reads the car's acks; audio waits on them, so it can't be left at the back.
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
@@ -221,9 +227,9 @@ class GearslipRunner(
             // other kind of request with this car next time (see [ServiceDiscoveryQuirks]).
             if (!stopped && state == State.WAIT_SDR) switchDiscovery("hung up")
             running = false
-            // The car is gone, but nothing calls stop() when a wireless session drops: it waits
-            // for the next one. Close the music channel now, so the audio capture behind it,
-            // and the screen sharing Android shows for it, stop too (issue #43).
+            // The car is gone, and [onEnded] has the rest torn down from the main thread. Close
+            // the music channel now, so the audio capture behind it, and the screen sharing
+            // Android shows for it, stop too (issue #43).
             // Pause the music first, as stop() does: a SOOEMAKA switched off with the car, and
             // the song played on, out of the phone's speaker once Gearslip gave it back.
             if (!stopped && state == State.DONE) CarServices.pausePhoneMedia()
@@ -232,6 +238,7 @@ class GearslipRunner(
             if (drainWriterOnExit) writer.awaitTermination(2, TimeUnit.SECONDS)
             writer.shutdownNow()
             log.flush()
+            if (!stopped) onEnded?.invoke()
         }
     }
 
