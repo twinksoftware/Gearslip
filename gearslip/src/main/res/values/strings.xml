@@ -10,6 +10,8 @@
     <string name="guide_mic_body">Gearslip uses it to send your music to the car and to hear you when you ask for something or reply to a message. What you say stays on the phone.</string>
     <string name="guide_location_title">Location.</string>
     <string name="guide_location_body">The car\'s map and nearby searches need it. Without it, the dashboard shows no map.</string>
+    <string name="setup_location_precise">Android gave Gearslip only your approximate location. The car\'s map needs your precise location to follow you.</string>
+    <string name="setup_location_precise_action">Use precise location</string>
     <string name="guide_calendar_title">Calendar.</string>
     <string name="guide_calendar_body">The car screen shows your next event. Gearslip only reads your calendar.</string>
     <string name="guide_calls_title">Calls and contacts.</string>
