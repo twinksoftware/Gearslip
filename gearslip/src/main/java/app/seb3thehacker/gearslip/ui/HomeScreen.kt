@@ -2,6 +2,8 @@ package app.seb3thehacker.gearslip.ui
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.speech.SpeechModels
@@ -464,13 +466,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                     SessionStatus.Phase.FAILED -> status.headline
                 }
                 val detail = if (off) stringResource(R.string.status_off_detail) else when (status.phase) {
-                    SessionStatus.Phase.IDLE -> stringResource(
-                        when {
-                            !noCar -> R.string.status_idle_detail
-                            grapheneOs -> R.string.status_no_car_graphene
-                            else -> R.string.status_no_car
-                        },
-                    )
+                    SessionStatus.Phase.IDLE -> stringResource(R.string.status_idle_detail)
                     SessionStatus.Phase.PROJECTING -> stringResource(R.string.status_projecting_detail)
                     SessionStatus.Phase.DISCONNECTED -> stringResource(R.string.status_disconnected_detail)
                     SessionStatus.Phase.CONNECTING -> when (status.stuckOn) {
@@ -499,14 +495,33 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                 Text(detail, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        // GrapheneOS keeps its USB-C port setting under Security & privacy.
-        if (noCar && grapheneOs && !off) {
-            Spacer(Modifier.height(12.dp))
-            // Full width and the same height as the connect buttons under it, so the card's buttons line up.
-            androidx.compose.material3.FilledTonalButton(
-                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        // The longer advice waits behind a link, so a new driver sees one line and a button.
+        val quiet = status.phase == SessionStatus.Phase.IDLE || status.phase == SessionStatus.Phase.DISCONNECTED
+        if (quiet && !off) {
+            var tips by rememberSaveable { mutableStateOf(false) }
+            androidx.compose.material3.TextButton(onClick = { tips = !tips }) {
+                Text(stringResource(R.string.status_not_working))
+            }
+            if (tips) {
+                Text(
+                    stringResource(
+                        when {
+                            !noCar -> R.string.status_tips
+                            grapheneOs -> R.string.status_no_car_graphene
+                            else -> R.string.status_no_car
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                // GrapheneOS keeps its USB-C port setting under Security & privacy.
+                if (noCar && grapheneOs) {
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+                }
+            }
         }
         // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
         if (status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) {
@@ -526,22 +541,9 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.status_turn_on), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
-        // The other way in: wireless, right under the cable's instructions.
         if (!live && !off) {
             Spacer(Modifier.height(20.dp))
-            // Android Auto or the CarPlay protocol, one tap apart (debug builds until CarPlay is
-            // tested in a car). CarPlay takes the wireless button over; the cable stays Android Auto.
-            val system by CarSettings.carSystem.collectAsStateWithLifecycle()
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
-                CarSystemSwitch()
-                CarSystemHint(Modifier.padding(bottom = 12.dp))
-            }
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) {
-                AppleCarButton(main = true)
-            } else {
-                WirelessButton()
-            }
-            CableButton()
+            ConnectControls()
         }
       }
     }
@@ -582,3 +584,65 @@ private const val NO_CAR_MS = 10_000L
 private fun Context.appVersionName(): String =
     runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
+/** Which link the Connect button uses. Automatic takes the cable when one is plugged in. */
+private enum class LinkChoice(val label: Int) {
+    AUTO(R.string.connect_link_auto), CABLE(R.string.connect_link_cable), WIRELESS(R.string.connect_link_wireless)
+}
+
+/**
+ * One Connect button for every link. A small selector under it is there for the driver who cares
+ * which one runs; the button itself reads the same either way. The link buttons keep their
+ * dialogs, and this asks for them by counting up a request.
+ */
+@Composable
+private fun ConnectControls() {
+    val context = LocalContext.current
+    var choice by rememberSaveable { mutableStateOf(LinkChoice.AUTO) }
+    var menu by remember { mutableStateOf(false) }
+    var cable by remember { mutableStateOf(0) }
+    var wireless by remember { mutableStateOf(0) }
+    // Android Auto or the CarPlay protocol, one tap apart (debug builds until CarPlay is tested
+    // in a car). CarPlay takes the wireless link over; the cable stays Android Auto.
+    val system by CarSettings.carSystem.collectAsStateWithLifecycle()
+    val carPlay = app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD &&
+        system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY
+    val cableOn = remember { app.seb3thehacker.gearslip.AppSettings.cableEnabled(context) }
+    if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) CarSystemSwitch()
+    Spacer(Modifier.height(12.dp))
+    Button(
+        onClick = {
+            val useCable = cableOn && !carPlay && when (choice) {
+                LinkChoice.CABLE -> true
+                LinkChoice.WIRELESS -> false
+                LinkChoice.AUTO -> app.seb3thehacker.gearslip.CableLink.attached(context) != null
+            }
+            if (useCable) cable++ else wireless++
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+    ) {
+        Text(stringResource(R.string.connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (carPlay) {
+            Spacer(Modifier.width(10.dp))
+            AlphaBadge()
+        }
+    }
+    if (cableOn && !carPlay) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.TextButton(onClick = { menu = true }) {
+                Text(stringResource(R.string.connect_link_label, stringResource(choice.label)))
+            }
+            androidx.compose.material3.DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                LinkChoice.entries.forEach { option ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(option.label)) },
+                        onClick = { choice = option; menu = false },
+                    )
+                }
+            }
+        }
+    }
+    // The link buttons stay in the tree for their dialogs and permission prompts.
+    if (carPlay) AppleCarButton(main = true, request = wireless, showButton = false)
+    else WirelessButton(request = wireless, showButton = false)
+    CableButton(request = cable, showButton = false)
+}

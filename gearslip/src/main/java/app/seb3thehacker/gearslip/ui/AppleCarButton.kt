@@ -61,7 +61,7 @@ private val APPLE_PERMISSIONS =
  * typing the phone's Bluetooth address once, which the car checks.
  */
 @Composable
-internal fun AppleCarButton(main: Boolean = false) {
+internal fun AppleCarButton(main: Boolean = false, request: Int = 0, showButton: Boolean = true) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf<List<BluetoothDevice>?>(null) }
     var askAddress by remember { mutableStateOf(false) }
@@ -85,9 +85,10 @@ internal fun AppleCarButton(main: Boolean = false) {
             else -> ask.launch(APPLE_PERMISSIONS)
         }
     }
+    androidx.compose.runtime.LaunchedEffect(request) { if (request > 0) onClick() }
     // With CarPlay chosen it is the wireless button itself, in that button's place and look.
     // Either way it carries a large Alpha badge: this is experimental and should look it.
-    if (main) {
+    if (!showButton) Unit else if (main) {
         androidx.compose.material3.Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
             Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
