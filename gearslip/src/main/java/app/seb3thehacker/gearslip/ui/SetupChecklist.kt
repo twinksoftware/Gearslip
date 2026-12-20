@@ -482,6 +482,11 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
+        // Turning the switch on is a yes; this is the no, so declining ticks the step too.
+        action = stringResource(R.string.setup_usage_no) to {
+            UsageStats.set(context, false)
+            onChange()
+        },
         wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
     )
     Step(
