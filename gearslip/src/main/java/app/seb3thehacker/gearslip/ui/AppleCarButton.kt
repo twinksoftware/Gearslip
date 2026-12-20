@@ -28,9 +28,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,4 +199,50 @@ internal fun AlphaBadge() {
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
+}
+
+/**
+ * Android Auto or the CarPlay protocol, in one tap: on Home above the connect buttons, and under
+ * Connection. The same choice setup makes, saved the same way.
+ */
+@Composable
+internal fun CarSystemSwitch(modifier: Modifier = Modifier) {
+    val system by app.seb3thehacker.gearslip.car.CarSettings.carSystem.collectAsState()
+    val choices = listOf(
+        app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO,
+        app.seb3thehacker.gearslip.car.CarSystem.CARPLAY,
+    )
+    androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        choices.forEachIndexed { i, choice ->
+            SegmentedButton(
+                selected = system == choice,
+                onClick = { app.seb3thehacker.gearslip.car.CarSettings.setCarSystem(choice) },
+                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, choices.size),
+                icon = {},
+            ) {
+                // The Alpha badge rides on the CarPlay button below; here it wrapped.
+                Text(
+                    stringResource(
+                        if (choice == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) R.string.apple_connect else R.string.setup_system_aa,
+                    ),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** One line under the switch saying what the choice means for the cable and the certificate. */
+@Composable
+internal fun CarSystemHint(modifier: Modifier = Modifier) {
+    val system by app.seb3thehacker.gearslip.car.CarSettings.carSystem.collectAsState()
+    Text(
+        stringResource(
+            if (system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) R.string.car_system_hint_carplay
+            else R.string.car_system_hint_aa,
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 6.dp),
+    )
 }

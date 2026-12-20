@@ -1192,11 +1192,11 @@
     <string name="setup_system_aa">Android Auto</string>
     <string name="setup_system_aa_body">Connects by cable or wireless, and needs a car certificate.</string>
     <string name="setup_system_carplay_body">Experimental and unfinished, so expect it to fail. Connects only wirelessly and needs no certificate. A cable connects as Android Auto, and only once a certificate is set up.</string>
-    <string name="car_system_note">The CarPlay protocol is experimental. It connects only wirelessly and needs no certificate. A cable connects as Android Auto, and only once a certificate is set up.</string>
+    <!-- Under the Android Auto / CarPlay switch on Home and under Connection -->
+    <string name="car_system_hint_aa">Android Auto connects by cable or wirelessly, and needs a certificate.</string>
+    <string name="car_system_hint_carplay">The CarPlay protocol is experimental. It connects only wirelessly and needs no certificate. A cable still connects as Android Auto, which needs one.</string>
     <string name="setup_system_carplay_cert">Set up a certificate for the cable</string>
-    <string name="car_system_carplay">CarPlay protocol (alpha)</string>
     <string name="alpha_badge">Alpha</string>
-    <string name="home_use_android_auto">Use Android Auto with a certificate instead</string>
     <string name="home_cable_cert_title">A cable needs a certificate</string>
     <string name="home_cable_cert_body">With the CarPlay protocol chosen and no certificate set up, Gearslip leaves the cable alone. To use the cable, set up a certificate for Android Auto.</string>
     <string name="setup_page_permissions">Permissions</string>

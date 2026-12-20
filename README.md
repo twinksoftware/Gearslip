@@ -128,7 +128,14 @@ app.seb3thehacker.gearslip
 - **Apps without a car screen** can still reach the car through a separate screen-sharing
   mode.
 - **Gearslip works with [LIVI](https://github.com/f-io/LIVI),** the open-source head unit
-  used in homemade car dashboards.
+  used in homemade car dashboards. For wireless, set LIVI's Wi-Fi to 5 GHz. On 2.4 GHz the
+  video shares its band with Bluetooth, so the picture lags and Bluetooth music stutters.
+- **Cars that show only CarPlay are in testing.** Test builds can reach such a car over the
+  CarPlay protocol: pick CarPlay on the Home screen, above the connect buttons. It works
+  only wirelessly and needs no certificate, but it is unfinished and fails in many cars. A
+  cable still connects as Android Auto, with a certificate. The head unit must carry
+  Apple's authentication chip, as every real car does, so LIVI on a PC without one can't
+  take a CarPlay connection.
 
 ## Usage notes
 
@@ -229,8 +236,8 @@ into a spot only Google's own app was meant to fill.
 
 ## Trademarks
 
-Android, Android Auto, Google Messages, and Waze are trademarks of Google LLC. Spotify is
-a trademark of Spotify AB. Gearslip is not affiliated with, endorsed by, or sponsored by
+Android, Android Auto, Google Messages, and Waze are trademarks of Google LLC. CarPlay is a
+trademark of Apple Inc. Spotify is a trademark of Spotify AB. Gearslip is not affiliated with, endorsed by, or sponsored by
 any of these companies. All other names belong to their owners.
 
 ## License

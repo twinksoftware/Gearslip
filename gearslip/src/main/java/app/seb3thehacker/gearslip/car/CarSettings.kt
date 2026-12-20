@@ -189,7 +189,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val systemSpeechFlow = MutableStateFlow(false)
     private val carSensorsFlow = MutableStateFlow(false)
     private val passengerUnlockFlow = MutableStateFlow(false)
-    private val adaptiveVideoFlow = MutableStateFlow(false)
+    private val adaptiveVideoFlow = MutableStateFlow(true)
     private val clusterVideoFlow = MutableStateFlow(true)
     private val debugBadgeFlow = MutableStateFlow(true)
     private val seenSafetyWarningFlow = MutableStateFlow(false)
@@ -696,7 +696,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         }
         carSensorsFlow.value = AppSettings.getString(app, KEY_CAR_SENSORS, "false") == "true"
         passengerUnlockFlow.value = AppSettings.getString(app, KEY_PASSENGER_UNLOCK, "false") == "true"
-        adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "false") == "true"
+        adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "true") == "true"
         clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "true") == "true"
         debugBadgeFlow.value = AppSettings.getString(app, KEY_DEBUG_BADGE, "true") == "true"
         seenSafetyWarningFlow.value = AppSettings.getString(app, KEY_SEEN_SAFETY_WARNING, "false") == "true"

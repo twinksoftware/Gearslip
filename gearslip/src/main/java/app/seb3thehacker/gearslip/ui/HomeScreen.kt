@@ -516,24 +516,19 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         // The other way in: wireless, right under the cable's instructions.
         if (!live) {
             Spacer(Modifier.height(20.dp))
-            // CarPlay chosen in setup takes the wireless button over. Otherwise cars with only
-            // CarPlay get their own button, in debug builds until it's been tested in a car.
+            // Android Auto or the CarPlay protocol, one tap apart (debug builds until CarPlay is
+            // tested in a car). CarPlay takes the wireless button over; the cable stays Android Auto.
             val system by CarSettings.carSystem.collectAsStateWithLifecycle()
-            if (CarSettings.carPlay) {
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
+                CarSystemSwitch()
+                CarSystemHint(Modifier.padding(bottom = 12.dp))
+            }
+            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) {
                 AppleCarButton(main = true)
-                // Back to Android Auto in one tap, landing where its certificate is set up.
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        CarSettings.setCarSystem(app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO)
-                        onOpenCarGroup(CarGroup.CONNECTION)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.home_use_android_auto)) }
             } else {
                 WirelessButton()
             }
             CableButton()
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system != app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) AppleCarButton()
         }
       }
     }

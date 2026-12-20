@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -619,19 +620,22 @@ val appColors by CarSettings.appColors.collectAsState()
         CarGroup.CONNECTION -> {
             // CarPlay or Android Auto, as chosen in setup: debug builds until CarPlay is tested.
             if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
-                val system by CarSettings.carSystem.collectAsState()
-                Choice(
-                    stringResource(R.string.setup_car_system),
-                    listOf(
-                        app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO to stringResource(R.string.setup_system_aa),
-                        app.seb3thehacker.gearslip.car.CarSystem.CARPLAY to stringResource(R.string.car_system_carplay),
-                    ),
-                    system, CarSettings::setCarSystem,
-                    note = stringResource(R.string.car_system_note),
-                )
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(stringResource(R.string.setup_car_system), style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    CarSystemSwitch()
+                    CarSystemHint()
+                }
                 SettingsDivider()
             }
             ConnectionRows()
+            SettingsDivider()
+            Toggle(
+                stringResource(R.string.car_adaptive_video),
+                adaptiveVideo,
+                CarSettings::setAdaptiveVideoEnabled,
+                note = stringResource(R.string.car_adaptive_video_note),
+            )
         }
         CarGroup.PLACES -> Unit
         CarGroup.WARNINGS -> {
@@ -660,27 +664,11 @@ val appColors by CarSettings.appColors.collectAsState()
                     note = stringResource(R.string.car_vehicle_data_note),
                 )
                 SettingsDivider()
-                Toggle(
-                    stringResource(R.string.car_adaptive_video),
-                    adaptiveVideo,
-                    CarSettings::setAdaptiveVideoEnabled,
-                    note = stringResource(R.string.car_adaptive_video_note),
-                )
-                SettingsDivider()
                 Toggle(stringResource(R.string.car_turn_chime), turnChime, CarSettings::setTurnChime, note = stringResource(R.string.car_turn_chime_note))
                 SettingsDivider()
                 Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
                 SettingsDivider()
                 PassengerUnlockToggle()
-            } else if (adaptiveVideo) {
-                // Turned on from the intro without the experimental switch: still there to turn off.
-                SettingsDivider()
-                Toggle(
-                    stringResource(R.string.car_adaptive_video),
-                    adaptiveVideo,
-                    CarSettings::setAdaptiveVideoEnabled,
-                    note = stringResource(R.string.car_adaptive_video_note),
-                )
             }
         }
     }
