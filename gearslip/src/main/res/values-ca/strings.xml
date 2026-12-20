@@ -1,3 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="touch_relay_description">Deixeu que Gearslip reprodueixi els tocs de la pantalla del cotxe a la pantalla de telefon enmirallada. Gearslip no llegeix el continugt de la pantalla.</string>
+    <string name="guide_usage_title">Ajuda altres conductors.</string>
+    <string name="guide_safety_title">Condueix amb seguretat.</string>
+    <string name="guide_safety_body">Gearslip no és oficial. Cap productor de cotxes fa o comprova aquest software, i aquest pot acabar fallant sense preavís. Configura\'l abans de sortir i mantingues la vista a la carretera.</string>
+    <string name="guide_mic_title">Microfon.</string>
+    <string name="guide_mic_body">Gearslip usa això per enviar la teva música al cotxe i per escoltar-la tu quan tu preguntes alguna cosa o respons algun missatge. El que tu diguis estarà en el telèfon.</string>
+    <string name="guide_location_title">Localització.</string>
+    <string name="guide_location_body">El mapa del cotxe i les cerques proximes necessiten això. Sense això, no es pot mostrar l\'esquema al mapa.</string>
+    <string name="setup_nearby_body">Troba el teu cotxe usant Bluetooth, per connectar mitjançant connexió innal·lambrica i emparallar això per les trucades a través del cotxe.</string>
+    <string name="setup_location_precise">Android dona a Gearslip només la teva poisició aproximada. El mapa del cotxe necessita la teva ubicació precisa per seguir on ets.</string>
+    <string name="setup_location_precise_action">Usa localització precisa</string>
+    <string name="guide_calendar_title">Calendari.</string>
+    <string name="guide_calendar_body">La pantalla del cotxe mostra el teu següent event. Gearslip només llegeix el teu calendari.</string>
+    <string name="guide_calls_title">Trucades i contactes.</string>
+    <string name="guide_calls_body">El cotxe mostra el nom de qui està trucant, i la aplicació del telefon por trucar a un número o trucar a un dels teus contactes. Gearslip només els llegeix.</string>
+    <string name="guide_bluetooth_title">Bluetooth.</string>
+    <string name="guide_bluetooth_body">El primer cop que connectis, Gearslip oferirà d\'emparallar el teu telèfon amb el cotxe, per tant reprodueix a través dels teus altaveus.</string>
+    <string name="guide_notifications_title">Notificacions.</string>
+    <string name="guide_notifications_body">Mentre Gearslip estigui connectat, aquest mostrarà la notificació amb un butó de parar. Sense aquest, Android ho ocultarà.</string>
+    <string name="guide_messages_title">Missatges.</string>
+    <string name="guide_messages_body">"El cotxe mostra els teus missatges, els llegeix  en veu alta i et deixo respondre\'ls, Habilita Gearslip a la llista per obrir-los."</string>
+    <string name="guide_android_auto_title">Apaga Android Auto.</string>
+    <string name="guide_android_auto_body">Android Auto continua instal·lat, i aquest està lluitant amb Gearslip per la connexió USB del cotxe. Deshabilitat o desinstal·la Android Auto en aquesta pantalla</string>
+    <string name="guide_default_title">Escull Gearslip.</string>
+    <string name="guide_default_body">Si el teu telefon pregunta quina aplicació ha d\'obrir quan connectis el telefón al cotxe, escull Gearslip i marca Sempre.</string>
+    <string name="guide_audio_title">Audio per a cotxe</string>
+    <string name="guide_audio_body">Escull com la musica arriba al cotxe. Les trucades aniran per Bluetooth en qualsevol camí.</string>
+    <string name="guide_voice_title">Veu.</string>
+    <string name="guide_voice_body">"Pregunta per direccions, musica, o  trucada per veu. El teu telefon converteix les paraules a text per si mateix, i res del que siguis serà obiat.  Això necssita descarregar  %1$s MB,  una vegada, Usa Wi.Fi si ho necessites."</string>
+    <string name="guide_readable_title">Notificacions llegibles.</string>
+    <string name="guide_answer_title">Respon trucades.</string>
+    <string name="guide_apps_title">Bona companyia.</string>
+    <string name="guide_buttons_title">Botons.</string>
+    <string name="guide_download_voice">Descarrega la veu</string>
+    <string name="guide_set_up">Configuració</string>
+    <string name="guide_voice_ready">Veu està llesta.</string>
+    <string name="guide_voice_failed">La teva descàrrega no ha finalitzat. Pitja Descarregar la veu per provar-ho un altre cop.</string>
+    <string name="guide_audio_bluetooth">Bluetooth</string>
+    <string name="guide_recommended">Recomenat</string>
+    <string name="guide_audio_usb">A través de Gearslip</string>
 </resources>
