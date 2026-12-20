@@ -1542,7 +1542,7 @@ class GearslipRunner(
         lastCut = null
         decoderBound = false
         adaptiveVideo = CarSettings.adaptiveVideoEnabled.value
-        if (adaptiveVideo) log.i("video: adaptive bitrate on (experimental)")
+        if (adaptiveVideo) log.i("video: adaptive bitrate on")
         // Paced, the FrameStretcher below holds each picture until the car has room and repeats a
         // still screen's last one, so the encoder does neither. Without a stretcher it must.
         fun newSource(paced: Boolean) = VideoSource(
@@ -1603,7 +1603,36 @@ class GearslipRunner(
                 ?.also { it.start() }
         }
         hotPhone?.apply()
+        sendStartAgainSoon()
     }
+
+    /**
+     * LIVI drops the first two things of every new stream, the codec config and the first
+     * keyframe, so its screen stayed black until a touch made the stream start over. Keyframes
+     * come far apart, so nothing else repaired it. Sending both again a moment later costs one
+     * keyframe per start. Only the newest start's resend goes out.
+     */
+    private fun sendStartAgainSoon() {
+        val mine = ++startResends
+        Thread {
+            try {
+                Thread.sleep(START_RESEND_MS)
+            } catch (_: InterruptedException) {
+                return@Thread
+            }
+            if (stopped || !videoProjected || mine != startResends) return@Thread
+            val config = lastCodecConfig ?: return@Thread
+            send(MSG_MEDIA_CODEC_CONFIG, config, encrypted = true, channel = videoChannelId)
+            videoSource?.requestSyncFrame()
+            stretcher?.redraw()
+            log.i("video: codec config and keyframe sent again, for a car that drops a stream's first frames")
+        }.apply {
+            isDaemon = true
+            name = "gearslip-start-resend"
+        }.start()
+    }
+
+    @Volatile private var startResends = 0
 
     /** Lowers the bitrate while the phone is hot: see [HotPhone]. */
     @Volatile private var hotPhone: HotPhone? = null
@@ -1763,6 +1792,7 @@ class GearslipRunner(
             videoSource?.requestSyncFrame()
             // A still screen draws nothing new, and the keyframe needs a frame to be made from.
             stretcher?.redraw()
+            sendStartAgainSoon()
         } else if (VideoRestartQuirks.pausesOnly(tls.headUnitKey)) {
             log.i("the car is showing its own screen - video paused, audio carries on")
         } else {
@@ -2142,6 +2172,9 @@ class GearslipRunner(
 
         /** A goodbye this soon after a restarted stream is the car refusing it (issue #115). */
         const val RESTART_HANGUP_MS = 2_000L
+
+        /** How long after a stream starts its codec config and keyframe go out again. */
+        const val START_RESEND_MS = 700L
 
         // protobuf/aap_protobuf/service/control/ControlMessageType.proto:7-17
         const val MSG_VERSION_REQUEST = 1
