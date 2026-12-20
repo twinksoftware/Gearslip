@@ -184,6 +184,9 @@ class Iap2SenderSession(
          */
         const val MFI_SILENT_RETRY_WINDOW_MS = 1_500L
 
+        /** How long to wait for the head unit's certificate before going on without one. */
+        const val CERTIFICATE_WAIT_MS = 4_000L
+
         /** 挑战档位（长度, 首次试探窗口）：顺序与窗口由 DiPlay/Audi 双端实测决定。 */
         private val MFI_ATTEMPTS = listOf(32 to 3_000L, 20 to 6_000L, 16 to 3_000L)
 
@@ -236,8 +239,16 @@ class Iap2SenderSession(
             log("iap2 identified as real car ($identityText) - MFi prefers 20B (real iPhone capture length; 32B unstable on real cars)")
         }
         send(Iap2MessageIds.MFI_REQUEST_CERTIFICATE)
-        val certificate = expect(Iap2MessageIds.MFI_CERTIFICATE, deadline)
-        log("iap2 rx=0xaa01 certificate bytes=${certificate.body.size} (verification skipped)")
+        // A car answers within a fraction of a second. A head unit without Apple's authentication
+        // chip, like a desk PC running a head unit app, never answers at all. We don't check the
+        // certificate anyway, so after a short wait skip the challenge and report success.
+        val certificate =
+            expectOrNull(Iap2MessageIds.MFI_CERTIFICATE, wifiRescueDeadline(deadline, CERTIFICATE_WAIT_MS))
+        if (certificate == null) {
+            log("iap2 no 0xaa01 within ${CERTIFICATE_WAIT_MS}ms - head unit has no authentication chip, skipping the challenge")
+        } else {
+            log("iap2 rx=0xaa01 certificate bytes=${certificate.body.size} (verification skipped)")
+        }
         // 挑战长度按接收端身份选择（2026-10-11 奥迪字节级实测修正）：
         //  - 真车系（Audi/Delphi MIB 等）：**20B 首试**。真 iPhone 实录（carplay-wifi-extractor
         //    client）与参考实现发送端都用 20B；奥迪对 20B 秒答。32B 先行会导致车机
@@ -245,7 +256,7 @@ class Iap2SenderSession(
         //    32B→20B 的会话全部卡死，20B→（记忆命中）的会话全部秒通。
         //  - 测试台 DiPlay（Carlinkit AuthV3 EC 身份）：**只接受精确 32B**，长度不符直接断链。
         // 全部无应答也不中止——我们不校验签名（0xAA05 自报），由 0x5702 是否应答判定放行。
-        runMfiChallenge(deadline, prefer20First = legacyCar, receiverKey = identityText)
+        if (certificate != null) runMfiChallenge(deadline, prefer20First = legacyCar, receiverKey = identityText)
         send(Iap2MessageIds.MFI_AUTHENTICATION_SUCCEEDED)
         log("iap2 tx=0xaa05 authentication-succeeded (self-reported)")
 
