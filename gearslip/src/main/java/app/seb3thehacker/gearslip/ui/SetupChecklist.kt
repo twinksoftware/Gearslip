@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
 import android.app.Activity
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -78,15 +79,23 @@ import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
 import app.seb3thehacker.gearslip.update.UpdateChecker
 
-/** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
+/** The Calls step: who's calling, the contacts, answering and dialling. */
 private val CALLS = arrayOf(
     Manifest.permission.READ_PHONE_STATE,
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.ANSWER_PHONE_CALLS,
     Manifest.permission.CALL_PHONE,
-    Manifest.permission.BLUETOOTH_CONNECT,
 )
+
+/**
+ * The Nearby devices step: the car's Bluetooth, for pairing and for connecting wirelessly. Its own
+ * step, so declining calls doesn't also block wireless; Android shows one dialog for both.
+ */
+private val NEARBY = buildList {
+    add(Manifest.permission.BLUETOOTH_CONNECT)
+    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+}.toTypedArray()
 private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 private val MIC = arrayOf(Manifest.permission.RECORD_AUDIO)
 
@@ -362,6 +371,7 @@ private fun PermissionsPage(
 ) {
     val context = LocalContext.current
     val mic = remember(tick) { allowed(context, *MIC) }
+    val nearby = remember(tick) { allowed(context, *NEARBY) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
     val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
@@ -380,6 +390,11 @@ private fun PermissionsPage(
         c, done = location, current = next == Needed.LOCATION,
         title = stringResource(R.string.guide_location_title).removeSuffix("."), doneLine = allowedLine,
         body = stringResource(R.string.guide_location_body), action = allow to { ask(LOCATION) },
+    )
+    Step(
+        c, done = nearby, current = false,
+        title = stringResource(R.string.perm_nearby), doneLine = allowedLine,
+        body = stringResource(R.string.setup_nearby_body), action = allow to { ask(NEARBY) },
     )
     Step(
         c, done = mic, current = false,
