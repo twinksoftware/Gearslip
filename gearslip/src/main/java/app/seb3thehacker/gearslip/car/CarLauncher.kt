@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -396,6 +397,9 @@ fun CarLauncher() {
         out
     }
 
+    // The letter under the driver's finger on the letter bar: its apps stay bright, the rest dim.
+    var railLetter by remember { mutableStateOf<Char?>(null) }
+
     Box(Modifier.fillMaxSize()) {
     AppsWallpaper()
     LazyVerticalGrid(
@@ -420,7 +424,11 @@ fun CarLauncher() {
             }
             items(phoneApps, key = { "native:" + it.packageName }, contentType = { "tile" }) { app ->
                 val id = NATIVE_APP_PREFIX + app.packageName
-                AppTile(Tile(app.label, app.icon, onLongClick = { navigator.showAppMenu(id) }, id = id) { navigator.open(id) })
+                val dim = railLetter != null && letterOf(app.label) != railLetter
+                AppTile(
+                    Tile(app.label, app.icon, onLongClick = { navigator.showAppMenu(id) }, id = id) { navigator.open(id) },
+                    Modifier.graphicsLayer { alpha = if (dim) DIMMED_ALPHA else 1f },
+                )
             }
         }
     }
@@ -428,12 +436,14 @@ fun CarLauncher() {
         LetterBar(
             letters.keys.toList(),
             Modifier.align(Alignment.CenterEnd).padding(vertical = 12.dp, horizontal = 4.dp),
+            onActive = { railLetter = it },
         ) { letter -> letters[letter]?.let { scope.launch { gridState.scrollToItem(it) } } }
     }
     }
 }
 
 private const val LETTER_BAR_MIN = 20
+private const val DIMMED_ALPHA = 0.25f
 private val LETTER_BAR_WIDTH = 40.dp
 
 /** The letter an app files under in the letter bar: A to Z, or # for anything else. */
@@ -447,8 +457,15 @@ private fun letterOf(label: String): Char {
  * slide along it to run through them. The letter under the finger shows large beside the strip.
  */
 @Composable
-private fun LetterBar(letters: List<Char>, modifier: Modifier = Modifier, onPick: (Char) -> Unit) {
+private fun LetterBar(
+    letters: List<Char>,
+    modifier: Modifier = Modifier,
+    onActive: (Char?) -> Unit = {},
+    onPick: (Char) -> Unit,
+) {
     var active by remember { mutableStateOf<Char?>(null) }
+    val report by rememberUpdatedState(onActive)
+    LaunchedEffect(active) { report(active) }
     var height by remember { mutableIntStateOf(1) }
     val pick by rememberUpdatedState(onPick)
     val list by rememberUpdatedState(letters)
