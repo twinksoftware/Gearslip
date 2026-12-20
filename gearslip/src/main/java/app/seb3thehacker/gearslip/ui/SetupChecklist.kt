@@ -352,6 +352,7 @@ private fun CertPage(
             doneLine = stringResource(R.string.setup_cert_done),
             body = stringResource(R.string.setup_cert_body),
             action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
+            doneAction = stringResource(R.string.setup_cert_change) to onOpenCertSetup,
         )
     }
     Step(
@@ -525,8 +526,9 @@ private fun Notice(c: IntroColors) {
 
 /**
  * One step: a round tick, its title, and either a short "done" line or what it's for with its
- * button. The step to do now is outlined. A done step can still be opened to change it. [wide]
- * goes under the rest at the card's full width, for choices that would sit lopsided indented.
+ * button. The step to do now is outlined. A done step can still be opened, to read what it's for
+ * and, with a [doneAction], to change it. [wide] goes under the rest at the card's full width, for
+ * choices that would sit lopsided indented.
  */
 @Composable
 private fun Step(
@@ -537,6 +539,7 @@ private fun Step(
     doneLine: String?,
     body: CharSequence,
     action: Pair<String, () -> Unit>? = null,
+    doneAction: Pair<String, () -> Unit>? = null,
     wide: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
@@ -576,9 +579,11 @@ private fun Step(
                     color = c.onVariant, style = MaterialTheme.typography.bodyMedium,
                 )
                 content?.invoke()
-                if (action != null && !done) {
-                    FilledTonalButton(onClick = action.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
-                        Text(action.first)
+                // Once done, the step's own button would ask again for what's already there.
+                val button = if (done) doneAction else action
+                if (button != null) {
+                    FilledTonalButton(onClick = button.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
+                        Text(button.first)
                     }
                 }
             }
