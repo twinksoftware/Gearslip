@@ -589,6 +589,19 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.w("auto-connect: Bluetooth couldn't hand over the car")
             return
         }
+        // The driver's choice on Home decides the protocol; the cable always stays Android Auto.
+        if (app.seb3thehacker.gearslip.car.CarSettings.carPlay) {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                GearslipLog.w("auto-connect: CarPlay needs the Nearby Wi-Fi permission - connect by hand once to grant it")
+                return
+            }
+            GearslipLog.i("auto-connect: connecting over CarPlay, as chosen on Home")
+            val name = app.seb3thehacker.gearslip.wireless.WirelessLink.name(device)
+            app.seb3thehacker.gearslip.applecar.AppleCarLink.start(this, device, name)
+            return
+        }
         GearslipLog.i("auto-connect: connecting")
         app.seb3thehacker.gearslip.wireless.WirelessLink.start(this, device)
     }
