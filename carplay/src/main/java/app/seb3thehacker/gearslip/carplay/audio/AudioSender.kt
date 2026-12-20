@@ -49,7 +49,7 @@ class AudioSender(
      * 采集采样率（Hz）：必须与 SETUP 协商出的格式一致（48k 主选，车机只支持
      * 44.1k 时由 AirPlayClient 协商下发）。默认 48k。
      */
-    private val sampleRate: Int = 48_000,
+    val sampleRate: Int = 48_000,
     /** 负载编码：PCM（type=100 通路）或 AAC-LC（type=102 通路）。 */
     private val codec: AudioCodec = AudioCodec.PCM,
     /** RTP 流类型，仅用于日志（PT 与 SETUP 的 type 保持一致）。 */
@@ -315,6 +315,102 @@ class AudioSender(
         }
     }
 
+    /** Guards the pushed-PCM buffer and the encoder against [stop] on another thread. */
+    private val pushLock = Any()
+
+    /** PCM handed to [write] that doesn't yet fill a whole packet (or AAC frame). */
+    private var pushed = ByteArray(0)
+    private var pushedSize = 0
+
+    /**
+     * Opens the stream without capturing anything itself: the app's own capture hands the
+     * samples over through [write]. 16-bit little-endian stereo at [sampleRate]. The phone's
+     * speaker is left alone too, since whoever captures already deals with it.
+     */
+    fun startPushed(): Boolean {
+        if (running.get()) return true
+        stopped.set(false)
+        return try {
+            val client = DatagramSocket()
+            client.connect(InetAddress.getByName(host), dataPort)
+            socket = client
+            if (codec == AudioCodec.AAC_LC) {
+                val encoder = AacLcEncoder(sampleRate, CHANNELS, wrapAdts = adtsFrames, log = log)
+                if (!encoder.start()) {
+                    client.close()
+                    socket = null
+                    return false
+                }
+                aacEncoder = encoder
+            }
+            synchronized(pushLock) {
+                pushed = ByteArray(framePcmBytes * 4)
+                pushedSize = 0
+            }
+            running.set(true)
+            log("AUDIO: ready for the phone's sound (${sampleRate}Hz stereo -> $host:$dataPort, t$streamType/${codec.name})")
+            startSyncLoop()
+            true
+        } catch (error: Exception) {
+            log("AUDIO: start failed - ${error.message}")
+            stop()
+            false
+        }
+    }
+
+    /**
+     * Sends [size] bytes of PCM from [pcm], in whole packets; a remainder waits for the next call.
+     * Called from the capture thread. Does nothing before [startPushed] or after [stop].
+     */
+    fun write(
+        pcm: ByteArray,
+        size: Int,
+    ) {
+        if (!running.get()) return
+        var failed = false
+        synchronized(pushLock) {
+            if (!running.get()) return
+            val frameBytes = framePcmBytes
+            if (pushedSize + size > pushed.size) pushed = pushed.copyOf(pushedSize + size + frameBytes)
+            System.arraycopy(pcm, 0, pushed, pushedSize, size)
+            pushedSize += size
+            var offset = 0
+            while (!failed && pushedSize - offset >= frameBytes) {
+                val frame = pushed.copyOfRange(offset, offset + frameBytes)
+                offset += frameBytes
+                val payloads =
+                    if (codec == AudioCodec.AAC_LC) {
+                        aacEncoder?.encode(frame, frameBytes) ?: emptyList()
+                    } else {
+                        listOf(frame)
+                    }
+                if (payloads.isNotEmpty() && !selfChecked && codec == AudioCodec.AAC_LC) {
+                    selfChecked = true
+                    verifyEncodedFrame(payloads.first())
+                }
+                for (payload in payloads) {
+                    if (!sendPayload(payload)) {
+                        failed = true
+                        break
+                    }
+                }
+            }
+            if (offset > 0) {
+                System.arraycopy(pushed, offset, pushed, 0, pushedSize - offset)
+                pushedSize -= offset
+            }
+        }
+        if (failed) {
+            stop()
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastLogAt >= 30_000L) {
+            lastLogAt = now
+            log("AUDIO: streaming (total $packetsSent packets, ${bytesSent / 1024}KB, seq=$sequence ts=$timestamp)")
+        }
+    }
+
     /**
      * 停止音频。
      *
@@ -328,8 +424,11 @@ class AudioSender(
         runCatching { record?.stop() }
         runCatching { record?.release() }
         record = null
-        aacEncoder?.stop()
-        aacEncoder = null
+        synchronized(pushLock) {
+            aacEncoder?.stop()
+            aacEncoder = null
+            pushedSize = 0
+        }
         runCatching { socket?.close() }
         socket = null
         runCatching { syncSocket?.close() }

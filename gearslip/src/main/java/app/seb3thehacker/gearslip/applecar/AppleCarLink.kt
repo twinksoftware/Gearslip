@@ -9,8 +9,10 @@ import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.Projection
 import app.seb3thehacker.gearslip.SessionStatus
 import app.seb3thehacker.gearslip.TouchPoint
+import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.CarBluetooth
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
+import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
 
@@ -21,6 +23,9 @@ import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
  *
  * One session at a time, owned here rather than by an activity, like [app.seb3thehacker.gearslip.wireless.WirelessLink].
  * The activity that draws the car screen sets [projection] while it's alive.
+ *
+ * Sound goes through [CarAudio], the same capture Android Auto uses: the car's audio stream is
+ * just another place for it to go.
  */
 object AppleCarLink {
     private val log = GearslipLog.tagged("APPLE")
@@ -111,6 +116,18 @@ object AppleCarLink {
                 override fun onScreenStopped() {
                     projection?.onProjectionStopped()
                 }
+
+                override fun onAudio(sender: AudioSender) {
+                    val link = SpeakerLink(sender)
+                    speakers = link
+                    CarAudio.attach(link)
+                }
+
+                override fun onAudioStopped(sender: AudioSender) {
+                    val link = speakers?.takeIf { it.sender === sender } ?: return
+                    speakers = null
+                    CarAudio.detach(link)
+                }
             }
         val created = CarPlaySession(app, TargetDevicePrefs.Target(device.address, name), listener)
         session = created
@@ -123,6 +140,37 @@ object AppleCarLink {
         session = null
         log.i("stopping: $why")
         current.stop()
+    }
+
+    @Volatile
+    private var speakers: SpeakerLink? = null
+
+    /**
+     * The car's media audio stream as [CarAudio] sees it. The stream is open from the moment the
+     * car accepts it; samples go out only between [start] and [stop], while the capture runs.
+     */
+    private class SpeakerLink(
+        val sender: AudioSender,
+    ) : CarAudio.Link {
+        @Volatile private var flowing = false
+
+        override val sampleRate: Int get() = sender.sampleRate
+        override val channels: Int get() = AudioSender.CHANNELS
+
+        override fun start() {
+            flowing = true
+        }
+
+        override fun stop() {
+            flowing = false
+        }
+
+        override fun write(
+            pcm: ByteArray,
+            size: Int,
+        ) {
+            if (flowing) sender.write(pcm, size)
+        }
     }
 
     /**

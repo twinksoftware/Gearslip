@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.Surface
 import app.seb3thehacker.gearslip.carplay.airplay.AirPlayClient
 import app.seb3thehacker.gearslip.carplay.airplay.PairVerifyClient
+import app.seb3thehacker.gearslip.carplay.audio.AudioProfileMemory
+import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.AdapterMode
 import app.seb3thehacker.gearslip.carplay.bt.BtSessionGate
 import app.seb3thehacker.gearslip.carplay.bt.Iap2BluetoothClient
@@ -37,12 +39,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  *     screen stream and RECORD. The encoder's input Surface goes to [Listener.onScreen], and
  *     touches come back through [Listener.onTouch].
  *
- * Bluetooth stays up for the whole session: the car resets everything when it goes. Sound isn't
- * sent over CarPlay yet; the phone's audio keeps going wherever Android sends it (usually the
- * car's Bluetooth audio).
+ *  4. Sound: once the screen is up, a second SETUP opens the car's media audio stream, and
+ *     [Listener.onAudio] gets a sender to push the phone's captured PCM into.
  *
- * Written for Gearslip from CarDeck's SessionController (MIT), without its Shizuku paths,
- * launcher and audio.
+ * Bluetooth stays up for the whole session: the car resets everything when it goes.
  */
 class CarPlaySession(
     context: Context,
@@ -77,6 +77,15 @@ class CarPlaySession(
 
         /** The screen stream ended (the car went away or [stop] ran). Stop drawing. */
         fun onScreenStopped()
+
+        /**
+         * The car's speakers are open: push 16-bit little-endian stereo PCM at
+         * [AudioSender.sampleRate] into [sender] with [AudioSender.write].
+         */
+        fun onAudio(sender: AudioSender) {}
+
+        /** [sender] closed; stop writing to it. */
+        fun onAudioStopped(sender: AudioSender) {}
     }
 
     enum class Phase { BLUETOOTH, WIFI, PAIRING, PROJECTING, ENDED, FAILED }
@@ -104,6 +113,14 @@ class CarPlaySession(
     @Volatile private var client: AirPlayClient? = null
 
     @Volatile private var video: VideoSender? = null
+
+    @Volatile private var audio: AudioSender? = null
+
+    /** Which car the audio format memory is for, and when its stream opened. */
+    @Volatile private var audioCar: String? = null
+    @Volatile private var audioProfileKey: String? = null
+    @Volatile private var audioCandidateKeys: Set<String> = emptySet()
+    @Volatile private var audioStartedAt = 0L
 
     @Volatile private var pendingEndpoint: Iap2SenderSession.CarPlayEndpoint? = null
 
@@ -219,6 +236,7 @@ class CarPlaySession(
     }
 
     private fun retireStream() {
+        stopAudio(sessionEnded = false)
         val hadVideo = video != null
         video?.stop()
         video = null
@@ -499,14 +517,104 @@ class CarPlaySession(
             }
         if (started) {
             phase(Phase.PROJECTING, "Showing on ${car.name}")
+            val key = sessionKey
+            if (key == null) {
+                log("CARPLAY: plain session has no stream key - no sound over CarPlay, Bluetooth audio stays on")
+            } else {
+                Bg.run("carplay-audio") { startAudio(airplay, key) }
+            }
         } else {
             video = null
             phase(Phase.FAILED, "The video encoder didn't start")
         }
     }
 
+    // --- Sound --------------------------------------------------------------------------------
+
+    /**
+     * Opens the car's media audio stream. The car lists the formats it takes; the first that it
+     * accepts wins, and is tried first next time. One that the car drops within
+     * [AUDIO_PROVEN_MS] goes to the back of the list for this car.
+     */
+    private fun startAudio(
+        airplay: AirPlayClient,
+        sharedSecret: ByteArray,
+    ) {
+        if (cancelled || client !== airplay) return
+        val identity = airplay.receiverIdentity()
+        val memory = AudioProfileMemory.load(context, identity)
+        val candidates = airplay.audioCandidates()
+        val order = AudioProfileMemory.order(candidates, memory)
+        log("CARPLAY: audio for $identity, remembered: ${AudioProfileMemory.describe(memory)}")
+        if (order.isEmpty()) {
+            log("CARPLAY: no audio format left to try on this car - sound stays on Bluetooth")
+            return
+        }
+        val keys = candidates.map { it.key }.toSet()
+        for (profile in order) {
+            if (cancelled || client !== airplay) return
+            val stream = airplay.runAudioStream(sharedSecret, profile)
+            if (stream == null) {
+                AudioProfileMemory.recordRejected(context, identity, profile.key, keys, markExhausted = false)
+                continue
+            }
+            val host = airplay.activeHost ?: EndpointHosts.candidates(airplay.currentEndpoint.ipAddresses).firstOrNull() ?: return
+            val sender =
+                AudioSender(
+                    host = host,
+                    dataPort = stream.dataPort,
+                    streamKey = stream.streamKey,
+                    log = ::log,
+                    sampleRate = stream.sampleRate,
+                    codec = profile.codec,
+                    streamType = profile.streamType,
+                    controlPort = stream.controlPort,
+                )
+            if (!sender.startPushed()) {
+                AudioProfileMemory.recordRejected(context, identity, profile.key, keys, markExhausted = false)
+                continue
+            }
+            if (cancelled || client !== airplay) {
+                sender.stop()
+                return
+            }
+            audio = sender
+            audioCar = identity
+            audioProfileKey = profile.key
+            audioCandidateKeys = keys
+            audioStartedAt = SystemClock.uptimeMillis()
+            log("CARPLAY: sound goes to the car (${profile.label})")
+            listener.onAudio(sender)
+            return
+        }
+        log("CARPLAY: the car took none of its audio formats - sound stays on Bluetooth")
+    }
+
+    /**
+     * Closes the audio stream. [sessionEnded]: the car ended the session; if that came soon after
+     * sound started, the format is the likely cause, so it's marked for this car.
+     */
+    private fun stopAudio(sessionEnded: Boolean) {
+        val sender = audio ?: return
+        audio = null
+        val identity = audioCar
+        val profileKey = audioProfileKey
+        val lasted = SystemClock.uptimeMillis() - audioStartedAt
+        if (identity != null && profileKey != null) {
+            if (lasted >= AUDIO_PROVEN_MS) {
+                AudioProfileMemory.recordWorking(context, identity, profileKey)
+            } else if (sessionEnded && !cancelled) {
+                log("CARPLAY: the car ended the session ${lasted}ms after sound started - trying another format next time")
+                AudioProfileMemory.recordRejected(context, identity, profileKey, audioCandidateKeys)
+            }
+        }
+        listener.onAudioStopped(sender)
+        sender.stop()
+    }
+
     private fun onStreamEnded() {
         log("CARPLAY: the screen stream ended")
+        stopAudio(sessionEnded = true)
         BtSessionGate.sessionActive = false
         video = null
         touches.reset()
@@ -749,6 +857,10 @@ class CarPlaySession(
         const val INITIAL_SETUP_WINDOW_MS = 30_000L
         const val PAIRING_UPGRADE_WINDOW_MS = 30_000L
         const val MAX_FPS = 30
+
+        /** Sound that lasts this long counts as working on this car. */
+        const val AUDIO_PROVEN_MS = 20_000L
+
         const val HID_LOG_FIRST = 6
         const val HID_LOG_EVERY = 200
     }
