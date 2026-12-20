@@ -908,7 +908,7 @@ internal fun CarAudioSection() {
         footer = stringResource(
             when (route) {
                 CarSettings.AudioRoute.BLUETOOTH -> R.string.car_audio_bt_footer
-                CarSettings.AudioRoute.GEARSLIP -> R.string.car_audio_usb_footer
+                CarSettings.AudioRoute.GEARSLIP -> R.string.car_audio_bt_footer
                 CarSettings.AudioRoute.SHIZUKU -> R.string.car_audio_bt_footer
             },
         ),
@@ -926,6 +926,10 @@ internal fun CarAudioSection() {
                 subtitle = stringResource(sub),
                 trailing = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
             )
+        }
+        // Through Gearslip: the two commands that end the prompt, right under it.
+        if (route == CarSettings.AudioRoute.GEARSLIP) {
+            UsbAudioGrants(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
         }
         // Shizuku chosen: what it still needs, right under it.
         if (route == CarSettings.AudioRoute.SHIZUKU) {

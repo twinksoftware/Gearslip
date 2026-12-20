@@ -49,6 +49,14 @@
     <string name="guide_audio_bluetooth_body">No prompt each drive, and your map app\'s voice reaches the car.</string>
     <string name="guide_audio_usb">Through Gearslip</string>
     <string name="guide_audio_usb_body">Clearer sound with no delay, but your map app\'s spoken directions play on the phone, not in the car. Each drive, Android asks you to share your screen, which lets Gearslip send the sound.</string>
+    <!-- Under "Through Gearslip" in setup and Settings: two one-time adb commands -->
+    <string name="usb_audio_grants_title">Stop the prompt for good</string>
+    <string name="usb_audio_grants_body">Run these two commands once, from a computer with USB debugging on.</string>
+    <string name="usb_audio_grant_prompt">1. Android stops asking to share your screen</string>
+    <string name="usb_audio_grant_readable">2. Notifications stay readable while music plays</string>
+    <string name="usb_audio_grant_done">%1$s: done</string>
+    <string name="usb_audio_grants_done">Both commands have run: Android no longer asks, and notifications stay readable.</string>
+    <string name="usb_audio_grants_shizuku">With Shizuku running, one tap does both instead.</string>
     <string name="home_audio_usb_warning">Spoken directions from map apps play on the phone, not in the car. Choose Bluetooth to hear them in the car.</string>
     <string name="guide_optional">OPTIONAL</string>
     <string name="guide_already_allowed">Already allowed.</string>
@@ -298,7 +306,6 @@
     <string name="car_audio_bt">Bluetooth (Recommended)</string>
     <string name="car_audio_bt_sub">No prompt each drive, and your map app\'s voice reaches the car</string>
     <string name="car_audio_usb_sub">Clearer sound with no delay, but map apps\' spoken directions play on the phone, not in the car. Each drive, Android asks you to share your screen, which lets Gearslip send the sound</string>
-    <string name="car_audio_usb_footer">Run the command in Help once, and Android stops asking.</string>
     <string name="car_audio_bt_footer">Calls go over Bluetooth either way.</string>
 
     <!-- Car screen size -->

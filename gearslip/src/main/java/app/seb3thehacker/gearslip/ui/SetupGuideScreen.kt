@@ -404,7 +404,7 @@ internal fun VoiceDownloadStatus() {
 }
 
 @Composable
-internal fun AudioChoice() {
+internal fun AudioChoice(showGrants: Boolean = true) {
     val usb by CarSettings.pipeAudio.collectAsState()
     val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val route = CarSettings.audioRoute(usb, shizukuAudio)
@@ -420,6 +420,7 @@ internal fun AudioChoice() {
             stringResource(R.string.guide_audio_usb_body),
             selected = route == CarSettings.AudioRoute.GEARSLIP,
         ) { CarSettings.setAudioRoute(CarSettings.AudioRoute.GEARSLIP) }
+        if (showGrants && route == CarSettings.AudioRoute.GEARSLIP) UsbAudioGrants()
         AudioCard(
             stringResource(R.string.audio_shizuku), null,
             stringResource(R.string.audio_shizuku_sub),

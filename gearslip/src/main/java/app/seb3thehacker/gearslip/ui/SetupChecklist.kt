@@ -417,7 +417,7 @@ private fun AudioPage(c: IntroColors, tick: Int, usbAudio: Boolean) {
         title = stringResource(R.string.guide_audio_title).removeSuffix("."),
         doneLine = null,
         body = stringResource(R.string.guide_audio_body),
-        wide = { AudioChoice() },
+        wide = { AudioChoice(showGrants = false) },
     )
     // Through Gearslip without Shizuku: two grants over adb. With Shizuku, its button under the
     // choice above does both, so they'd only repeat it.
