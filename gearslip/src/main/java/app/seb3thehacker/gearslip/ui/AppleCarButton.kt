@@ -181,7 +181,8 @@ internal fun AppleCarButton(main: Boolean = false) {
                     }
                 }) { Text(stringResource(R.string.bluetooth_settings)) }
             },
-            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(R.string.cancel)) } },
+            // With no car to pick, there is nothing to cancel.
+            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(if (list.isEmpty()) R.string.close else R.string.cancel)) } },
         )
     }
 }
