@@ -116,6 +116,10 @@ object WirelessLink {
     @Volatile private var handedOver = false
     /** A failure starting over can't fix, such as a VPN in the way. */
     @Volatile private var noRetry = false
+    /** This start-up's Bluetooth channel is done, and the session handed over has ended: see [sessionEnded]. */
+    @Volatile private var channelDone = false
+    @Volatile private var sessionDone = false
+    private val keepAliveLock = Any()
     private val writeLock = Any()
 
     /** Paired Bluetooth devices, cars or not: the driver picks theirs. Needs BLUETOOTH_CONNECT. */
@@ -134,6 +138,8 @@ object WirelessLink {
         SessionStatus.setRoute(SessionStatus.Route.ANDROID_AUTO_WIFI)
         val app = context.applicationContext
         WirelessAuto.driveStarted(app, device.address)
+        channelDone = false
+        sessionDone = false
         // Now, while Gearslip is on screen: see WirelessKeepAlive.
         WirelessKeepAlive.start(app)
         worker = Thread({
@@ -160,7 +166,12 @@ object WirelessLink {
         } finally {
             // A newer start-up has the service now; stop() already ended this one's.
             if (worker === me) {
-                WirelessKeepAlive.stop(context)
+                // A session handed over carries on over Wi-Fi when the car closes Bluetooth, as
+                // some boxes do a second in (issue #195): it keeps the service until it ends too.
+                synchronized(keepAliveLock) {
+                    channelDone = true
+                    if (!handedOver || sessionDone) WirelessKeepAlive.stop(context)
+                }
                 if (!handedOver) onGaveUp?.invoke()
             }
         }
@@ -186,6 +197,17 @@ object WirelessLink {
                 return
             }
             if (worker !== me) return
+        }
+    }
+
+    /**
+     * Called by the activity when the session on the socket handed over ends. The keep-alive stops
+     * once the car's Bluetooth channel has closed too; while it's open, the car may ask again.
+     */
+    fun sessionEnded(context: Context) {
+        synchronized(keepAliveLock) {
+            sessionDone = true
+            if (channelDone) WirelessKeepAlive.stop(context)
         }
     }
 
@@ -652,6 +674,7 @@ object WirelessLink {
                 socket.connect(InetSocketAddress(ip, port), 5_000)
                 tcp = socket
                 handedOver = true
+                sessionDone = false
                 log.i("TCP: connected to $ip:$port (try ${attempt + 1})")
                 val start = onConnected
                 if (start == null) {
