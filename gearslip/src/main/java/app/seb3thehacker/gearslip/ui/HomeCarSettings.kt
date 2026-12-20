@@ -296,12 +296,14 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
     val browserEngine by app.seb3thehacker.gearslip.browser.BrowserSettings.searchEngine.collectAsState()
     val browserAdBlock by app.seb3thehacker.gearslip.browser.BrowserSettings.adBlock.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Home's status card can turn Gearslip back on, so the Connection summary follows the switch.
+    val gearslipEnabled by androidx.compose.runtime.remember { app.seb3thehacker.gearslip.AppSettings.gearslipEnabledFlow(context) }.collectAsState()
 
     val opens = openChoices()
     val sizes = sizeChoices()
     val themes = themeChoices()
     val navBars = navBarChoices()
-    val context = androidx.compose.ui.platform.LocalContext.current
     fun str(id: Int) = context.getString(id)
     // Read again each time Home shows, so a place saved a moment ago is listed.
     val places = androidx.compose.runtime.remember { app.seb3thehacker.gearslip.car.SavedPlaces.all(context) }
@@ -323,7 +325,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             ),
             str(if (speakDirections) R.string.summary_directions_on else R.string.summary_directions_off),
         )
-        CarGroup.CONNECTION -> connectionSummary(context)
+        CarGroup.CONNECTION -> connectionSummary(context, gearslipEnabled != false)
         CarGroup.PLACES -> places.mapIndexedNotNull { i, place ->
             when {
                 place.address.isBlank() -> null
@@ -370,13 +372,13 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
 }
 
 /** Which link Gearslip tries first, and any that are switched off. */
-private fun connectionSummary(context: android.content.Context): List<String> {
+private fun connectionSummary(context: android.content.Context, gearslipEnabled: Boolean): List<String> {
     val cable = app.seb3thehacker.gearslip.AppSettings.cableEnabled(context)
     val wireless = app.seb3thehacker.gearslip.AppSettings.wirelessAutoConnect(context)
     val cableFirst = app.seb3thehacker.gearslip.AppSettings.connectionOrder(context) ==
         app.seb3thehacker.gearslip.AppSettings.ConnectionOrder.CABLE_FIRST
     return when {
-        !app.seb3thehacker.gearslip.AppSettings.gearslipEnabled(context) -> listOf(context.getString(R.string.summary_gearslip_off))
+        !gearslipEnabled -> listOf(context.getString(R.string.summary_gearslip_off))
         cable && wireless -> listOf(context.getString(if (cableFirst) R.string.summary_cable_first else R.string.summary_wireless_first))
         cable -> listOf(context.getString(R.string.summary_cable_only))
         wireless -> listOf(context.getString(R.string.summary_wireless_only))

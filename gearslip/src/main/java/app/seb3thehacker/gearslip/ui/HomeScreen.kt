@@ -431,6 +431,11 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
     val context = LocalContext.current
     val grapheneOs = remember { UsageStats.isGrapheneOs(context) }
     val noCar = chargingWithNoCar(status.phase == SessionStatus.Phase.IDLE)
+    // Switched off under Connection, no car connects, so the card says so instead of promising
+    // that Gearslip opens by itself.
+    val enabled by remember { app.seb3thehacker.gearslip.AppSettings.gearslipEnabledFlow(context) }.collectAsStateWithLifecycle()
+    val off = enabled == false &&
+        (status.phase == SessionStatus.Phase.IDLE || status.phase == SessionStatus.Phase.DISCONNECTED)
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
       Column(Modifier.fillMaxWidth().padding(24.dp)) {
         Row(
@@ -451,14 +456,14 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             }
             Column {
                 // The steady states read from strings.xml; a stage or a failure comes with its own text.
-                val headline = when (status.phase) {
+                val headline = if (off) stringResource(R.string.status_off) else when (status.phase) {
                     SessionStatus.Phase.IDLE -> stringResource(R.string.status_idle)
                     SessionStatus.Phase.CONNECTING -> stringResource(R.string.status_connecting)
                     SessionStatus.Phase.PROJECTING -> stringResource(R.string.status_projecting)
                     SessionStatus.Phase.DISCONNECTED -> stringResource(R.string.status_disconnected)
                     SessionStatus.Phase.FAILED -> status.headline
                 }
-                val detail = when (status.phase) {
+                val detail = if (off) stringResource(R.string.status_off_detail) else when (status.phase) {
                     SessionStatus.Phase.IDLE -> stringResource(
                         when {
                             !noCar -> R.string.status_idle_detail
@@ -495,7 +500,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             }
         }
         // GrapheneOS keeps its USB-C port setting under Security & privacy.
-        if (noCar && grapheneOs) {
+        if (noCar && grapheneOs && !off) {
             Spacer(Modifier.height(12.dp))
             // Full width and the same height as the connect buttons under it, so the card's buttons line up.
             androidx.compose.material3.FilledTonalButton(
@@ -513,8 +518,16 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.status_cert_button), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
+        // Off, the connect buttons would do nothing; turning Gearslip back on is the one thing to do.
+        if (off) {
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = { app.seb3thehacker.gearslip.AppSettings.setGearslipEnabled(context, true) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.status_turn_on), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        }
         // The other way in: wireless, right under the cable's instructions.
-        if (!live) {
+        if (!live && !off) {
             Spacer(Modifier.height(20.dp))
             // Android Auto or the CarPlay protocol, one tap apart (debug builds until CarPlay is
             // tested in a car). CarPlay takes the wireless button over; the cable stays Android Auto.
