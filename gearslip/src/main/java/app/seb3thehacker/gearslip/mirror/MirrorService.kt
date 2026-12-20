@@ -110,9 +110,10 @@ class MirrorService : Service() {
             )
         }
 
+        /** stopService, as in AudioCaptureService.stop: starting one from the background can crash. */
         fun stop() {
             val context = appContext ?: return
-            context.startService(Intent(context, MirrorService::class.java).setAction(ACTION_STOP))
+            context.stopService(Intent(context, MirrorService::class.java))
         }
     }
 }
