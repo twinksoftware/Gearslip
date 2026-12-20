@@ -1048,6 +1048,9 @@
     <string name="status_stuck_wireless">The car hasn\'t shown Gearslip yet. Turn the car off and on again, or connect with a cable. If it keeps happening, share the log in an issue.</string>
     <string name="car_audio_switched">This car turns Bluetooth music off while Gearslip runs, so its music now goes through Gearslip. Allow the prompt on your phone.</string>
     <string name="car_audio_blocked">%1$s doesn\'t let other apps play its sound, so it can\'t reach the car through Gearslip. Try another music app.</string>
+    <!-- Car screen notice: Shizuku was picked for sound but isn't running (it stops when the phone restarts) -->
+    <string name="car_audio_shizuku_stopped">Shizuku isn\'t running, so music goes through screen sharing. Start Shizuku, and Gearslip switches to it.</string>
+    <string name="car_audio_shizuku_stopped_silent">Shizuku isn\'t running, so the car gets no music. Start Shizuku, and the music starts.</string>
     <string name="bt_address_card_title">Help %1$s know this phone</string>
     <string name="bt_address_card_body">Some cars stay connected only once they know the phone\'s Bluetooth address. Android keeps it from apps, so copy it from About phone. Press and hold the Bluetooth address there, tap Copy, and come back.</string>
     <string name="bt_address_open">Open About phone</string>

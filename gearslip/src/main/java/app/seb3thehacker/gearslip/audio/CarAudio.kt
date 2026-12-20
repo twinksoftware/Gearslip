@@ -127,14 +127,45 @@ object CarAudio {
         }
         if (CarSettings.shizukuAudio.value) {
             GearslipLog.w("audio: Shizuku is chosen but isn't ready (${app.seb3thehacker.gearslip.shizuku.ShizukuSetup.state.value})")
+            // After a restart Shizuku stays off until it's started by hand, and nothing said so:
+            // the drive went on through screen sharing. Say it, and switch once it's up.
+            app.seb3thehacker.gearslip.shizuku.ShizukuSetup.onReady = ::shizukuReady
             if (CarSettings.shizukuOnly.value) {
                 GearslipLog.w("audio: Shizuku only is on - no sound until Shizuku is ready")
                 _capture.value = Capture.DENIED
+                tellShizukuStopped(app.seb3thehacker.gearslip.R.string.car_audio_shizuku_stopped_silent)
                 return
             }
             GearslipLog.i("audio: asking to share the screen's sound instead")
+            tellShizukuStopped(app.seb3thehacker.gearslip.R.string.car_audio_shizuku_stopped)
         }
         askForConsent()
+    }
+
+    private fun tellShizukuStopped(text: Int) = main.post {
+        val context = appContext ?: return@post
+        app.seb3thehacker.gearslip.car.CarToasts.show(this, context.getString(text), androidx.car.app.CarToast.LENGTH_LONG)
+    }
+
+    /** Set while the screen-share capture stops so that Shizuku can take over from it. */
+    @Volatile private var swapToShell = false
+
+    /** Shizuku came up mid-drive: move the music over to it from screen sharing, or start it. */
+    private fun shizukuReady() = main.post {
+        val context = appContext ?: return@post
+        if (link == null || !wanted || !ShellAudio.available(context) || ShellAudio.running) return@post
+        when (_capture.value) {
+            Capture.ON -> {
+                GearslipLog.i("audio: Shizuku is ready - moving the music over from screen sharing")
+                swapToShell = true
+                AudioCaptureService.stop()
+            }
+            Capture.DENIED, Capture.OFF -> {
+                GearslipLog.i("audio: Shizuku is ready - recording through it")
+                ask()
+            }
+            Capture.ASKING -> Unit
+        }
     }
 
     private fun shizukuFailed() {
@@ -181,6 +212,8 @@ object CarAudio {
         main.removeCallbacks(releaseWhenGone)
         wanted = false
         toldBlocked = false
+        swapToShell = false
+        app.seb3thehacker.gearslip.shizuku.ShizukuSetup.onReady = null
         ShellAudio.stop()
         AudioCaptureService.stop()
         _capture.value = Capture.OFF
@@ -234,6 +267,10 @@ object CarAudio {
         link?.stop()
         _level.value = 0f
         if (_capture.value == Capture.ON) _capture.value = Capture.OFF
+        if (swapToShell) {
+            swapToShell = false
+            main.post { if (link != null && wanted) ask() }
+        }
     }
 
     internal fun deliver(pcm: ByteArray, size: Int, peak: Float, sound: Boolean) {
