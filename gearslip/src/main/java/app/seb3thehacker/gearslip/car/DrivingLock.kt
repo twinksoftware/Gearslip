@@ -192,9 +192,9 @@ object DrivingLock {
      * passenger unlock is on, or says why nothing happened, as Android Auto does.
      */
     @androidx.annotation.MainThread
-    fun parkedOnlyTapped() {
+    fun parkedOnlyTapped(tier: Tier = Tier.PASSENGER) {
         if (CarSettings.passengerUnlockActive) {
-            ask(Tier.PASSENGER)
+            ask(tier)
             return
         }
         val ctx = context ?: return

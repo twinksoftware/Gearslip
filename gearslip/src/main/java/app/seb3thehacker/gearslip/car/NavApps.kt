@@ -81,7 +81,8 @@ internal object BuiltInApps {
     val Web = BuiltInApp("web", "Browser", R.string.app_browser, Icons.Filled.Search, CarScreen.App("web")) { it.open("web") }
     /** Shares the phone's whole screen at once: phone apps already have their own tiles on the Apps page. */
     val ScreenSharing = BuiltInApp("phone", "Screen sharing", R.string.app_screen_sharing, Icons.Filled.Share, screen = null) {
-        CarEnvironment.appContext?.let { context ->
+        // While moving there's nothing to share, so no hint about what to pick.
+        CarEnvironment.appContext?.takeUnless { app.seb3thehacker.gearslip.mirror.PhoneMirror.lockedWhileMoving() }?.let { context ->
             // Mirroring works without touch, so this warns rather than blocks.
             val note = if (app.seb3thehacker.gearslip.mirror.TouchRelayService.enabled) R.string.screen_share_hint else R.string.phoneapps_touch_off
             android.widget.Toast.makeText(context, note, android.widget.Toast.LENGTH_LONG).show()
