@@ -151,6 +151,9 @@ android {
         // A string dropped from English stays in the languages until Weblate's Cleanup add-on
         // removes it there, and those files are Weblate's alone, so that gap mustn't fail a build.
         warning += "ExtraTranslation"
+        // An API newer than minSdk crashes on the oldest phones Gearslip supports (issue #214).
+        // Fatal stops the release build, which runs lint's vital checks.
+        fatal += "NewApi"
     }
 
     compileOptions {
