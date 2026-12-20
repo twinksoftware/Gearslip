@@ -1110,4 +1110,11 @@
     <string name="passenger_unlock_warning_title">Numai pentru pasageri</string>
     <string name="passenger_unlock_warning_body">Șoferul nu trebuie să îl folosească niciodată. Utilizarea ecranului în timpul conducerii este periculoasă și interzisă de lege în multe locuri. Activează această funcție pe propria răspundere.</string>
     <string name="passenger_unlock_warning_confirm">Activare</string>
+    <string name="car_video_bitrate">Detalii video</string>
+    <string name="car_video_bitrate_note">Mai multe date per imagine previn apariția blocurilor pe hărțile întunecate. Prin Wi-Fi, o setare mai mare poate bloca imaginea și aceasta se poate opri singură dacă conexiunea se blochează. Intră în vigoare la următoarea conexiune.</string>
+    <string name="choice_bitrate_auto">Automat</string>
+    <string name="choice_bitrate_higher">Mai mare</string>
+    <string name="choice_bitrate_highest">Cel mai mare</string>
+    <string name="audio_shizuku_only">Doar Shizuku</string>
+    <string name="audio_shizuku_only_note">Dacă Shizuku nu este pregătit, rămâne tăcut în loc să ceară partajarea ecranului. Jurnalul spune de ce.</string>
 </resources>
