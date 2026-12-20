@@ -250,23 +250,21 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
         }
 
-        // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
-        // last page there is nothing left to skip to, so Done ends setup.
+        // The footer, always in view: Next, and Back. Next always works, so it is also the way past a
+        // page; on the last page, Done ends setup.
         PagerFooter(
             if (following != null) stringResource(R.string.guide_next) else stringResource(R.string.guide_done),
             onNext = { if (following != null) go(following) else finish() },
             onBack = previous?.let { { go(it) } },
-            onSkip = following?.let { { go(it) } },
         )
     }
 }
 
 /**
- * The footer of a paged screen, always in view: the main button, and Back and Skip under it.
- * Setup and the release intro share it, so both move the same way.
+ * The footer of a paged screen, always in view: the main button, and Back under it.
  */
 @Composable
-internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?, onSkip: (() -> Unit)?) {
+internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -274,14 +272,9 @@ internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> U
         Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(nextLabel, style = MaterialTheme.typography.titleMedium)
         }
-        if (onBack != null || onSkip != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.guide_back))
-                }
-                if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.setup_skip))
-                }
+        if (onBack != null) {
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.guide_back))
             }
         }
     }
