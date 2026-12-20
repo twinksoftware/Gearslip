@@ -96,7 +96,9 @@ private val NEARBY = buildList {
     add(Manifest.permission.BLUETOOTH_CONNECT)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
 }.toTypedArray()
-private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+// Asked together: Android 12 and later then offer Precise or Approximate in one dialog. The
+// car map needs precise, so only that ticks the step.
+private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 private val MIC = arrayOf(Manifest.permission.RECORD_AUDIO)
 
 private fun allowed(context: Context, vararg permissions: String) =
@@ -386,10 +388,14 @@ private fun PermissionsPage(
         title = stringResource(R.string.guide_calls_title).removeSuffix("."), doneLine = allowedLine,
         body = stringResource(R.string.guide_calls_body), action = allow to { ask(CALLS) },
     )
+    // Approximate only: say what's missing, or the step looks stuck after the driver said yes.
+    val coarse = remember(tick) { allowed(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
+    val approximate = !location && coarse
     Step(
         c, done = location, current = next == Needed.LOCATION,
         title = stringResource(R.string.guide_location_title).removeSuffix("."), doneLine = allowedLine,
-        body = stringResource(R.string.guide_location_body), action = allow to { ask(LOCATION) },
+        body = stringResource(if (approximate) R.string.setup_location_precise else R.string.guide_location_body),
+        action = stringResource(if (approximate) R.string.setup_location_precise_action else R.string.guide_allow) to { ask(LOCATION) },
     )
     Step(
         c, done = nearby, current = false,
