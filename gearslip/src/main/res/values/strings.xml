@@ -665,6 +665,7 @@
     <string name="home_choose_app">Choose another app</string>
     <string name="home_no_maps">No mapping apps found.</string>
     <string name="home_no_maps_body">Install a navigation app that supports Android Auto and it will start here on its own.</string>
+    <string name="home_no_maps_phone">On your phone, Gearslip suggests some under Apps, then Recommended apps.</string>
     <string name="home_map_stopped">Map stopped</string>
     <string name="home_map_stopped_body">It stays closed until you open it again.</string>
     <string name="home_reopen_map">Reopen the map</string>
