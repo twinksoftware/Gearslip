@@ -501,4 +501,27 @@
         <item quantity="other">%1$d kappaletta · %2$s. Tyhjennetyt sanoitukset ladataan uudelleen, kun avaat ne.</item>
     </plurals>
     <string name="storage_voice_detail">%1$s. Äänikomennot tarvitsevat niitä. Lataa ne uudelleen Koti-valikon kohdasta Ääni ja puhe.</string>
+    <string name="storage_delete">Poista</string>
+    <string name="storage_delete_ellipsis">Poista…</string>
+    <string name="donate_bmac">Osta minulle kahvi</string>
+    <string name="wireless_connect">Yhdistä langattomasti</string>
+    <string name="wireless_which_car">Mikä auto?</string>
+    <string name="wireless_wifi_off_title">WiFi on pois päältä</string>
+    <string name="apple_connect">CarPlay protokolla</string>
+    <string name="apple_address_title">Puhelimesi Bluetooth-osoite</string>
+    <string name="apple_address_label">Bluetooth-osoite</string>
+    <string name="apple_address_bad">Kirjoita kuten kuusi paria, tyyliin 12:34:56:AB:CD:EF.</string>
+    <string name="wireless_wifi_turn_on">Laita WiFi päälle</string>
+    <string name="cable_connect">Yhdistä johdolla</string>
+    <string name="settings_cable">Yhdistä johdon avulla</string>
+    <string name="settings_wireless_auto">Yhdistä langattomasti</string>
+    <string name="settings_order_up">Siirrä ylös</string>
+    <string name="settings_order_down">Siirrä alas</string>
+    <string name="voice_model_size">%1$s · %2$d MB</string>
+    <string name="voice_downloaded">Ladattu. %1$s</string>
+    <string name="voice_downloading">Ladataan, %1$d%%</string>
+    <string name="home_preview">Esikatselu</string>
+    <string name="home_logs">Lokit</string>
+    <string name="home_general">Yleinen</string>
+    <string name="home_bt_title">Bluetooth ei ole yhdistetty</string>
 </resources>
