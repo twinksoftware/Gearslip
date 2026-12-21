@@ -524,4 +524,24 @@
     <string name="home_logs">Lokit</string>
     <string name="home_general">Yleinen</string>
     <string name="home_bt_title">Bluetooth ei ole yhdistetty</string>
+    <string name="storage_delete_sub">Asetukset, puhemallit, sanoitukset ja lokit.</string>
+    <string name="carset_phone">Puhelin</string>
+    <string name="carset_vehicle">Ajoneuvo</string>
+    <string name="carset_video">Video</string>
+    <string name="carset_version">Versio</string>
+    <string name="carset_screen_fit">Näytön sovitus</string>
+    <string name="carset_save_vehicle">Tallenna tälle ajoneuvolle</string>
+    <string name="carset_px">%1$dpx</string>
+    <string name="allow_on_phone">Salli puhelimessa</string>
+    <string name="media_now_playing">Nyt soi</string>
+    <string name="media_up_next">Seuraavaksi</string>
+    <string name="media_browse">Selaa</string>
+    <string name="media_search_hint">Kirjoita kappale, artisti, albumi tai soittolista.</string>
+    <string name="media_looking_lyrics">Etsitään sanoituksia…</string>
+    <string name="media_nothing_playing">Mikään ei soi</string>
+    <string name="media_keeps_library">%1$s pitää sen kirjaston itsellään.</string>
+    <string name="media_not_running">%1$s ei ole käynnissä.</string>
+    <string name="media_open_app">Avaa %1$s</string>
+    <string name="media_search">Hae %1$s</string>
+    <string name="media_searching">Haetaan %1$s…</string>
 </resources>
