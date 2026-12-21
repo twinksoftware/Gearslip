@@ -541,6 +541,11 @@
     <string name="home_location_body">With the phone locked, Android stops passing your location to the car\'s map. Choose Allow all the time, and Gearslip keeps it going. It reads your location in the background only while a car is connected.</string>
     <string name="home_location_allow">Allow location</string>
     <string name="home_location_not_now">Not now</string>
+    <string name="home_map_location_title">Keep %1$s on GPS</string>
+    <string name="home_map_location_body">Android lets %1$s use your location only while it\'s open, so the car\'s map freezes soon after you lock the phone. In its App info, open Permissions, then Location, and choose Allow all the time.</string>
+    <string name="home_map_precise_title">%1$s has only your approximate location</string>
+    <string name="home_map_precise_body">The car\'s map can put you a few streets away. In %1$s\'s App info, open Permissions, then Location, and turn on Use precise location.</string>
+    <string name="home_map_location_open">Open App info</string>
     <string name="home_voice_downloading">Downloading voice, %1$d%%</string>
 
     <!-- Car audio dialogs -->

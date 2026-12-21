@@ -117,6 +117,7 @@ fun HomeScreen(
                     if (live) BluetoothMissingCard()
                     CableNeedsCertCard(status, onOpenCarGroup)
                     if (live) BackgroundLocationCard()
+                    MapAppLocationCard()
                     BluetoothAddressCard()
                     VoiceDownloadCard()
                     // The first drive that worked asks once to share it, right under the result.
@@ -389,6 +390,64 @@ private fun BackgroundLocationCard() {
                 androidx.compose.material3.TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = content),
                     onClick = { dismissed = true },
+                ) { Text(stringResource(R.string.home_location_not_now)) }
+            }
+        }
+    }
+}
+
+/**
+ * The car's map app needs location all the time too, not only Gearslip: with it allowed only
+ * while in use, the map freezes soon after the phone locks (issue #131). Gearslip can't grant it,
+ * so the card opens the app's App info. It shows with or without a car, since the fix is best made
+ * parked, and checks again whenever Home comes back, so it goes away once fixed.
+ */
+@Composable
+private fun MapAppLocationCard() {
+    val context = LocalContext.current
+    var found by remember { mutableStateOf<app.seb3thehacker.gearslip.host.MapAppLocation.Found?>(null) }
+    var checks by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { checks++ }
+    LaunchedEffect(checks) {
+        found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.seb3thehacker.gearslip.host.MapAppLocation.check(context)
+        }
+    }
+    val map = found ?: return
+    val approximate = map.problem == app.seb3thehacker.gearslip.host.MapAppLocation.Problem.APPROXIMATE
+    val dark = gearslipDark()
+    val container = warningContainer(dark)
+    val content = onWarningContainer(dark)
+    Spacer(Modifier.height(16.dp))
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(if (approximate) R.string.home_map_precise_title else R.string.home_map_location_title, map.label),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(if (approximate) R.string.home_map_precise_body else R.string.home_map_location_body, map.label),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = container),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", map.packageName, null))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                ) { Text(stringResource(R.string.home_map_location_open)) }
+                androidx.compose.material3.TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = content),
+                    onClick = {
+                        app.seb3thehacker.gearslip.host.MapAppLocation.notNow(context, map.packageName)
+                        found = null
+                    },
                 ) { Text(stringResource(R.string.home_location_not_now)) }
             }
         }
