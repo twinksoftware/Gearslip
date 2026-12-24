@@ -803,4 +803,26 @@
     <string name="msg_you">Sinä:</string>
     <string name="car_turn_glow">Hohto käännöksen puolella</string>
     <string name="car_turn_glow_note">Käännöksen suuntaan oleva näytön reuna syttyy, kun käännös lähestyy ja valo kirkastuu sitä enemmän, mitä lähempänä käännös on.</string>
+    <string name="car_turn_chime">Äänimerkki käännöksen puolelta</string>
+    <string name="car_turn_chime_note">Juuri ennen jokaista käännöstä kuuluu lyhyt merkkiääni kyseisen puolen kaiuttimista. Mono-äänentoistolla varustetuissa autoissa äänen voimakkuus kasvaa oikealle käännyttäessä ja heikkenee vasemmalle käännyttäessä.</string>
+    <string name="nav_stop">Lopeta navigointi</string>
+    <string name="nav_finding_routes">Etsitään reittejä…</string>
+    <string name="nav_lane_recommended">Suositeltu kaista</string>
+    <string name="nav_lane">Kaista</string>
+    <plurals name="nav_lane_left">
+        <item quantity="one">Käytä %d vasenta kaistaa</item>
+        <item quantity="other">Käytä %d vasenta kaistaa</item>
+    </plurals>
+    <plurals name="nav_lane_right">
+        <item quantity="one">Käytä %d oikeaa kaistaa</item>
+        <item quantity="other">Käytä %d oikeaa kaistaa</item>
+    </plurals>
+    <string name="nav_lane_middle">Käytä keskimmäistä kaistaa</string>
+    <string name="nav_lane_middle_lanes">Käytä keskimmäisiä kaistoja</string>
+    <string name="nav_lane_from_left">Käytä %1$d kaistaa vasemmalta</string>
+    <string name="nav_lane_from_right">Käytä %1$d kaistaa oikealta</string>
+    <string name="nav_lane_any">Mikä tahansa kaista</string>
+    <string name="nav_arrive">Saapuminen %1$s</string>
+    <string name="nav_arrival">Saapuminen</string>
+    <string name="nav_to_go">Jäljellä</string>
 </resources>
