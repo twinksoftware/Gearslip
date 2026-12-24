@@ -825,4 +825,21 @@
     <string name="nav_arrive">Saapuminen %1$s</string>
     <string name="nav_arrival">Saapuminen</string>
     <string name="nav_to_go">Jäljellä</string>
+    <string name="stage_car_app">Autosovellus</string>
+    <string name="dir_slight_left_onto">Käänny hieman vasemmalle %1$slle</string>
+    <string name="dir_slight_right_onto">Käänny hieman oikealle %1$slle</string>
+    <string name="dir_left_onto">Käänny vasemmalle %1$slle</string>
+    <string name="dir_right_onto">Käänny oikealle %1$slle</string>
+    <string name="dir_sharp_left_onto">Käänny jyrkästi vasemmalle %1$slle</string>
+    <string name="dir_sharp_right_onto">Käänny jyrkästi oikealle %1$slle</string>
+    <string name="dir_keep_left_toward">Pysy vasemmalla kohti %1$s</string>
+    <string name="dir_keep_right_toward">Pysy oikealla kohti %1$s</string>
+    <string name="dir_fork_left">Tienhaarassa pysy vasemmalla</string>
+    <string name="dir_fork_left_toward">Tienhaarassa pysy vasemmalla kohti %1$s</string>
+    <string name="dir_fork_right">Tienhaarassa pysy oikealla</string>
+    <string name="dir_fork_right_toward">Tienhaarassa pysy oikealla kohti %1$s</string>
+    <string name="dir_ramp_left">Käänny vasemmalle rampille</string>
+    <string name="dir_ramp_left_onto">Käänny vasemmalle rampille kohti %1$s</string>
+    <string name="dir_ramp_right">Käänny oikealle rampille</string>
+    <string name="dir_ramp_right_onto">Käänny oikealle rampille kohti %1$s</string>
 </resources>
