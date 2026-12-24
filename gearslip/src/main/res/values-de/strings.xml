@@ -998,4 +998,27 @@
     <string name="setup_group_voice">Sprachkommandos</string>
     <string name="setup_updates_body">Gearslip kann GitHub auf neue Versionen überprüfen. Wählen Sie, was es tut, wenn ein Update herauskommt.</string>
     <string name="setup_update_off_sub">Überprüfen Sie jederzeit unter Einstellungen, Updates.</string>
+    <string name="setup_nearby_body">Findet dein Auto per Bluetooth, verbindet sich kabellos und koppelt es, sodass Anrufe über die Autolautsprecher ausgegeben werden.</string>
+    <string name="setup_location_precise">Android hat Gearslip nur Ihren ungefähren Standort mitgeteilt. Die Karte im Auto benötigt Ihren genauen Standort, um Ihnen folgen zu können.</string>
+    <string name="setup_location_precise_action">Genauen Standort verwenden</string>
+    <string name="usb_audio_grants_body">Führen Sie diese beiden Befehle auf einem Computer aus, auf dem USB-Debugging aktiviert ist (einmalig).</string>
+    <string name="usb_audio_grant_prompt">1. Android wird nicht mehr fragen, ob Sie Ihren Bildschirm freigeben möchten.</string>
+    <string name="usb_audio_grant_readable">2. Während Musik läuft, bleiben Benachrichtigungen lesbar.</string>
+    <string name="usb_audio_grant_done">%1$s: Fertig</string>
+    <string name="usb_audio_grants_done">Beide Befehle wurden ausgeführt: Android fragt nicht mehr nach, und Benachrichtigungen bleiben lesbar.</string>
+    <string name="usb_audio_grants_shizuku">Wenn Shizuku läuft, erledigt beides ein einziger \"Tipp\".</string>
+    <string name="app_page_get">Lade %1$s</string>
+    <string name="car_video_bitrate">Video Details</string>
+    <string name="car_video_bitrate_note">Mehr Daten pro Bild verhindern, dass dunkle Karten kantig aussehen. Über WLAN kann eine höhere Einstellung dazu führen, dass das Bild stockt. Wenn die Verbindung nicht hinterherkommt, reduziert sich die Einstellung automatisch. Die Änderung wird erst bei der nächsten Verbindung wirksam.</string>
+    <string name="choice_bitrate_auto">Automatisch</string>
+    <string name="choice_bitrate_higher">Höhere</string>
+    <string name="choice_bitrate_highest">Höchste</string>
+    <string name="audio_shizuku_only">Nur Shizuku</string>
+    <string name="audio_shizuku_only_note">Wenn Shizuku nicht bereit ist, bleibt die App stumm, statt eine Bildschirmfreigabe anzufordern. Der Grund steht in den Logs.</string>
+    <string name="about_licenses">Open-source Lizenzen</string>
+    <string name="about_licenses_sub">Der Code, den Gearslip aus anderen Projekten verwendet</string>
+    <string name="apple_connect">CarPlay Protokoll</string>
+    <string name="apple_address_title">Die Bluetooth-Adresse Ihres Smartphones</string>
+    <string name="apple_address_label">Bluetooth Adresse</string>
+    <string name="apple_address_bad">Geben Sie sie als sechs Paare ein, zum Beispiel 12:34:56:AB:CD:EF.</string>
 </resources>
