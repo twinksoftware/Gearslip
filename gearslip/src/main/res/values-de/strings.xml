@@ -1021,4 +1021,10 @@
     <string name="apple_address_title">Die Bluetooth-Adresse Ihres Smartphones</string>
     <string name="apple_address_label">Bluetooth Adresse</string>
     <string name="apple_address_bad">Geben Sie sie als sechs Paare ein, zum Beispiel 12:34:56:AB:CD:EF.</string>
+    <string name="home_location_title">Die Karte im Auto weiterhin mit GPS versorgen</string>
+    <string name="home_no_maps_phone">Auf Ihrem Smartphone schlägt Gearslip unter „Apps\" und dann „Empfohlene Apps\" einige vor.</string>
+    <string name="bt_play_through_gearslip">Über Gearslip abspielen</string>
+    <string name="status_off">Gearslip ist ausgeschaltet</string>
+    <string name="status_off_detail">Gearslip antwortet dem Auto nicht, bis Sie es wieder eingeschaltet haben.</string>
+    <string name="status_turn_on">Einschalten</string>
 </resources>
