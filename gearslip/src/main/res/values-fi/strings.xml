@@ -842,4 +842,76 @@
     <string name="dir_ramp_left_onto">Käänny vasemmalle rampille kohti %1$s</string>
     <string name="dir_ramp_right">Käänny oikealle rampille</string>
     <string name="dir_ramp_right_onto">Käänny oikealle rampille kohti %1$s</string>
+    <string name="template_nothing_playing">Mitään ei ole vielä toistettu.</string>
+    <string name="template_search">Hae</string>
+    <string name="template_looking_for">Etsitään %1$s…</string>
+    <plurals name="template_results_for">
+        <item quantity="one">%1$d tulos ”%2$slle”</item>
+        <item quantity="other">%1$d tulosta ”%2$slle”</item>
+    </plurals>
+    <string name="template_start">Aloitus</string>
+    <string name="call_incoming">Saapuva puhelu</string>
+    <string name="call_decline">Hylkää</string>
+    <string name="call_answer">Vastaa</string>
+    <string name="call_ringing">Soi jo kovaa – vastaa tässä tai anna sen soida.</string>
+    <string name="phoneapps_touch_off">Kosketustoiminto on pois käytöstä. Ota Gearslip käyttöön puhelimen Asetukset &gt; Esteettömyys -valikossa.</string>
+    <string name="whatsnew_show_after">Näytä päivitysten jälkeen</string>
+    <string name="whatsnew_got_it">Selvä</string>
+    <string name="whatsnew_title">Mitä uutta %1$s</string>
+    <string name="keyboard_space">välilyönti</string>
+    <string name="keyboard_hide">Piilota näppäimistö</string>
+    <string name="launcher_broken">Ei toimi Gearslipin kanssa</string>
+    <string name="dir_exit_left">Poistu vasemmalta</string>
+    <string name="dir_exit_left_toward">Poistu vasemmalta %1$slle</string>
+    <string name="dir_exit_right">Poistu oikealta</string>
+    <string name="dir_exit_right_toward">Poistu oikealta %1$slle</string>
+    <string name="dir_merge_left">Liity vasemmalle</string>
+    <string name="dir_merge_left_onto">Liity vasemmalle %1$slle</string>
+    <string name="dir_merge_right">Liity oikealle</string>
+    <string name="dir_merge_right_onto">Liity oikealle %1$slle</string>
+    <string name="dir_merge">Liity</string>
+    <string name="dir_merge_onto">Liity %1$slle</string>
+    <string name="dir_roundabout_through">Aja liikenneympyrän läpi</string>
+    <string name="dir_roundabout_through_onto">Aja liikenneympyrän läpi %1$slle</string>
+    <string name="dir_roundabout_enter">Aja liikenneympyrään</string>
+    <string name="dir_roundabout_exit">Poistu liikenneympyrästä</string>
+    <string name="dir_roundabout_exit_onto">Poistu liikenneympyrästä %1$slle</string>
+    <string name="dir_straight">Jatka suoraan</string>
+    <string name="dir_straight_onto">Jatka suoraan %1$slle</string>
+    <string name="dir_continue">Jatka</string>
+    <string name="dir_continue_onto">Jatka %1$slle</string>
+    <string name="dir_ferry">Ota lautta</string>
+    <string name="dir_train">Ota juna</string>
+    <string name="dir_destination">Määränpääsi on edessä</string>
+    <string name="dir_destination_left">Määränpääsi on vasemmalla</string>
+    <string name="dir_roundabout_take_onto">Kiertoliittymässä, ota %1$s ulosmeno %2$slle</string>
+    <string name="dir_in_distance">%1$sssa, %2$s</string>
+    <plurals name="dir_km">
+        <item quantity="one">%1$s kilometri</item>
+        <item quantity="other">%1$s kilometriä</item>
+    </plurals>
+    <string name="dir_km_decimal">%1$s kilometriä</string>
+    <string name="dir_quarter_mile">varttimaili</string>
+    <string name="dir_half_mile">puoli mailia</string>
+    <string name="dir_three_quarter_mile">kolme neljäsosa mailia</string>
+    <plurals name="dir_miles">
+        <item quantity="one">%1$s maili</item>
+        <item quantity="other">%1$s mailia</item>
+    </plurals>
+    <plurals name="dir_yards">
+        <item quantity="one">%1$s jaardi</item>
+        <item quantity="other">%1$s jaardia</item>
+    </plurals>
+    <plurals name="dir_meters">
+        <item quantity="one">%1$d metri</item>
+        <item quantity="other">%1$d metriä</item>
+    </plurals>
+    <string name="certsetup_installed_hint">Jos autosi ei muodosta yhteyttä, se saattaa hylätä tämän sertifikaatin. Tuo oma sertifikaatti kotinäytön Yhteys-kohdasta.</string>
+    <string name="cert_downloaded_footer">Auto ei muodosta yhteyttä? Jotkut noin vuodesta 2020 lähtien valmistetut autot hylkäävät aasdk-sertifikaatin, joten tuo sen sijaan oma sertifikaattisi. Muutokset astuvat voimaan seuraavan yhteyden muodostamisen yhteydessä.</string>
+    <string name="hot_phone_toast">Puhelin on kuuma, joten kuva on kevyempi, kunnes se jäähtyy</string>
+    <string name="car_cluster_video">Laita kortti päälle mittariston näytöllä</string>
+    <string name="car_cluster_video_note">Jos autossa on toinen näyttö mittaristossa: Gearslip näyttää siellä seuraavan käännöksen. Voimassa seuraavasta yhdistämisestä alkaen.</string>
+    <string name="status_idle">Ei yhdistetty</string>
+    <string name="status_idle_detail">Liitä laite auton USB-porttiin tai muodosta langaton yhteys. Gearslip avautuu itsestään, kun auto vastaa.</string>
+    <string name="status_off">Gearslip on pois päältä</string>
 </resources>
