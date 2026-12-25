@@ -916,4 +916,6 @@
     <string name="status_off">Gearslip on pois päältä</string>
     <string name="status_off_detail">Gearslip ei vastaa autolle, ennen kuin laitat sen takaisin päälle.</string>
     <string name="status_turn_on">Laita päälle</string>
+    <string name="status_no_car">Puhelin latautuu, mutta mikään auto ei vastaa. Jotkut johdot toimivat vain lataamiseen; kokeile sellaista, joka siirtää myös dataa.</string>
+    <string name="status_no_car_graphene">Puhelin latautuu, mutta mikään auto ei vastaa. Tarkista, että USB-portin asetuksissa kohdassa ”Turvallisuus ja yksityisyys” on valittuna ”Salli tiedonsiirto” eikä asetuksena ole ”Vain lataus”.</string>
 </resources>
