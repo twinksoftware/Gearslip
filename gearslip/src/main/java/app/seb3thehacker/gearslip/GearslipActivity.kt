@@ -515,6 +515,11 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** Opens [accessory], first asking Android when the car didn't hand it over itself. */
     private fun openCable(accessory: UsbAccessory) {
+        // No car takes the phone without one, so say that instead of letting the car turn it down.
+        if (!CertProvider.hasAnyCert(this)) {
+            SessionStatus.failed("No certificate", "Android Auto won't connect without a certificate. Set one up, then plug in again.")
+            return
+        }
         val manager = getSystemService(UsbManager::class.java)
         if (manager.hasPermission(accessory)) {
             start(accessory)
@@ -607,6 +612,10 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("auto-connect: connecting over CarPlay, as chosen on Home")
             val name = app.seb3thehacker.gearslip.wireless.WirelessLink.name(device)
             app.seb3thehacker.gearslip.applecar.AppleCarLink.start(this, device, name)
+            return
+        }
+        if (!CertProvider.hasAnyCert(this)) {
+            GearslipLog.i("auto-connect: no certificate set up - not connecting")
             return
         }
         GearslipLog.i("auto-connect: connecting")

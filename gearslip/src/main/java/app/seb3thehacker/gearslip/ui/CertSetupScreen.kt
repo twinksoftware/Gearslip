@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,6 +80,10 @@ fun CertSetupScreen(onDone: () -> Unit) {
         if (uri != null) pendingUri = uri
     }
 
+    // What is loaded already, so the screen doesn't read as if there were nothing.
+    val loaded by produceState<CertProvider.Kind?>(null) {
+        value = withContext(Dispatchers.Default) { runCatching { CertProvider.loadSupplied(context)?.kind }.getOrNull() }
+    }
     var otherWays by rememberSaveable { mutableStateOf(false) }
 
     val installed = added != null || downloadState is DownloadState.Success
@@ -118,6 +123,25 @@ fun CertSetupScreen(onDone: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(8.dp))
+            if (!installed) {
+                val status = if (canGenerate) R.string.certsetup_none else when (loaded) {
+                    CertProvider.Kind.DOWNLOADED -> R.string.certsetup_loaded_aasdk
+                    CertProvider.Kind.IMPORTED -> R.string.certsetup_loaded_imported
+                    CertProvider.Kind.ADB_STAGED -> R.string.certsetup_loaded_adb
+                    CertProvider.Kind.GENERATED -> R.string.certsetup_loaded_generated
+                    else -> null
+                }
+                if (status != null) {
+                    Text(
+                        stringResource(status),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
             Text(
                 if (installed) {
                     stringResource(R.string.certsetup_ready)
@@ -276,20 +300,22 @@ fun CertSetupScreen(onDone: () -> Unit) {
 
             OutlinedButton(
                 onClick = {
-                    AppSettings.setSkippedCertSetup(context)
+                    if (canGenerate) AppSettings.setSkippedCertSetup(context)
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                Text(stringResource(R.string.certsetup_skip))
+                Text(stringResource(if (canGenerate) R.string.certsetup_skip else R.string.certsetup_keep))
             }
-            Text(
-                stringResource(R.string.certsetup_skip_note),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            if (canGenerate) {
+                Text(
+                    stringResource(R.string.certsetup_skip_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
 
             Spacer(Modifier.height(40.dp))
         }

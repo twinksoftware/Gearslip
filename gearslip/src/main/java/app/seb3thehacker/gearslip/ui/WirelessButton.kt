@@ -64,6 +64,8 @@ internal fun WirelessButton() {
     var devices by remember { mutableStateOf<List<BluetoothDevice>?>(null) }
     var denied by remember { mutableStateOf(false) }
     var showWifiDialog by remember { mutableStateOf(false) }
+    var needCert by remember { mutableStateOf(false) }
+    if (needCert) NeedCertDialog({ needCert = false })
 
     fun granted() = WIRELESS_PERMISSIONS.all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -75,7 +77,9 @@ internal fun WirelessButton() {
     Button(
         onClick = {
             val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            if (!wifiManager.isWifiEnabled) {
+            if (!app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context)) {
+                needCert = true
+            } else if (!wifiManager.isWifiEnabled) {
                 showWifiDialog = true
             } else {
                 denied = false

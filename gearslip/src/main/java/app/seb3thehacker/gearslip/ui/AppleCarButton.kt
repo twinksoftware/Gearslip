@@ -213,11 +213,18 @@ internal fun CarSystemSwitch(modifier: Modifier = Modifier) {
         app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO,
         app.seb3thehacker.gearslip.car.CarSystem.CARPLAY,
     )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var needCert by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (needCert) NeedCertDialog({ needCert = false }, app.seb3thehacker.gearslip.R.string.certsetup_skip)
     androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         choices.forEachIndexed { i, choice ->
             SegmentedButton(
                 selected = system == choice,
-                onClick = { app.seb3thehacker.gearslip.car.CarSettings.setCarSystem(choice) },
+                onClick = {
+                    app.seb3thehacker.gearslip.car.CarSettings.setCarSystem(choice)
+                    needCert = choice == app.seb3thehacker.gearslip.car.CarSystem.ANDROID_AUTO &&
+                        !app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context)
+                },
                 shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, choices.size),
                 icon = {},
             ) {

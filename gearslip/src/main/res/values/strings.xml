@@ -434,6 +434,15 @@
     <string name="certsetup_other_ways">Other ways</string>
     <string name="certsetup_skip_note">Android Auto won\'t connect without a certificate.</string>
     <string name="cert_unreachable">Couldn\'t reach GitHub. Check your connection and try again.</string>
+    <string name="certsetup_none">No certificate loaded yet.</string>
+    <string name="certsetup_loaded_aasdk">Loaded now: aasdk download</string>
+    <string name="certsetup_loaded_imported">Loaded now: imported certificate</string>
+    <string name="certsetup_loaded_adb">Loaded now: certificate staged over adb</string>
+    <string name="certsetup_loaded_generated">Loaded now: generated certificate</string>
+    <string name="certsetup_keep">Keep this one</string>
+    <string name="setup_cert_needed">Needed for Android Auto.</string>
+    <string name="cert_needed_title">Set up a certificate</string>
+    <string name="cert_needed_set_up">Set up</string>
     <string name="certsetup_retry">Retry</string>
     <string name="certsetup_import_sub">A .p12 file with its private key. Use your own when your car rejects the aasdk certificate.</string>
     <string name="certsetup_skip">Skip for now</string>

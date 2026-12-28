@@ -121,51 +121,53 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         )
 
         Column(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
-            when (screen) {
-                Screen.HOME -> HomeScreen(
-                    onOpenHelp = { backTo = Screen.HOME; screen = Screen.HELP },
-                    onOpenUsageNotes = { carGroup = CarGroup.USAGE; screen = Screen.CAR_GROUP },
-                    onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
-                    onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
-                    onDisconnect = onDisconnect,
-                    onReplaySetup = { screen = Screen.SETUP_GUIDE },
-                    onOpenCarGroup = {
-                        if (it == CarGroup.PLACES) {
-                            screen = Screen.SAVED_PLACES
-                        } else {
-                            carGroup = it; screen = Screen.CAR_GROUP
-                        }
-                    },
-                )
-                Screen.CAR_GROUP -> CarGroupScreen(
-                    carGroup,
-                    onBack = { screen = Screen.HOME },
-                    onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
-                    onReplayTutorial = { screen = Screen.SETUP_GUIDE },
-                )
-                Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
-                Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
-                Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })
-                Screen.CAR_PREVIEW -> CarPreviewScreen(onBack = { screen = backTo })
-                Screen.HELP -> HelpScreen(
-                    onBack = { screen = backTo },
-                    onRequestCallScreening = onRequestCallScreening,
-                )
-                Screen.CERT_SETUP -> CertSetupScreen(
-                    onDone = {
-                        screen = if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
-                    },
-                )
-                Screen.SETUP_GUIDE -> SetupChecklistScreen(
-                    onOpenCertSetup = { screen = Screen.CERT_SETUP },
-                    onRequestCallScreening = onRequestCallScreening,
-                    onDone = { screen = Screen.HOME },
-                )
-                Screen.USAGE_NOTES -> SetupGuideScreen(
-                    onRequestCallScreening = onRequestCallScreening,
-                    onDone = { screen = Screen.HOME },
-                    onlyUsageNotes = true,
-                )
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenCertSetup provides { screen = Screen.CERT_SETUP }) {
+                when (screen) {
+                    Screen.HOME -> HomeScreen(
+                        onOpenHelp = { backTo = Screen.HOME; screen = Screen.HELP },
+                        onOpenUsageNotes = { carGroup = CarGroup.USAGE; screen = Screen.CAR_GROUP },
+                        onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
+                        onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
+                        onDisconnect = onDisconnect,
+                        onReplaySetup = { screen = Screen.SETUP_GUIDE },
+                        onOpenCarGroup = {
+                            if (it == CarGroup.PLACES) {
+                                screen = Screen.SAVED_PLACES
+                            } else {
+                                carGroup = it; screen = Screen.CAR_GROUP
+                            }
+                        },
+                    )
+                    Screen.CAR_GROUP -> CarGroupScreen(
+                        carGroup,
+                        onBack = { screen = Screen.HOME },
+                        onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
+                        onReplayTutorial = { screen = Screen.SETUP_GUIDE },
+                    )
+                    Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
+                    Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
+                    Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })
+                    Screen.CAR_PREVIEW -> CarPreviewScreen(onBack = { screen = backTo })
+                    Screen.HELP -> HelpScreen(
+                        onBack = { screen = backTo },
+                        onRequestCallScreening = onRequestCallScreening,
+                    )
+                    Screen.CERT_SETUP -> CertSetupScreen(
+                        onDone = {
+                            screen = if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
+                        },
+                    )
+                    Screen.SETUP_GUIDE -> SetupChecklistScreen(
+                        onOpenCertSetup = { screen = Screen.CERT_SETUP },
+                        onRequestCallScreening = onRequestCallScreening,
+                        onDone = { screen = Screen.HOME },
+                    )
+                    Screen.USAGE_NOTES -> SetupGuideScreen(
+                        onRequestCallScreening = onRequestCallScreening,
+                        onDone = { screen = Screen.HOME },
+                        onlyUsageNotes = true,
+                    )
+                }
             }
         }
         // A car keyboard is open: offer the phone's own, for a passenger. In the car preview it is

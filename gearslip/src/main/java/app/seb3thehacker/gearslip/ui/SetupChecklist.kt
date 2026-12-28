@@ -129,7 +129,7 @@ private var lastPage = Page.CERT
 
 /**
  * First-run setup over four pages: the certificate, permissions, audio, and app settings.
- * Next always works, so no page blocks the way, and the footer counts the steps a first drive still
+ * No page blocks the way, though Next asks first when Android Auto has no certificate, and the footer counts the steps a first drive still
  * needs. Each step checks itself again whenever the app comes back to the front, so a permission
  * granted in Android's own settings ticks off here too.
  */
@@ -171,6 +171,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         Unit
     }
 
+    var needCert by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(lastPage) }
     fun go(to: Page) {
         page = to
@@ -252,11 +253,21 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
         }
 
-        // The footer, always in view: Next, and Back. Next always works, so it is also the way past a
-        // page; on the last page, Done ends setup.
+        if (needCert) {
+            NeedCertDialog({ needCert = false }, R.string.certsetup_skip) {
+                needCert = false
+                following?.let(::go)
+            }
+        }
+
+        // The footer, always in view: Next, and Back. Next also gets past a page, asking first when
+        // Android Auto has no certificate; on the last page, Done ends setup.
         PagerFooter(
             if (following != null) stringResource(R.string.guide_next) else stringResource(R.string.guide_done),
-            onNext = { if (following != null) go(following) else finish() },
+            onNext = {
+                if (page == Page.CERT && !hasCert && !carPlay) needCert = true
+                else if (following != null) go(following) else finish()
+            },
             onBack = previous?.let { { go(it) } },
         )
     }
@@ -345,7 +356,7 @@ private fun CertPage(
             c, done = hasCert, current = next == Needed.CERT,
             title = stringResource(R.string.setup_cert_title),
             doneLine = stringResource(R.string.setup_cert_done),
-            body = stringResource(R.string.setup_cert_body),
+            body = stringResource(R.string.setup_cert_needed) + " " + stringResource(R.string.setup_cert_body),
             action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
             doneAction = stringResource(R.string.setup_cert_change) to onOpenCertSetup,
         )

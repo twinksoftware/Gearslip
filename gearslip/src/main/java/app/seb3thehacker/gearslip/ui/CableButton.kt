@@ -37,9 +37,15 @@ internal fun CableButton() {
     val context = LocalContext.current
     if (!remember { AppSettings.cableEnabled(context) }) return
     var nothingPlugged by remember { mutableStateOf(false) }
+    var needCert by remember { mutableStateOf(false) }
+    if (needCert) NeedCertDialog({ needCert = false })
     FilledTonalButton(
         onClick = {
-            if (CableLink.attached(context) == null) nothingPlugged = true else CableLink.connect?.invoke()
+            when {
+                !app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context) -> needCert = true
+                CableLink.attached(context) == null -> nothingPlugged = true
+                else -> CableLink.connect?.invoke()
+            }
         },
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
     ) {
