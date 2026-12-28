@@ -36,6 +36,7 @@ object CertFromLink {
     private const val KEY_CERT_LINK = "cert_link"
     private const val KEY_KEY_LINK = "cert_key_link"
     private const val MAX_BYTES = 1L * 1024 * 1024
+    private const val DER_SEQUENCE: Byte = 0x30
     /** The password the converted file is stored under; it never leaves the app's storage. */
     private const val STORE_PASSWORD = "gearslip"
 
@@ -80,6 +81,9 @@ object CertFromLink {
         // A PKCS#12 file is DER too, so the certificate parser gets the first try.
         val certs = certificates(first)
         if (certs.isEmpty()) {
+            // Every PKCS#12 file starts with a DER sequence. A web page, such as GitHub's page
+            // about a file, doesn't, and asking for its password would mislead.
+            require(first.firstOrNull() == DER_SEQUENCE) { "That isn't a certificate file. On GitHub, copy the address of the Raw button." }
             val pass = password.orEmpty()
             val loaded = runCatching { KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(first), pass.toCharArray()) } }
             if (loaded.isFailure) {
