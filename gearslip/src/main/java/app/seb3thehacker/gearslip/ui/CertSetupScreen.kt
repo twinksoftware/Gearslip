@@ -20,9 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.AppSettings
+import app.seb3thehacker.gearslip.CertDownloader
 import app.seb3thehacker.gearslip.CertProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,7 +79,27 @@ fun CertSetupScreen(onDone: () -> Unit) {
         if (uri != null) pendingUri = uri
     }
 
+    var otherWays by rememberSaveable { mutableStateOf(false) }
+
     val installed = added != null || downloadState is DownloadState.Success
+
+    fun download() {
+        downloadState = DownloadState.Loading
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { CertProvider.downloadAndImport(context) }
+            }
+            downloadState = result.fold(
+                onSuccess = { DownloadState.Success(it.certificate.subjectX500Principal.name) },
+                onFailure = {
+                    DownloadState.Error(
+                        if (it is CertDownloader.Unreachable) context.getString(R.string.cert_unreachable)
+                        else it.message ?: "Unknown error",
+                    )
+                },
+            )
+        }
+    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -140,19 +166,8 @@ fun CertSetupScreen(onDone: () -> Unit) {
             when (downloadState) {
                 is DownloadState.Idle -> {
                     Button(
-                        onClick = {
-                            downloadState = DownloadState.Loading
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching { CertProvider.downloadAndImport(context) }
-                                }
-                                downloadState = result.fold(
-                                    onSuccess = { DownloadState.Success(it.certificate.subjectX500Principal.name) },
-                                    onFailure = { DownloadState.Error(it.message ?: "Unknown error") },
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        onClick = ::download,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                     ) {
                         Text(stringResource(R.string.cert_download))
                     }
@@ -190,7 +205,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
-                            Button(onClick = { downloadState = DownloadState.Idle }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = ::download, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.certsetup_retry))
                             }
                         }
@@ -200,56 +215,64 @@ fun CertSetupScreen(onDone: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
 
-            OutlinedButton(
-                onClick = { linkDialog = LinkRequest() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text(stringResource(R.string.cert_link_add)) }
-            Text(
-                stringResource(R.string.cert_link_add_sub),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = { importLauncher.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text(stringResource(R.string.cert_import)) }
-            Text(
-                stringResource(R.string.certsetup_import_sub),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-
-            if (canGenerate) {
+            TextButton(onClick = { otherWays = !otherWays }) {
+                Text(stringResource(R.string.certsetup_other_ways))
+                Icon(if (otherWays) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+            }
+            if (otherWays) {
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
-                    onClick = {
-                        generating = true
-                        generateError = null
-                        scope.launch {
-                            val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
-                            generating = false
-                            result.onSuccess { added = R.string.cert_generated }
-                                .onFailure { generateError = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
-                        }
-                    },
-                    enabled = !generating,
+                    onClick = { linkDialog = LinkRequest() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text(stringResource(if (generating) R.string.cert_generating else R.string.cert_generate)) }
+                ) { Text(stringResource(R.string.cert_link_add)) }
                 Text(
-                    generateError ?: stringResource(R.string.cert_generate_sub),
+                    stringResource(R.string.cert_link_add_sub),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
-                    color = if (generateError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Spacer(Modifier.height(16.dp))
+
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text(stringResource(R.string.cert_import)) }
+                Text(
+                    stringResource(R.string.certsetup_import_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+
+                if (canGenerate) {
+                    OutlinedButton(
+                        onClick = {
+                            generating = true
+                            generateError = null
+                            scope.launch {
+                                val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
+                                generating = false
+                                result.onSuccess { added = R.string.cert_generated }
+                                    .onFailure { generateError = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
+                            }
+                        },
+                        enabled = !generating,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(if (generating) R.string.cert_generating else R.string.cert_generate)) }
+                    Text(
+                        generateError ?: stringResource(R.string.cert_generate_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = if (generateError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
             }
+            Spacer(Modifier.height(16.dp))
 
             OutlinedButton(
                 onClick = {
@@ -260,6 +283,13 @@ fun CertSetupScreen(onDone: () -> Unit) {
             ) {
                 Text(stringResource(R.string.certsetup_skip))
             }
+            Text(
+                stringResource(R.string.certsetup_skip_note),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
 
             Spacer(Modifier.height(40.dp))
         }

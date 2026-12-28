@@ -145,7 +145,7 @@
     <string name="cert_download">Download from aasdk</string>
     <string name="cert_downloaded">Certificate downloaded.</string>
     <string name="cert_download_failed">Download failed: %1$s</string>
-    <string name="cert_download_sub">The certificate the open-source aasdk project publishes on GitHub. Most cars accept it, but some from around 2020 on reject it</string>
+    <string name="cert_download_sub">The certificate the open-source aasdk project publishes on GitHub. Some cars from around 2020 on reject it</string>
     <string name="cert_import">Import my own file</string>
     <string name="cert_import_sub">A .p12 file with its private key. Use your own when your car rejects the aasdk certificate</string>
     <string name="cert_remove_imported">Remove imported certificate</string>
@@ -352,7 +352,7 @@
     <string name="help_aa_off">Turn off Android Auto.</string>
     <string name="help_aa_off_detail">Disable or uninstall the Android Auto app, so the car talks to Gearslip instead.</string>
     <string name="help_cert">Load a certificate.</string>
-    <string name="help_cert_detail">Under Connection on the home screen, download the aasdk certificate, which most cars accept. If your car rejects it, import your own instead.</string>
+    <string name="help_cert_detail">Under Connection on the home screen, choose where your certificate comes from: the aasdk project, a link, or a file of your own.</string>
     <string name="help_mic">Allow the microphone.</string>
     <string name="help_mic_detail">Android won\'t let an app pass music to the car without it. Gearslip listens only when you tap the mic or press the talk button on your wheel.</string>
     <string name="help_plug_in">Plug in, or connect wirelessly.</string>
@@ -369,7 +369,7 @@
     <string name="help_prompt_detail">Connect the phone to a computer with USB debugging on, and run this once. Skip it and you tap Start each time you set off.</string>
     <string name="help_readable">Keep notifications readable.</string>
     <string name="help_readable_detail">Android hides what notifications say while it shares audio. Run this too, and Gearslip lifts that only while music goes to the car.</string>
-    <string name="help_which_cars_body">Most cars accept the aasdk certificate. Starting around 2020, some cars added newer security checks that reject it, and in those cars Gearslip needs a certificate of your own.</string>
+    <string name="help_which_cars_body">Cars decide which certificates they accept. Starting around 2020, some added newer security checks that reject the aasdk certificate, and in those cars Gearslip needs a different one.</string>
 
     <!-- Updates -->
     <string name="update_downloaded_ask">Downloaded. Android asks before it installs.</string>
@@ -431,15 +431,18 @@
     <string name="certsetup_installed">Certificate installed.</string>
     <string name="certsetup_continue">Continue</string>
     <string name="certsetup_failed">Download failed</string>
+    <string name="certsetup_other_ways">Other ways</string>
+    <string name="certsetup_skip_note">Android Auto won\'t connect without a certificate.</string>
+    <string name="cert_unreachable">Couldn\'t reach GitHub. Check your connection and try again.</string>
     <string name="certsetup_retry">Retry</string>
     <string name="certsetup_import_sub">A .p12 file with its private key. Use your own when your car rejects the aasdk certificate.</string>
-    <string name="certsetup_skip">Skip car connection setup</string>
+    <string name="certsetup_skip">Skip for now</string>
 
     <!--  -->
     <string name="certsetup_ready">Gearslip uses it from the next connection.</string>
     <string name="certsetup_own">Gearslip doesn\'t include a certificate, so choose where yours comes from.</string>
     <string name="certsetup_works">Gearslip works in many cars, and with LIVI, the open-source head unit software. Your car decides which certificates it accepts, so some cars won\'t connect.</string>
-    <string name="certsetup_aasdk_sub">The open-source aasdk project publishes this certificate at github.com/opencardev/aasdk. Most cars accept it. Some from around 2020 on reject it, and then you need to import your own.</string>
+    <string name="certsetup_aasdk_sub">The open-source aasdk project publishes this certificate at github.com/opencardev/aasdk. Some cars from around 2020 on reject it.</string>
 
     <!-- Storage -->
     <string name="storage_title">Gearslip storage</string>
@@ -1191,7 +1194,7 @@
     <string name="setup_extras">Optional extras</string>
     <string name="setup_more_note">Everything here also works later.</string>
     <string name="setup_cert_title">Car certificate</string>
-    <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one. It can download a public one, or use your own file.</string>
+    <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one, so you choose where yours comes from.</string>
     <string name="setup_cert_done">Ready.</string>
     <string name="setup_cert_action">Get a certificate</string>
     <string name="setup_cert_change">Change certificate</string>

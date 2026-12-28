@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -21,6 +22,9 @@ object CertDownloader {
 
     class Downloaded(val certificatePem: String, val privateKeyPem: String)
 
+    /** GitHub couldn't be reached, or didn't hand over the file. */
+    class Unreachable(message: String, cause: Throwable) : RuntimeException(message, cause)
+
     /** Fetches both files; throws with a readable message on any failure. */
     fun fetch(): Downloaded {
         log.i("fetching certificate from $BASE")
@@ -31,11 +35,13 @@ object CertDownloader {
     }
 
     private fun fetch(url: String, label: String): String {
+        var status: Int? = null
         val body = try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
             }
+            status = conn.responseCode
             conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(4096)
@@ -43,8 +49,9 @@ object CertDownloader {
                 while (input.read(buf).also { n = it } != -1) out.write(buf, 0, n)
                 out.toByteArray().toString(Charsets.UTF_8)
             }
-        } catch (e: Exception) {
-            throw RuntimeException("could not download the $label: ${e.message}", e)
+        } catch (e: IOException) {
+            log.w("$label download failed, HTTP status ${status ?: "none"}: $e")
+            throw Unreachable("could not download the $label: ${e.message}", e)
         }
         if (body.isBlank()) throw RuntimeException("the $label file is empty")
         return body

@@ -474,7 +474,11 @@ internal fun CertificateSection() {
                         notice = context.getString(R.string.cert_downloaded)
                         refresh++
                     }.onFailure {
-                        notice = context.getString(R.string.cert_download_failed, it.message.toString())
+                        notice = if (it is app.seb3thehacker.gearslip.CertDownloader.Unreachable) {
+                            context.getString(R.string.cert_unreachable)
+                        } else {
+                            context.getString(R.string.cert_download_failed, it.message.toString())
+                        }
                     }
                 }
             },
