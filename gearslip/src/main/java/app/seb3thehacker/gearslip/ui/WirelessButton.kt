@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,23 +72,6 @@ internal fun WirelessButton() {
         if (granted()) devices = WirelessLink.pairedDevices(context) else denied = true
     }
 
-    if (denied) {
-        Text(
-            stringResource(R.string.wireless_needs_permission),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        // Once Android stops asking, the only way back is the app's own permission settings.
-        TextButton(
-            onClick = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                    )
-                }
-            },
-            modifier = Modifier.padding(bottom = 4.dp),
-        ) { Text(stringResource(R.string.wireless_enable_permission)) }
-    }
     Button(
         onClick = {
             val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -98,11 +82,32 @@ internal fun WirelessButton() {
                 if (granted()) devices = WirelessLink.pairedDevices(context) else ask.launch(WIRELESS_PERMISSIONS)
             }
         },
-        modifier = Modifier.fillMaxWidth().height(64.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
     ) {
         Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.wireless_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+    // Under the button, in the error colour: above it, the message pushed the button down from
+    // under the finger that had just tapped it.
+    if (denied) {
+        Text(
+            stringResource(R.string.wireless_needs_permission),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        // Once Android stops asking, the only way back is the app's own permission settings.
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                    )
+                }
+            },
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) { Text(stringResource(R.string.wireless_enable_permission)) }
     }
 
     devices?.let { list ->
@@ -163,7 +168,8 @@ internal fun WirelessButton() {
                     }
                 }) { Text(stringResource(R.string.bluetooth_settings)) }
             },
-            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(R.string.cancel)) } },
+            // With no car to pick, there is nothing to cancel.
+            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(if (list.isEmpty()) R.string.close else R.string.cancel)) } },
         )
     }
 

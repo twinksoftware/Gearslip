@@ -2,6 +2,8 @@ package app.seb3thehacker.gearslip.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,8 +107,8 @@ internal fun BrowserSettingsRows(webPageRow: @Composable () -> Unit) {
         lists.forEach { list ->
             SettingsRow(
                 list.title,
-                Modifier.clickable {
-                    BrowserSettings.setListEnabled(list.id, !list.enabled)
+                Modifier.toggleable(list.enabled, role = Role.Checkbox) {
+                    BrowserSettings.setListEnabled(list.id, it)
                     AdBlockManager.reload(context)
                 },
                 subtitle = if (list.builtIn) null else list.url,
@@ -204,7 +206,7 @@ private fun UpdateListsRow() {
 
 @Composable
 private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit, note: String) {
-    SettingsRow(title, Modifier.clickable { onChange(!on) }, subtitle = note, trailing = { Switch(checked = on, onCheckedChange = null) })
+    SettingsRow(title, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange), subtitle = note, trailing = { Switch(checked = on, onCheckedChange = null) })
 }
 
 @Composable

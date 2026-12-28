@@ -259,7 +259,12 @@ fun WebApp(content: String) {
                 }
             },
             // Pages that honour it follow the darkness outside; a first, tweakable use of the signal.
-            update = { it.settings.isAlgorithmicDarkeningAllowed = darkOutside },
+            // Android 12 has no algorithmic darkening, so pages stay as they are there.
+            update = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    it.settings.isAlgorithmicDarkeningAllowed = darkOutside
+                }
+            },
             onRelease = { it.destroy() },
         )
         if (atStart) {

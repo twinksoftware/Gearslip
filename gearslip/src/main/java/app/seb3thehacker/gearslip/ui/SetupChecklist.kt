@@ -1,6 +1,8 @@
 package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
+import android.app.Activity
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,16 +81,26 @@ import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
 import app.seb3thehacker.gearslip.update.UpdateChecker
 
-/** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
+/** The Calls step: who's calling, the contacts, answering and dialling. */
 private val CALLS = arrayOf(
     Manifest.permission.READ_PHONE_STATE,
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.ANSWER_PHONE_CALLS,
     Manifest.permission.CALL_PHONE,
-    Manifest.permission.BLUETOOTH_CONNECT,
 )
-private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+/**
+ * The Nearby devices step: the car's Bluetooth, for pairing and for connecting wirelessly. Its own
+ * step, so declining calls doesn't also block wireless; Android shows one dialog for both.
+ */
+private val NEARBY = buildList {
+    add(Manifest.permission.BLUETOOTH_CONNECT)
+    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+}.toTypedArray()
+// Asked together: Android 12 and later then offer Precise or Approximate in one dialog. The
+// car map needs precise, so only that ticks the step.
+private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 private val MIC = arrayOf(Manifest.permission.RECORD_AUDIO)
 
 private fun allowed(context: Context, vararg permissions: String) =
@@ -132,14 +146,30 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    // Permissions Android has stopped asking for: refused, with no reason left to show. Their Allow
+    // button opens the app's settings instead, the only place left to turn them on.
+    var blocked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val permissionAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) {
             Prefetch.warm(context, force = true)
             CarCalls.start(context)
         }
+        val activity = context as? Activity
+        blocked = blocked + result.filter { (permission, granted) ->
+            !granted && activity?.shouldShowRequestPermissionRationale(permission) == false
+        }.keys
         tick++
     }
-    val ask = { permissions: Array<String> -> permissionAsk.launch(permissions) }
+    val ask = { permissions: Array<String> ->
+        if (permissions.any { it in blocked && !allowed(context, it) }) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        } else {
+            permissionAsk.launch(permissions)
+        }
+        Unit
+    }
 
     var page by remember { mutableStateOf(lastPage) }
     fun go(to: Page) {
@@ -222,23 +252,21 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
         }
 
-        // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
-        // last page there is nothing left to skip to, so Done ends setup.
+        // The footer, always in view: Next, and Back. Next always works, so it is also the way past a
+        // page; on the last page, Done ends setup.
         PagerFooter(
             if (following != null) stringResource(R.string.guide_next) else stringResource(R.string.guide_done),
             onNext = { if (following != null) go(following) else finish() },
             onBack = previous?.let { { go(it) } },
-            onSkip = following?.let { { go(it) } },
         )
     }
 }
 
 /**
- * The footer of a paged screen, always in view: the main button, and Back and Skip under it.
- * Setup and the release intro share it, so both move the same way.
+ * The footer of a paged screen, always in view: the main button, and Back under it.
  */
 @Composable
-internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?, onSkip: (() -> Unit)?) {
+internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -246,14 +274,9 @@ internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> U
         Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(nextLabel, style = MaterialTheme.typography.titleMedium)
         }
-        if (onBack != null || onSkip != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.guide_back))
-                }
-                if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.setup_skip))
-                }
+        if (onBack != null) {
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.guide_back))
             }
         }
     }
@@ -324,6 +347,7 @@ private fun CertPage(
             doneLine = stringResource(R.string.setup_cert_done),
             body = stringResource(R.string.setup_cert_body),
             action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
+            doneAction = stringResource(R.string.setup_cert_change) to onOpenCertSetup,
         )
     }
     Step(
@@ -345,6 +369,7 @@ private fun PermissionsPage(
 ) {
     val context = LocalContext.current
     val mic = remember(tick) { allowed(context, *MIC) }
+    val nearby = remember(tick) { allowed(context, *NEARBY) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
     val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
@@ -359,10 +384,19 @@ private fun PermissionsPage(
         title = stringResource(R.string.guide_calls_title).removeSuffix("."), doneLine = allowedLine,
         body = stringResource(R.string.guide_calls_body), action = allow to { ask(CALLS) },
     )
+    // Approximate only: say what's missing, or the step looks stuck after the driver said yes.
+    val coarse = remember(tick) { allowed(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
+    val approximate = !location && coarse
     Step(
         c, done = location, current = next == Needed.LOCATION,
         title = stringResource(R.string.guide_location_title).removeSuffix("."), doneLine = allowedLine,
-        body = stringResource(R.string.guide_location_body), action = allow to { ask(LOCATION) },
+        body = stringResource(if (approximate) R.string.setup_location_precise else R.string.guide_location_body),
+        action = stringResource(if (approximate) R.string.setup_location_precise_action else R.string.guide_allow) to { ask(LOCATION) },
+    )
+    Step(
+        c, done = nearby, current = false,
+        title = stringResource(R.string.perm_nearby), doneLine = allowedLine,
+        body = stringResource(R.string.setup_nearby_body), action = allow to { ask(NEARBY) },
     )
     Step(
         c, done = mic, current = false,
@@ -448,6 +482,11 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
+        // Turning the switch on is a yes; this is the no, so declining ticks the step too.
+        action = stringResource(R.string.setup_usage_no) to {
+            UsageStats.set(context, false)
+            onChange()
+        },
         wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
     )
     Step(
@@ -487,8 +526,9 @@ private fun Notice(c: IntroColors) {
 
 /**
  * One step: a round tick, its title, and either a short "done" line or what it's for with its
- * button. The step to do now is outlined. A done step can still be opened to change it. [wide]
- * goes under the rest at the card's full width, for choices that would sit lopsided indented.
+ * button. The step to do now is outlined. A done step can still be opened, to read what it's for
+ * and, with a [doneAction], to change it. [wide] goes under the rest at the card's full width, for
+ * choices that would sit lopsided indented.
  */
 @Composable
 private fun Step(
@@ -499,19 +539,25 @@ private fun Step(
     doneLine: String?,
     body: CharSequence,
     action: Pair<String, () -> Unit>? = null,
+    doneAction: Pair<String, () -> Unit>? = null,
     wide: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     var opened by rememberSaveable(title) { mutableStateOf(false) }
     val expanded = !done || opened || doneLine == null
     val shape = MaterialTheme.shapes.extraLarge
+    // The tick says it to the eye; TalkBack hears it as the card's state, and what a tap on a done
+    // card does.
+    val state = stringResource(if (done) R.string.setup_state_done else R.string.setup_state_to_do)
+    val tapLabel = stringResource(if (opened) R.string.setup_hide_details else R.string.setup_show_details)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(if (current) Modifier.border(BorderStroke(2.dp, c.primary), shape) else Modifier)
-            .clickable(enabled = done && doneLine != null) { opened = !opened }
+            .semantics(mergeDescendants = true) { stateDescription = state }
+            .then(if (done && doneLine != null) Modifier.clickable(onClickLabel = tapLabel) { opened = !opened } else Modifier)
             .animateContentSize()
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -538,9 +584,11 @@ private fun Step(
                     color = c.onVariant, style = MaterialTheme.typography.bodyMedium,
                 )
                 content?.invoke()
-                if (action != null && !done) {
-                    FilledTonalButton(onClick = action.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
-                        Text(action.first)
+                // Once done, the step's own button would ask again for what's already there.
+                val button = if (done) doneAction else action
+                if (button != null) {
+                    FilledTonalButton(onClick = button.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
+                        Text(button.first)
                     }
                 }
             }

@@ -10,6 +10,9 @@
     <string name="guide_mic_body">Gearslip uses it to send your music to the car and to hear you when you ask for something or reply to a message. What you say stays on the phone.</string>
     <string name="guide_location_title">Location.</string>
     <string name="guide_location_body">The car\'s map and nearby searches need it. Without it, the dashboard shows no map.</string>
+    <string name="setup_nearby_body">Finds your car over Bluetooth, to connect wirelessly and to pair it so calls play through the car.</string>
+    <string name="setup_location_precise">Android gave Gearslip only your approximate location. The car\'s map needs your precise location to follow you.</string>
+    <string name="setup_location_precise_action">Use precise location</string>
     <string name="guide_calendar_title">Calendar.</string>
     <string name="guide_calendar_body">The car screen shows your next event. Gearslip only reads your calendar.</string>
     <string name="guide_calls_title">Calls and contacts.</string>
@@ -349,7 +352,7 @@
     <string name="help_aa_off">Turn off Android Auto.</string>
     <string name="help_aa_off_detail">Disable or uninstall the Android Auto app, so the car talks to Gearslip instead.</string>
     <string name="help_cert">Load a certificate.</string>
-    <string name="help_cert_detail">In Settings, download the aasdk certificate, which most cars accept. If your car rejects it, import your own instead.</string>
+    <string name="help_cert_detail">Under Connection on the home screen, download the aasdk certificate, which most cars accept. If your car rejects it, import your own instead.</string>
     <string name="help_mic">Allow the microphone.</string>
     <string name="help_mic_detail">Android won\'t let an app pass music to the car without it. Gearslip listens only when you tap the mic or press the talk button on your wheel.</string>
     <string name="help_plug_in">Plug in, or connect wirelessly.</string>
@@ -433,8 +436,9 @@
     <string name="certsetup_skip">Skip car connection setup</string>
 
     <!--  -->
-    <string name="certsetup_loaded">Cars accept only Google-issued certificates, and you have one loaded.</string>
-    <string name="certsetup_choose">Cars accept only Google-issued certificates. Gearslip doesn\'t include one, so choose where yours comes from.</string>
+    <string name="certsetup_ready">Gearslip uses it from the next connection.</string>
+    <string name="certsetup_own">Gearslip doesn\'t include a certificate, so choose where yours comes from.</string>
+    <string name="certsetup_works">Gearslip works in many cars, and with LIVI, the open-source head unit software. Your car decides which certificates it accepts, so some cars won\'t connect.</string>
     <string name="certsetup_aasdk_sub">The open-source aasdk project publishes this certificate at github.com/opencardev/aasdk. Most cars accept it. Some from around 2020 on reject it, and then you need to import your own.</string>
 
     <!-- Storage -->
@@ -662,6 +666,7 @@
     <string name="home_choose_app">Choose another app</string>
     <string name="home_no_maps">No mapping apps found.</string>
     <string name="home_no_maps_body">Install a navigation app that supports Android Auto and it will start here on its own.</string>
+    <string name="home_no_maps_phone">On your phone, Gearslip suggests some under Apps, then Recommended apps.</string>
     <string name="home_map_stopped">Map stopped</string>
     <string name="home_map_stopped_body">It stays closed until you open it again.</string>
     <string name="home_reopen_map">Reopen the map</string>
@@ -1035,7 +1040,7 @@
     </plurals>
 
     <!--  -->
-    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under General, then Certificate.</string>
+    <string name="certsetup_installed_hint">If your car won\'t connect, it may reject this certificate. Import your own under Connection on the home screen.</string>
 
     <!--  -->
     <string name="cert_downloaded_footer">Car won\'t connect? Some cars from around 2020 on reject the aasdk certificate, so import your own instead. Changes take effect on the next connection.</string>
@@ -1049,6 +1054,9 @@
     <!-- Connection status on Home -->
     <string name="status_idle">Not connected</string>
     <string name="status_idle_detail">Plug into the car\'s USB port, or connect wirelessly. Gearslip opens by itself when the car answers.</string>
+    <string name="status_off">Gearslip is off</string>
+    <string name="status_off_detail">Gearslip won\'t answer a car until you turn it back on.</string>
+    <string name="status_turn_on">Turn on</string>
     <string name="status_no_car">The phone is charging, but no car has answered. Some cables only charge; try one that carries data.</string>
     <string name="status_no_car_graphene">The phone is charging, but no car has answered. Check that USB-C port control, under Security &amp; privacy, allows data and isn\'t set to Charging-only.</string>
     <string name="status_stuck_cable">The car hasn\'t shown Gearslip yet. Unplug the cable, wait a few seconds, and plug it back in. If it keeps happening, try another cable or USB port, and share the log in an issue.</string>
@@ -1150,8 +1158,15 @@
     <string name="car_apps_as_messaging_note">Its notifications, read aloud, with replies.</string>
     <string name="car_apps_added_by_you">Added by you</string>
     <string name="car_apps_remove">Remove %1$s</string>
-    <string name="cert_link">Download from a link</string>
-    <string name="cert_link_sub">A certificate file you trust, at an address you paste</string>
+    <string name="cert_link_add">Use a link</string>
+    <string name="cert_link_add_sub">Paste the address of a certificate file on GitHub or anywhere else</string>
+    <string name="cert_generate">Generate my own</string>
+    <string name="cert_generate_sub">Best for LIVI, which accepts any certificate. Cars reject it</string>
+    <string name="cert_generating">Generating…</string>
+    <string name="cert_generated">Certificate generated.</string>
+    <string name="cert_generate_failed">Couldn\'t generate a certificate. %1$s</string>
+    <string name="cert_remove_generated">Remove generated certificate</string>
+    <string name="cert_removed_generated">Removed the generated certificate.</string>
     <string name="cert_link_title">Certificate from a link</string>
     <string name="cert_link_note">Paste the address of a .p12 file, or of a certificate and key in PEM or DER. Gearslip converts it to the form the car needs.</string>
     <string name="cert_link_label">Certificate or .p12 link</string>
@@ -1179,12 +1194,17 @@
     <string name="setup_cert_body">Cars only talk to phones with a certificate they trust. Gearslip doesn\'t include one. It can download a public one, or use your own file.</string>
     <string name="setup_cert_done">Ready.</string>
     <string name="setup_cert_action">Get a certificate</string>
+    <string name="setup_cert_change">Change certificate</string>
     <string name="setup_aa_done">Android Auto is off.</string>
     <string name="setup_calls_action">Allow calls</string>
     <string name="setup_location_action">Allow location</string>
     <string name="setup_allowed">Allowed.</string>
     <string name="setup_done">Done.</string>
-    <string name="setup_answered">Answered. Change it any time under General.</string>
+    <string name="setup_state_done">Done</string>
+    <string name="setup_state_to_do">To do</string>
+    <string name="setup_show_details">show details</string>
+    <string name="setup_hide_details">hide details</string>
+    <string name="setup_answered">Answered. Change it any time under Usage notes on the home screen.</string>
     <string name="setup_ready">You\'re ready to connect.</string>
     <string name="setup_finish_later">Finish later</string>
     <plurals name="setup_steps_left">
@@ -1210,10 +1230,11 @@
     <string name="setup_page_audio">Audio</string>
     <string name="setup_page_settings">App settings</string>
     <string name="setup_skip">Skip</string>
+    <string name="setup_usage_no">No thanks</string>
     <string name="setup_group_sound">Sound in the car</string>
     <string name="setup_group_voice">Voice commands</string>
     <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
-    <string name="setup_update_off_sub">Check any time under Settings, Updates.</string>
+    <string name="setup_update_off_sub">Check any time under Updates on the home screen.</string>
     <!-- Setup's first page, under the safety note -->
     <string name="setup_disclaimer">Gearslip comes as is, with no warranty of any kind. You use it at your own risk. Twink Software LLC is not liable for any crash, injury, damage, fine or other loss that comes from using it.</string>
     <!-- Favourites at the top of the car's Phone app -->
@@ -1234,6 +1255,7 @@
     <string name="loading">Loading…</string>
     <string name="logs_none">No earlier logs yet. Each time Gearslip starts, it begins a new one.</string>
     <string name="github">GitHub</string>
+    <string name="recommended_github_for">Open %1$s on GitHub</string>
     <string name="guide_navigate">Navigate</string>
     <string name="update_mode_off">Check only when I ask</string>
     <string name="update_mode_off_sub">Use Check now below.</string>

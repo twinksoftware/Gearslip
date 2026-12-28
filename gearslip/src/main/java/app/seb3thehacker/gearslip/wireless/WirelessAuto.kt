@@ -121,6 +121,8 @@ object WirelessAuto {
     private const val LIVE_FOR_MS = 10 * 60_000L
 
     @Volatile private var appContext: Context? = null
+    /** The car of the drive this process started last, to note again: see [driveStillRunning]. */
+    @Volatile private var liveCar: String? = null
 
     /**
      * A wireless drive with [address] is starting. Noted until it ends, so a process that dies
@@ -128,15 +130,20 @@ object WirelessAuto {
      */
     fun driveStarted(context: Context, address: String) {
         appContext = context.applicationContext
+        liveCar = address
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_LIVE_CAR, address).putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
     }
 
-    /** Keeps a running drive noted as fresh: see [restartedMidDrive]. */
+    /**
+     * Keeps a running drive noted as fresh: see [restartedMidDrive]. Noted again if it was erased:
+     * a new session ends the one before it, which reports the drive over just as this one starts.
+     */
     fun driveStillRunning() {
         val context = appContext ?: return
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY_LIVE_CAR)) prefs.edit().putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
+        val address = liveCar ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LIVE_CAR, address).putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
     }
 
     /** The drive ended while Gearslip was there to see it: nothing to come back to. */

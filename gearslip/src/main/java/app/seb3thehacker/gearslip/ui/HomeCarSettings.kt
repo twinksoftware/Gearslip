@@ -56,7 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.car.AppTheme
@@ -294,12 +296,14 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
     val browserEngine by app.seb3thehacker.gearslip.browser.BrowserSettings.searchEngine.collectAsState()
     val browserAdBlock by app.seb3thehacker.gearslip.browser.BrowserSettings.adBlock.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Home's status card can turn Gearslip back on, so the Connection summary follows the switch.
+    val gearslipEnabled by androidx.compose.runtime.remember { app.seb3thehacker.gearslip.AppSettings.gearslipEnabledFlow(context) }.collectAsState()
 
     val opens = openChoices()
     val sizes = sizeChoices()
     val themes = themeChoices()
     val navBars = navBarChoices()
-    val context = androidx.compose.ui.platform.LocalContext.current
     fun str(id: Int) = context.getString(id)
     // Read again each time Home shows, so a place saved a moment ago is listed.
     val places = androidx.compose.runtime.remember { app.seb3thehacker.gearslip.car.SavedPlaces.all(context) }
@@ -321,7 +325,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             ),
             str(if (speakDirections) R.string.summary_directions_on else R.string.summary_directions_off),
         )
-        CarGroup.CONNECTION -> connectionSummary(context)
+        CarGroup.CONNECTION -> connectionSummary(context, gearslipEnabled != false)
         CarGroup.PLACES -> places.mapIndexedNotNull { i, place ->
             when {
                 place.address.isBlank() -> null
@@ -368,13 +372,13 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
 }
 
 /** Which link Gearslip tries first, and any that are switched off. */
-private fun connectionSummary(context: android.content.Context): List<String> {
+private fun connectionSummary(context: android.content.Context, gearslipEnabled: Boolean): List<String> {
     val cable = app.seb3thehacker.gearslip.AppSettings.cableEnabled(context)
     val wireless = app.seb3thehacker.gearslip.AppSettings.wirelessAutoConnect(context)
     val cableFirst = app.seb3thehacker.gearslip.AppSettings.connectionOrder(context) ==
         app.seb3thehacker.gearslip.AppSettings.ConnectionOrder.CABLE_FIRST
     return when {
-        !app.seb3thehacker.gearslip.AppSettings.gearslipEnabled(context) -> listOf(context.getString(R.string.summary_gearslip_off))
+        !gearslipEnabled -> listOf(context.getString(R.string.summary_gearslip_off))
         cable && wireless -> listOf(context.getString(if (cableFirst) R.string.summary_cable_first else R.string.summary_wireless_first))
         cable -> listOf(context.getString(R.string.summary_cable_only))
         wireless -> listOf(context.getString(R.string.summary_wireless_only))
@@ -745,6 +749,10 @@ private fun AppRows() {
     }
 }
 
+/** The names that more than one app in [labels] goes by, in lower case, so the picker can tell them apart. */
+internal fun repeatedLabels(labels: List<String>): Set<String> =
+    labels.groupingBy { it.lowercase() }.eachCount().filterValues { it > 1 }.keys
+
 /**
  * Picks an installed app the car doesn't list, then whether it's music or messages (issue #84).
  * Music plays through Gearslip's player from the app's playback session; messages show from its
@@ -782,6 +790,7 @@ private fun AddCarAppDialog(
                 if (list == null) {
                     Text(stringResource(R.string.car_apps_finding))
                 } else {
+                    val repeated = remember(list) { repeatedLabels(list.map { it.second }) }
                     androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(list.size) { i ->
                             val (pkg, label, icon) = list[i]
@@ -791,7 +800,13 @@ private fun AddCarAppDialog(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 icon?.let { Image(it, contentDescription = null, Modifier.size(36.dp)) }
-                                Text(label, style = MaterialTheme.typography.bodyLarge)
+                                Column {
+                                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                                    // Several apps can share a name, such as a phone's three cameras.
+                                    if (label.lowercase() in repeated) {
+                                        Text(pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
                     }
@@ -837,7 +852,16 @@ private fun <T> Choice(title: String, choices: List<Pair<T, String>>, selected: 
         trailing = {
             // The menu hangs from the value it changes, at the row's end.
             Box {
-                Text(choices.label(selected), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                // A long value wraps within part of the row, so the title and its note keep room.
+                Text(
+                    choices.label(selected), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val max = if (constraints.hasBoundedWidth) (constraints.maxWidth * 0.4f).toInt() else constraints.maxWidth
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = max))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    },
+                )
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     choices.forEach { (value, label) ->
                         DropdownMenuItem(
@@ -858,7 +882,7 @@ private fun <T> Choice(title: String, choices: List<Pair<T, String>>, selected: 
 private fun Toggle(title: String, on: Boolean, onChange: (Boolean) -> Unit, note: String? = null) {
     SettingsRow(
         title,
-        Modifier.clickable { onChange(!on) },
+        Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange),
         subtitle = note,
         trailing = { Switch(checked = on, onCheckedChange = null) },
     )

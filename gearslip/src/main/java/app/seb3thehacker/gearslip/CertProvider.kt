@@ -26,7 +26,9 @@ import java.security.cert.X509Certificate
  *
  *     Default password is "aaspike" (kept as-is so an already-staged phone.p12 doesn't need
  *     regenerating); a `phone.pass` file next to it overrides it.
- *  4. A freshly generated self-signed cert, which a real head unit rejects (see
+ *  4. **Generated** in the app and kept, for head unit software such as LIVI that accepts any.
+ *     Last of the supplied ones, so it never takes the place of a certificate a car accepts.
+ *  5. A freshly generated self-signed cert, which a real head unit rejects (see
  *     SPIKE_FINDINGS.md).
  */
 object CertProvider {
@@ -37,7 +39,7 @@ object CertProvider {
     private const val DEFAULT_PASSWORD = "aaspike"
     private const val IMPORT_DIR = "identity"
 
-    enum class Kind { IMPORTED, DOWNLOADED, ADB_STAGED, SELF_SIGNED }
+    enum class Kind { IMPORTED, DOWNLOADED, ADB_STAGED, GENERATED, SELF_SIGNED }
 
     class Identity(
         val keyStore: KeyStore,
@@ -82,6 +84,7 @@ object CertProvider {
             downloadedFile(context, P12_NAME),
             dir?.let { File(it, P12_NAME) },
             dir?.let { File(it, PASS_NAME) },
+            generatedFile(context),
         )
         return files.joinToString("|") { f -> f?.let { "${it.path}:${it.lastModified()}:${it.length()}" } ?: "-" }
     }
@@ -125,7 +128,14 @@ object CertProvider {
                     DEFAULT_PASSWORD
                 }
                 return loadP12(staged, password, "$P12_NAME staged over adb", Kind.ADB_STAGED)
-            }.onFailure { log.e("could not load $P12_NAME - falling back to self-signed", it) }
+            }.onFailure { log.e("could not load $P12_NAME - trying the next source", it) }
+        }
+
+        val generated = generatedFile(context)
+        if (generated.isFile) {
+            runCatching {
+                return loadP12(generated, String(SelfSignedCert.PASSWORD), "generated certificate", Kind.GENERATED)
+            }.onFailure { log.e("could not load the generated certificate - falling back to a new one", it) }
         }
         return null
     }
@@ -174,9 +184,24 @@ object CertProvider {
         log.i("removed the downloaded certificate")
     }
 
-    /** Whether any certificate is available (imported, downloaded, or adb-staged). */
+    /** Generates a self-signed identity and keeps it. Slow (makes an RSA key): call from a background thread. */
+    fun generate(context: Context) {
+        val generated = SelfSignedCert.generate()
+        val target = generatedFile(context)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { generated.keyStore.store(it, SelfSignedCert.PASSWORD) }
+        log.i("generated a certificate: ${generated.certificate.subjectX500Principal}")
+    }
+
+    /** Drops the generated identity. */
+    fun removeGenerated(context: Context) {
+        generatedFile(context).delete()
+        log.i("removed the generated certificate")
+    }
+
+    /** Whether any certificate is available (imported, downloaded, adb-staged, or generated). */
     fun hasAnyCert(context: Context): Boolean =
-        hasImported(context) || hasDownloaded(context) || hasAdbStaged(context)
+        hasImported(context) || hasDownloaded(context) || hasAdbStaged(context) || generatedFile(context).isFile
 
     private fun hasAdbStaged(context: Context): Boolean =
         context.getExternalFilesDir(null)?.let { File(it, P12_NAME).isFile } == true
@@ -234,6 +259,8 @@ object CertProvider {
 
     private fun downloadedFile(context: Context, name: String) =
         File(File(context.filesDir, "$IMPORT_DIR-downloaded"), name)
+
+    private fun generatedFile(context: Context) = File(File(context.filesDir, "$IMPORT_DIR-generated"), P12_NAME)
 
     private fun importedPassword(context: Context): String =
         importedFile(context, PASS_NAME).takeIf { it.isFile }?.readText().orEmpty()

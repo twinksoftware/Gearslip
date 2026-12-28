@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
@@ -391,7 +392,7 @@ internal fun DebugSection() {
         val pretend by app.seb3thehacker.gearslip.car.DrivingState.pretendMoving.collectAsState()
         SettingsRow(
             "Pretend the car is moving",
-            Modifier.clickable { app.seb3thehacker.gearslip.car.DrivingState.setPretendMoving(!pretend) },
+            Modifier.toggleable(pretend, role = Role.Switch) { app.seb3thehacker.gearslip.car.DrivingState.setPretendMoving(it) },
             subtitle = "Turns the driving lock on at a desk",
             trailing = { Switch(checked = pretend, onCheckedChange = null) },
         )
@@ -399,7 +400,7 @@ internal fun DebugSection() {
         val badge by CarSettings.debugBadge.collectAsState()
         SettingsRow(
             "Debug badge on the car screen",
-            Modifier.clickable { CarSettings.setDebugBadge(!badge) },
+            Modifier.toggleable(badge, role = Role.Switch) { CarSettings.setDebugBadge(it) },
             subtitle = "Turn it off for screenshots",
             trailing = { Switch(checked = badge, onCheckedChange = null) },
         )
@@ -420,6 +421,7 @@ internal fun CertificateSection() {
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf(false) }
+    var generating by remember { mutableStateOf(false) }
     var detailsOpen by remember { mutableStateOf(false) }
     var linkDialog by remember { mutableStateOf<LinkRequest?>(null) }
     val savedLink = remember(refresh) { app.seb3thehacker.gearslip.CertFromLink.savedLink(context) }
@@ -481,9 +483,9 @@ internal fun CertificateSection() {
         )
         SettingsDivider()
         SettingsRow(
-            stringResource(R.string.cert_link),
+            stringResource(R.string.cert_link_add),
             Modifier.clickable { linkDialog = LinkRequest() },
-            subtitle = stringResource(R.string.cert_link_sub),
+            subtitle = stringResource(R.string.cert_link_add_sub),
             icon = Icons.Filled.Create,
         )
         savedLink?.let { (cert, key) ->
@@ -502,9 +504,30 @@ internal fun CertificateSection() {
             subtitle = stringResource(R.string.cert_import_sub),
             icon = Icons.Filled.Add,
         )
+        // Only with nothing loaded: a car would reject this one, so it never stands in for another.
+        if (s?.kind == CertProvider.Kind.SELF_SIGNED) {
+            SettingsDivider()
+            SettingsRow(
+                stringResource(if (generating) R.string.cert_generating else R.string.cert_generate),
+                Modifier.clickable(enabled = !generating) {
+                    generating = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
+                        generating = false
+                        result.onSuccess {
+                            notice = context.getString(R.string.cert_generated)
+                            refresh++
+                        }.onFailure { notice = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
+                    }
+                },
+                subtitle = stringResource(R.string.cert_generate_sub),
+                icon = Icons.Filled.Build,
+            )
+        }
         val removable = when (s?.kind) {
             CertProvider.Kind.IMPORTED -> stringResource(R.string.cert_remove_imported)
             CertProvider.Kind.DOWNLOADED -> stringResource(R.string.cert_remove_downloaded)
+            CertProvider.Kind.GENERATED -> stringResource(R.string.cert_remove_generated)
             else -> null
         }
         if (removable != null) {
@@ -512,8 +535,12 @@ internal fun CertificateSection() {
             SettingsRow(
                 removable,
                 Modifier.clickable {
-                    if (s?.kind == CertProvider.Kind.IMPORTED) CertProvider.removeImported(context) else CertProvider.removeDownloaded(context)
-                    notice = context.getString(if (s?.kind == CertProvider.Kind.IMPORTED) R.string.cert_removed_imported else R.string.cert_removed_downloaded)
+                    val removed = when (s?.kind) {
+                        CertProvider.Kind.IMPORTED -> { CertProvider.removeImported(context); R.string.cert_removed_imported }
+                        CertProvider.Kind.GENERATED -> { CertProvider.removeGenerated(context); R.string.cert_removed_generated }
+                        else -> { CertProvider.removeDownloaded(context); R.string.cert_removed_downloaded }
+                    }
+                    notice = context.getString(removed)
                     refresh++
                 },
                 icon = Icons.Filled.Delete,
@@ -553,14 +580,14 @@ internal fun CertificateSection() {
 }
 
 /** What the link dialog opens with: blank, or the saved link to fetch again straight away. */
-private class LinkRequest(val cert: String = "https://", val key: String? = null, val start: Boolean = false)
+internal class LinkRequest(val cert: String = "https://", val key: String? = null, val start: Boolean = false)
 
 /**
  * Fetches a certificate from a link (issue #15). It asks for more only when the file needs it:
  * the password of a .p12, or the link to a key that came separately.
  */
 @Composable
-private fun LinkDialog(request: LinkRequest, onDismiss: () -> Unit, onDone: () -> Unit) {
+internal fun LinkDialog(request: LinkRequest, onDismiss: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cert by remember { mutableStateOf(request.cert) }

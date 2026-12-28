@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import android.content.res.Configuration
 import app.seb3thehacker.gearslip.audio.AudioCaptureService
@@ -137,7 +138,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     private val cablePermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_CABLE_PERMISSION) return
-            val accessory = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+            val accessory = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
             if (accessory != null && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
                 GearslipLog.i("cable: allowed")
                 start(accessory)
@@ -187,7 +188,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = { socket ->
             runOnUiThread { startWireless(socket) }
         }
-        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = { runner?.waitingForVersion == true }
+        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionIdle = { runner?.idle ?: true }
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = { runOnUiThread { fallBackToCable() } }
         // CarPlay cars (beta): the session draws through this activity, like an Android Auto one.
         app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = this
@@ -302,7 +303,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     override fun onDestroy() {
         super.onDestroy()
         app.seb3thehacker.gearslip.wireless.WirelessLink.onConnected = null
-        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionWaiting = null
+        app.seb3thehacker.gearslip.wireless.WirelessLink.sessionIdle = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = null
         CableLink.connect = null
@@ -439,7 +440,7 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipLog.i("accessory attached, but CarPlay is chosen and there's no certificate for the cable - not connecting")
             return
         }
-        val accessory = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+        val accessory = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
         if (accessory == null) {
             GearslipLog.e("attach intent carried no accessory")
             SessionStatus.failed("Accessory missing", "The system reported a USB attach but did not include the accessory.")
@@ -470,7 +471,13 @@ class GearslipActivity : ComponentActivity(), Projection {
 
     /** A wireless session, or its start-up, is under way. */
     private fun wirelessActive(): Boolean =
-        wirelessSocket != null || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+        wirelessSessionRunning() || app.seb3thehacker.gearslip.wireless.WirelessLink.busy
+
+    /**
+     * A session runs on [wirelessSocket]. The socket alone doesn't say: one the car ended stays
+     * set until Gearslip ends a session itself, and held a plugged-in cable back for good.
+     */
+    private fun wirelessSessionRunning(): Boolean = wirelessSocket != null && worker?.isAlive == true
 
     /**
      * [accessory] is the one plugged in, compared by what it says it is: [UsbAccessory.equals]
@@ -486,7 +493,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     /** Wireless gave up before reaching the car: use the cable if there is one. */
     private fun fallBackToCable() {
         if (!AppSettings.gearslipEnabled(this) || !AppSettings.cableEnabled(this) || AppSettings.usbWaitsForCert(this)) return
-        if (descriptor != null || wirelessSocket != null) return
+        if (descriptor != null || wirelessSessionRunning()) return
         val accessory = deferredAccessory ?: CableLink.attached(this) ?: return
         deferredAccessory = null
         GearslipLog.i("wireless gave up - trying the cable")
@@ -653,6 +660,7 @@ class GearslipActivity : ComponentActivity(), Projection {
             vehicleProfileFor = { info -> VehicleProfiles.find(VehicleProfiles.load(this), info) },
             phoneIcons = { PhoneIcons.pngs(this) },
         )
+        runner.onEnded = { endedByCar(runner) }
         this.runner = runner
         worker = Thread { runner.run() }.apply { name = "gearslip"; start() }
         holdLocation()
@@ -677,9 +685,24 @@ class GearslipActivity : ComponentActivity(), Projection {
             wireless = true,
             phoneIcons = { PhoneIcons.pngs(this) },
         )
+        runner.onEnded = { endedByCar(runner) }
         this.runner = runner
         worker = Thread { runner.run() }.apply { name = "gearslip"; start() }
         holdLocation()
+    }
+
+    /**
+     * The car ended [runner]'s session: a goodbye, a dropped link or a rejection. Torn down as if
+     * Gearslip had ended it, or the car screen, the encoder and the location service ran on in
+     * the driver's pocket. The car's Bluetooth stays, so a car that asks again gets a new session.
+     */
+    private fun endedByCar(runner: GearslipRunner) {
+        runOnUiThread {
+            if (this.runner !== runner) return@runOnUiThread
+            val wireless = wirelessSocket != null
+            closeAccessory("the car ended the session", goodbye = false, stopWireless = false)
+            if (wireless) app.seb3thehacker.gearslip.wireless.WirelessLink.sessionEnded(this)
+        }
     }
 
     /** Whether this session holds [app.seb3thehacker.gearslip.host.LocationKeepAlive]. */
