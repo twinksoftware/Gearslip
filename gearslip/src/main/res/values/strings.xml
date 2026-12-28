@@ -436,8 +436,9 @@
     <string name="certsetup_skip">Skip car connection setup</string>
 
     <!--  -->
-    <string name="certsetup_loaded">Cars accept only Google-issued certificates, and you have one loaded.</string>
-    <string name="certsetup_choose">Cars accept only Google-issued certificates. Gearslip doesn\'t include one, so choose where yours comes from.</string>
+    <string name="certsetup_ready">Gearslip uses it from the next connection.</string>
+    <string name="certsetup_own">Gearslip doesn\'t include a certificate, so choose where yours comes from.</string>
+    <string name="certsetup_works">Gearslip works in many cars, and with LIVI, the open-source head unit software. Your car decides which certificates it accepts, so some cars won\'t connect.</string>
     <string name="certsetup_aasdk_sub">The open-source aasdk project publishes this certificate at github.com/opencardev/aasdk. Most cars accept it. Some from around 2020 on reject it, and then you need to import your own.</string>
 
     <!-- Storage -->
@@ -1157,8 +1158,15 @@
     <string name="car_apps_as_messaging_note">Its notifications, read aloud, with replies.</string>
     <string name="car_apps_added_by_you">Added by you</string>
     <string name="car_apps_remove">Remove %1$s</string>
-    <string name="cert_link">Download from a link</string>
-    <string name="cert_link_sub">A certificate file you trust, at an address you paste</string>
+    <string name="cert_link_add">Use a link</string>
+    <string name="cert_link_add_sub">Paste the address of a certificate file on GitHub or anywhere else</string>
+    <string name="cert_generate">Generate my own</string>
+    <string name="cert_generate_sub">Best for LIVI, which accepts any certificate. Cars reject it</string>
+    <string name="cert_generating">Generating…</string>
+    <string name="cert_generated">Certificate generated.</string>
+    <string name="cert_generate_failed">Couldn\'t generate a certificate. %1$s</string>
+    <string name="cert_remove_generated">Remove generated certificate</string>
+    <string name="cert_removed_generated">Removed the generated certificate.</string>
     <string name="cert_link_title">Certificate from a link</string>
     <string name="cert_link_note">Paste the address of a .p12 file, or of a certificate and key in PEM or DER. Gearslip converts it to the form the car needs.</string>
     <string name="cert_link_label">Certificate or .p12 link</string>

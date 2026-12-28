@@ -51,11 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Shown when Gearslip has no certificate loaded. Download is the one clear path; importing your
- * own file is offered as a smaller, secondary option underneath it.
- *
- * The app ships no certificates. Skipping generates a self-signed one, which a real head unit
- * rejects.
+ * Where the certificate comes from: the aasdk project's download, a link, a file, or one made
+ * here. The app ships none. Skipping leaves a throwaway self-signed one, which a car rejects.
  */
 @Composable
 fun CertSetupScreen(onDone: () -> Unit) {
@@ -64,13 +61,19 @@ fun CertSetupScreen(onDone: () -> Unit) {
 
     var downloadState by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
-    var manualProgress by remember { mutableStateOf(false) }
+    var linkDialog by remember { mutableStateOf<LinkRequest?>(null) }
+    var generating by remember { mutableStateOf(false) }
+    var generateError by remember { mutableStateOf<String?>(null) }
+    // Only with nothing loaded: a car rejects a generated one, so it never stands in for another.
+    val canGenerate = remember { !CertProvider.hasAnyCert(context) }
+    // What to say once a link, a file or Generate has put a certificate in.
+    var added by remember { mutableStateOf<Int?>(null) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingUri = uri
     }
 
-    val installed = manualProgress || downloadState is DownloadState.Success
+    val installed = added != null || downloadState is DownloadState.Success
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -91,9 +94,9 @@ fun CertSetupScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 if (installed) {
-                    stringResource(R.string.certsetup_loaded)
+                    stringResource(R.string.certsetup_ready)
                 } else {
-                    stringResource(R.string.certsetup_choose)
+                    stringResource(R.string.certsetup_own)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
@@ -103,13 +106,13 @@ fun CertSetupScreen(onDone: () -> Unit) {
 
             if (installed) {
                 Text(
-                    if (manualProgress) stringResource(R.string.cert_imported) else stringResource(R.string.certsetup_installed),
+                    stringResource(added ?: R.string.certsetup_installed),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 // A downloaded certificate works in most cars, not all: say where to go when it doesn't.
-                if (!manualProgress) {
+                if (added == null) {
                     Text(
                         stringResource(R.string.certsetup_installed_hint),
                         style = MaterialTheme.typography.bodyMedium,
@@ -125,6 +128,14 @@ fun CertSetupScreen(onDone: () -> Unit) {
                 Spacer(Modifier.height(40.dp))
                 return@Column
             }
+
+            Text(
+                stringResource(R.string.certsetup_works),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(24.dp))
 
             when (downloadState) {
                 is DownloadState.Idle -> {
@@ -190,6 +201,19 @@ fun CertSetupScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(16.dp))
 
             OutlinedButton(
+                onClick = { linkDialog = LinkRequest() },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) { Text(stringResource(R.string.cert_link_add)) }
+            Text(
+                stringResource(R.string.cert_link_add_sub),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+
+            OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("*/*")) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text(stringResource(R.string.cert_import)) }
@@ -201,6 +225,31 @@ fun CertSetupScreen(onDone: () -> Unit) {
                 modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(Modifier.height(16.dp))
+
+            if (canGenerate) {
+                OutlinedButton(
+                    onClick = {
+                        generating = true
+                        generateError = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
+                            generating = false
+                            result.onSuccess { added = R.string.cert_generated }
+                                .onFailure { generateError = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
+                        }
+                    },
+                    enabled = !generating,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text(stringResource(if (generating) R.string.cert_generating else R.string.cert_generate)) }
+                Text(
+                    generateError ?: stringResource(R.string.cert_generate_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = if (generateError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
 
             OutlinedButton(
                 onClick = {
@@ -216,6 +265,13 @@ fun CertSetupScreen(onDone: () -> Unit) {
         }
     }
 
+    linkDialog?.let { request ->
+        LinkDialog(request, onDismiss = { linkDialog = null }) {
+            linkDialog = null
+            added = R.string.cert_imported
+        }
+    }
+
     pendingUri?.let { uri ->
         PasswordDialog(
             onDismiss = { pendingUri = null },
@@ -226,7 +282,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                     }
                     result.onSuccess {
                         pendingUri = null
-                        manualProgress = true
+                        added = R.string.cert_imported
                     }.onFailure {
                         reportError(context.getString(R.string.cert_import_failed))
                     }

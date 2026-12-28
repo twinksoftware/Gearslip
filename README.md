@@ -128,7 +128,7 @@ app.seb3thehacker.gearslip
 - **Apps without a car screen** can still reach the car through a separate screen-sharing
   mode.
 - **Gearslip works with [LIVI](https://github.com/f-io/LIVI),** the open-source head unit
-  used in homemade car dashboards. For wireless, set LIVI's Wi-Fi to 5 GHz. On 2.4 GHz the
+  software used in homemade car dashboards. For wireless, set LIVI's Wi-Fi to 5 GHz. On 2.4 GHz the
   video shares its band with Bluetooth, so the picture lags and Bluetooth music stutters.
 - **Cars that show only CarPlay are in testing.** Test builds can reach such a car over the
   CarPlay protocol: pick CarPlay on the Home screen, above the connect buttons. It works
@@ -227,8 +227,9 @@ the protocol comes from public open-source projects such as
 of Google's Android Auto code.
 
 Gearslip ships without a certificate. On first launch you choose where yours comes from:
-download the one the aasdk project publishes, or import a file of your own. The
-certificate stays on your phone. Gearslip never uploads, backs up, or logs it.
+download the one the aasdk project publishes, paste a link to another, import a file, or
+generate one. LIVI accepts a generated certificate, but cars reject it. The certificate stays
+on your phone. Gearslip never uploads, backs up, or logs it.
 
 **Why "Gearslip"?** The Android Auto app's package name is
 `com.google.android.projection.gearhead`. Gearslip keeps the gear and adds slip, for slipping
