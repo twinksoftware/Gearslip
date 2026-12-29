@@ -334,6 +334,7 @@ class CarPlaySession(
                     ssid = config.ssid,
                     passphrase = config.passphrase,
                     securityType = config.securityType,
+                    channel = config.channel,
                     timeoutMillis = WIFI_JOIN_TIMEOUT_MS,
                     isCancelled = { cancelled },
                 )

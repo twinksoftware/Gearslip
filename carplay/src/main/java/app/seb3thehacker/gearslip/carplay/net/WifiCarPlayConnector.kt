@@ -163,6 +163,8 @@ class WifiCarPlayConnector(
         ssid: String,
         passphrase: String,
         securityType: Int,
+        /** The channel the car named in 0x5703, or null: see [CarWifiChannel]. */
+        channel: Int? = null,
         timeoutMillis: Long = 120_000L,
         isCancelled: () -> Boolean = { false },
         /** 首窗无回调时的快速探测（毫秒级 shell 往返 + ≤3s 绑定，必须不阻塞重发）。 */
@@ -171,7 +173,7 @@ class WifiCarPlayConnector(
         deepFallback: (() -> Network?)? = null,
     ): JoinResult {
         val specifier =
-            buildSpecifier(ssid, passphrase, securityType)
+            buildSpecifier(ssid, passphrase, securityType, CarWifiChannel.preferredMhz(channel))
                 ?: return JoinResult.Unsupported
         release()
         val request =
@@ -316,6 +318,7 @@ class WifiCarPlayConnector(
         ssid: String,
         passphrase: String,
         securityType: Int,
+        preferredMhz: Int?,
     ): WifiNetworkSpecifier? {
         return try {
             val builder = WifiNetworkSpecifier.Builder().setSsid(ssid)
@@ -340,11 +343,44 @@ class WifiCarPlayConnector(
                     builder.setWpa2Passphrase(passphrase)
                 }
             }
+            preferredMhz?.let { preferChannel(builder, ssid, it) }
             builder.build()
         } catch (error: Exception) {
             log("WiFi: building app-only network specifier failed (${error.message})")
             null
         }
+    }
+
+    /**
+     * Steers Android to the access point on the car's own channel. A car can send one name on both
+     * bands, and Android takes whichever it hears louder, usually 2.4 GHz. Not setBand: Android
+     * turns down every request that has it.
+     */
+    private fun preferChannel(
+        builder: WifiNetworkSpecifier.Builder,
+        ssid: String,
+        mhz: Int,
+    ) {
+        // Android joins from scans up to 30 s old before it looks at the channel below.
+        val seen =
+            try {
+                val now = SystemClock.elapsedRealtime()
+                (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
+                    ?.scanResults
+                    ?.filter { now - it.timestamp / 1000 < SCAN_FRESH_MILLIS }
+                    ?.map { CarWifiChannel.AccessPoint(it.SSID.orEmpty(), it.BSSID.orEmpty(), it.frequency) }
+                    .orEmpty()
+            } catch (_: SecurityException) {
+                emptyList()
+            }
+        val bssid = CarWifiChannel.pick(seen, ssid, mhz)
+        if (bssid != null) builder.setBssid(android.net.MacAddress.fromString(bssid))
+        if (android.os.Build.VERSION.SDK_INT >= 34) builder.setPreferredChannelsFrequenciesMhz(intArrayOf(mhz))
+        log("WiFi: asking for the car's own channel, $mhz MHz (${if (bssid != null) "seen in a recent scan" else "not in a recent scan"})")
+    }
+
+    private companion object {
+        const val SCAN_FRESH_MILLIS = 25_000L
     }
 
     /**

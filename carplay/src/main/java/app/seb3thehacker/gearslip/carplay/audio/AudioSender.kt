@@ -323,6 +323,14 @@ class AudioSender(
     private var pushedSize = 0
 
     /**
+     * The longest gap between two [write] calls, and the longest one took, since the last log line.
+     * Both short while the music stutters means the sound got lost after it left the phone.
+     */
+    private var lastWriteAt = 0L
+    private var longestWait = 0L
+    private var longestSend = 0L
+
+    /**
      * Opens the stream without capturing anything itself: the app's own capture hands the
      * samples over through [write]. 16-bit little-endian stereo at [sampleRate]. The phone's
      * speaker is left alone too, since whoever captures already deals with it.
@@ -367,6 +375,9 @@ class AudioSender(
         size: Int,
     ) {
         if (!running.get()) return
+        val began = android.os.SystemClock.elapsedRealtime()
+        if (lastWriteAt > 0) longestWait = maxOf(longestWait, began - lastWriteAt)
+        lastWriteAt = began
         var failed = false
         synchronized(pushLock) {
             if (!running.get()) return
@@ -404,10 +415,16 @@ class AudioSender(
             stop()
             return
         }
+        longestSend = maxOf(longestSend, android.os.SystemClock.elapsedRealtime() - began)
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastLogAt >= 30_000L) {
             lastLogAt = now
-            log("AUDIO: streaming (total $packetsSent packets, ${bytesSent / 1024}KB, seq=$sequence ts=$timestamp)")
+            log(
+                "AUDIO: streaming (total $packetsSent packets, ${bytesSent / 1024}KB, seq=$sequence ts=$timestamp, " +
+                    "longest wait for sound ${longestWait}ms, longest send ${longestSend}ms)",
+            )
+            longestWait = 0
+            longestSend = 0
         }
     }
 
