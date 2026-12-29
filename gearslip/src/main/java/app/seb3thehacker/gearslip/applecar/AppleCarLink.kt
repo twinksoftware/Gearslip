@@ -24,6 +24,8 @@ import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
 import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
 import app.seb3thehacker.gearslip.wireless.WirelessAuto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Gearslip on a car that only speaks CarPlay (beta, debug builds): the phone takes the
@@ -60,6 +62,33 @@ object AppleCarLink {
     /** A CarPlay car called while no session ran; connects to the car at this address if it should. */
     @Volatile
     var onCarCalling: ((String) -> Unit)? = null
+
+    /** The car's screen is up: the activity asks once whether this car may connect by itself. */
+    @Volatile
+    var onProjecting: ((BluetoothDevice) -> Unit)? = null
+
+    private val knownCarFlow = MutableStateFlow<String?>(null)
+
+    /** The address of the CarPlay car that last showed Gearslip, or null before the first. Never log it. */
+    val knownCar: StateFlow<String?> = knownCarFlow
+
+    fun init(context: Context) {
+        knownCarFlow.value = AppSettings.getString(context, KEY_KNOWN_CAR, "").ifEmpty { null }
+    }
+
+    /**
+     * Listens for the car when Android started Gearslip without its screen, as after it closed the
+     * app or the phone restarted. With the screen up, the activity has already done all this.
+     */
+    fun listenInBackground(context: Context) {
+        if (onCarCalling != null) return
+        val app = context.applicationContext
+        CarSettings.init(app)
+        if (!CarSettings.carPlay) return
+        GearslipLog.init(app)
+        CarBluetooth.init(app)
+        listenForCar(app)
+    }
 
     private var listener: CarCallListener? = null
 
@@ -107,7 +136,13 @@ object AppleCarLink {
             !AppSettings.wirelessAutoConnect(app) -> log.i("the car is calling, but wireless auto-connect is off - holding its call")
             else -> {
                 log.i("a CarPlay car is calling")
-                onCarCalling?.invoke(call.address) ?: WirelessAuto.carAppeared(app, call.address)
+                val answer = onCarCalling
+                when {
+                    answer != null -> answer(call.address)
+                    WirelessAuto.allowed(app, call.address) -> WirelessAuto.carAppeared(app, call.address)
+                    // Android would quietly refuse to open Gearslip for a car it doesn't manage yet.
+                    else -> CarCallNotice.show(app, call.address, needsPermission = !AppleCarPermissions.allowed(app))
+                }
             }
         }
     }
@@ -135,6 +170,7 @@ object AppleCarLink {
             log.w("the phone's Bluetooth address hasn't been entered - the car will likely ignore the phone")
         }
         log.i("connecting to a CarPlay car")
+        CarCallNotice.clear(app)
         SessionStatus.setRoute(SessionStatus.Route.CARPLAY_WIFI)
         SessionStatus.connecting("Connecting to $name over Bluetooth")
         val listener =
@@ -150,7 +186,12 @@ object AppleCarLink {
                         CarPlaySession.Phase.WIFI,
                         CarPlaySession.Phase.PAIRING,
                         -> SessionStatus.connecting(detail)
-                        CarPlaySession.Phase.PROJECTING -> SessionStatus.projecting()
+                        CarPlaySession.Phase.PROJECTING -> {
+                            AppSettings.putString(app, KEY_KNOWN_CAR, device.address)
+                            knownCarFlow.value = device.address
+                            SessionStatus.projecting()
+                            onProjecting?.invoke(device)
+                        }
                         CarPlaySession.Phase.FAILED -> SessionStatus.failed("CarPlay connection failed", detail)
                         CarPlaySession.Phase.ENDED -> SessionStatus.disconnected()
                     }
@@ -261,6 +302,7 @@ object AppleCarLink {
     }
 
     private const val STATUS_MS = 500L
+    private const val KEY_KNOWN_CAR = "carplay_known_car"
 
     /** Ends the session, if there is one; [why] goes to the log. */
     fun stop(why: String) {

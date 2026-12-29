@@ -90,6 +90,7 @@ object AppSettings {
         val value = gearslipEnabled(context) && cableEnabled(context) && !usbWaitsForCert(context)
         val appContext = context.applicationContext
         app.seb3thehacker.gearslip.applecar.AppleCarLink.listenForCar(appContext)
+        app.seb3thehacker.gearslip.car.PhoneAddress.fillIfNeeded(appContext)
         // The class name comes from the code's namespace, not the package: a debug build installs
         // as ".dev", but the alias is still app.seb3thehacker.gearslip.GearslipUsbAccessory.
         val component = ComponentName(appContext.packageName, "${GearslipActivity::class.java.`package`!!.name}.GearslipUsbAccessory")

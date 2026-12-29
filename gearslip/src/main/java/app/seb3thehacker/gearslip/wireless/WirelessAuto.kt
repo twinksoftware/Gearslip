@@ -42,6 +42,7 @@ object WirelessAuto {
      * connection by hand asks again.
      */
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun connectedByHand(context: Context, device: BluetoothDevice) {
         val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return
         val address = device.address
@@ -54,6 +55,10 @@ object WirelessAuto {
             return
         }
 
+        // The dialog for this car is still open.
+        if (asking == address) return
+        asking = address
+
         val request = AssociationRequest.Builder()
             .addDeviceFilter(BluetoothDeviceFilter.Builder().setAddress(address).build())
             .setSingleDevice(true)
@@ -63,13 +68,26 @@ object WirelessAuto {
         manager.associate(request, object : CompanionDeviceManager.Callback() {
             @Deprecated("Deprecated in Java")
             override fun onDeviceFound(chooser: IntentSender) {
-                showApproval?.invoke(chooser, address) ?: log.w("auto-connect: no screen to ask on")
+                showApproval?.invoke(chooser, address) ?: run {
+                    asking = null
+                    log.w("auto-connect: no screen to ask on")
+                }
             }
 
             override fun onFailure(error: CharSequence?) {
+                asking = null
                 log.w("auto-connect: Android wouldn't ask ($error)")
             }
         }, Handler(Looper.getMainLooper()))
+    }
+
+    /** The car Android's dialog is asking about now, so it doesn't open twice. */
+    @Volatile private var asking: String? = null
+
+    /** Whether Android lets Gearslip watch for this car, and open by itself when it comes. */
+    fun allowed(context: Context, address: String): Boolean {
+        val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return false
+        return isCompanion(manager, address)
     }
 
     /** True when the driver said no to this car connecting by itself, and it still can't. */
@@ -83,6 +101,7 @@ object WirelessAuto {
     fun askAgain(context: Context, device: BluetoothDevice) {
         log.i("auto-connect: asking again about ${WirelessLink.name(device)}")
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(device.address).apply()
+        asking = null
         connectedByHand(context, device)
     }
 
@@ -100,6 +119,7 @@ object WirelessAuto {
     }
 
     private fun answered(context: Context, address: String) {
+        asking = null
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(address, true).apply()
     }
 

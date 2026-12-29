@@ -17,6 +17,8 @@ class GearslipNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         CarNotifications.setListening(true)
+        // Android keeps this service, and so the process, running: enough to answer a CarPlay car.
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.listenInBackground(applicationContext)
         // Seed the history with what is already showing, oldest first so the newest ends up on top.
         runCatching { activeNotifications.orEmpty().sortedBy { it.postTime } }
             .getOrDefault(emptyList())

@@ -12,6 +12,7 @@ class CarPresenceService : CompanionDeviceService() {
     override fun onCreate() {
         super.onCreate()
         WirelessAuto.restartedMidDrive(applicationContext)
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.listenInBackground(applicationContext)
     }
 
     @Deprecated("Deprecated in Java")

@@ -1,12 +1,8 @@
 package app.seb3thehacker.gearslip.ui
 
-import android.Manifest
-import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,11 +23,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,34 +40,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.applecar.AppleCarLink
+import app.seb3thehacker.gearslip.applecar.AppleCarPermissions
 import app.seb3thehacker.gearslip.car.CarBluetooth
+import app.seb3thehacker.gearslip.car.PhoneAddress
+import app.seb3thehacker.gearslip.shizuku.ShizukuSetup
 import app.seb3thehacker.gearslip.wireless.WirelessAuto
 import app.seb3thehacker.gearslip.wireless.WirelessLink
 
-/** Bluetooth to reach the car, nearby Wi-Fi to join its network, local network to talk to it. */
-private val APPLE_PERMISSIONS =
-    buildList {
-        add(Manifest.permission.BLUETOOTH_CONNECT)
-        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-    }.toTypedArray()
-
 /**
- * Connects to a car that only has CarPlay (beta, debug builds only): pick the paired car, after
- * typing the phone's Bluetooth address once, which the car checks.
+ * Connects to a car that only has CarPlay (beta, debug builds only): pick the paired car, once
+ * Gearslip has the phone's Bluetooth address, which the car checks.
  */
 @Composable
 internal fun AppleCarButton(main: Boolean = false) {
     val context = LocalContext.current
-    var devices by remember { mutableStateOf<List<BluetoothDevice>?>(null) }
+    var picking by remember { mutableStateOf(false) }
     var askAddress by remember { mutableStateOf(false) }
 
-    fun granted() =
-        APPLE_PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    fun granted() = AppleCarPermissions.allowed(context)
 
     fun next() {
-        if (CarBluetooth.typedAddress(context) == null) askAddress = true else devices = WirelessLink.pairedDevices(context)
+        if (CarBluetooth.typedAddress(context) == null) askAddress = true else picking = true
     }
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -83,7 +72,7 @@ internal fun AppleCarButton(main: Boolean = false) {
         when {
             !wifi.isWifiEnabled -> { runCatching { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) }; Unit }
             granted() -> next()
-            else -> ask.launch(APPLE_PERMISSIONS)
+            else -> ask.launch(AppleCarPermissions.ask)
         }
     }
     // With CarPlay chosen it is the wireless button itself, in that button's place and look.
@@ -106,46 +95,63 @@ internal fun AppleCarButton(main: Boolean = false) {
         }
     }
 
+    val help = rememberAddressHelp { picking = true }
     if (askAddress) {
-        var typed by remember { mutableStateOf("") }
-        var bad by remember { mutableStateOf(false) }
+        // Shizuku may fetch it while this is open.
+        val known by CarBluetooth.addressKnown.collectAsState()
+        LaunchedEffect(known) {
+            if (known) {
+                askAddress = false
+                picking = true
+            }
+        }
         AlertDialog(
             onDismissRequest = { askAddress = false },
             title = { Text(stringResource(R.string.apple_address_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.apple_address_body))
-                    OutlinedTextField(
-                        value = typed,
-                        onValueChange = {
-                            typed = it
-                            bad = false
-                        },
-                        label = { Text(stringResource(R.string.apple_address_label)) },
-                        isError = bad,
-                        supportingText = if (bad) ({ Text(stringResource(R.string.apple_address_bad)) }) else null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    )
+                    Text(stringResource(R.string.apple_address_copy))
+                    AddressFromShizuku()
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (typed.isNotBlank() && CarBluetooth.setTypedAddress(context, typed)) {
-                        askAddress = false
-                        devices = WirelessLink.pairedDevices(context)
-                    } else {
-                        bad = true
-                    }
-                }) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = { askAddress = false; help.openAboutPhone() }) { Text(stringResource(R.string.bt_address_open)) }
             },
-            dismissButton = { TextButton(onClick = { askAddress = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { askAddress = false; help.type() }) { Text(stringResource(R.string.bt_address_type)) }
+            },
         )
     }
 
-    devices?.let { list ->
+    if (picking) CarPickDialog { picking = false }
+}
+
+/** Shizuku's way to the address, where it's installed: one tap to allow it, or a word that it's stopped. */
+@Composable
+internal fun AddressFromShizuku() {
+    val context = LocalContext.current
+    val shizuku by ShizukuSetup.state.collectAsState()
+    when (shizuku) {
+        ShizukuSetup.State.NEEDS_PERMISSION ->
+            TextButton(onClick = { PhoneAddress.readWithShizuku(context) }) { Text(stringResource(R.string.apple_address_shizuku)) }
+        ShizukuSetup.State.STOPPED ->
+            Text(
+                stringResource(R.string.apple_address_shizuku_stopped),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        else -> Unit
+    }
+}
+
+/** The phone's paired Bluetooth devices; a tap connects to that one over CarPlay. */
+@Composable
+internal fun CarPickDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    remember { WirelessLink.pairedDevices(context) }.let { list ->
         AlertDialog(
-            onDismissRequest = { devices = null },
+            onDismissRequest = { onDismiss() },
             title = { Text(stringResource(R.string.wireless_which_car)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -159,7 +165,7 @@ internal fun AppleCarButton(main: Boolean = false) {
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        devices = null
+                                        onDismiss()
                                         AppleCarLink.start(context, device, name)
                                         // Asks each time until the driver allows it; silent once they have.
                                         WirelessAuto.askAgain(context, device)
@@ -178,14 +184,14 @@ internal fun AppleCarButton(main: Boolean = false) {
             },
             dismissButton = {
                 TextButton(onClick = {
-                    devices = null
+                    onDismiss()
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }) { Text(stringResource(R.string.bluetooth_settings)) }
             },
             // With no car to pick, there is nothing to cancel.
-            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(if (list.isEmpty()) R.string.close else R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { onDismiss() }) { Text(stringResource(if (list.isEmpty()) R.string.close else R.string.cancel)) } },
         )
     }
 }

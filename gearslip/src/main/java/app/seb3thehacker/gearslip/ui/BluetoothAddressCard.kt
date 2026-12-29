@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.CarBluetooth
+import app.seb3thehacker.gearslip.car.PhoneAddress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -49,47 +50,11 @@ import kotlinx.coroutines.launch
 internal fun BluetoothAddressCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val car by CarBluetooth.addressWanted.collectAsState()
-    // Off to About phone; on the way back, the clipboard is looked at once.
-    var waiting by rememberSaveable { mutableStateOf(false) }
-    var found by rememberSaveable { mutableStateOf<String?>(null) }
-    var typing by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (!waiting) return@LifecycleEventEffect
-        waiting = false
-        // Android hands an app the clipboard only once its window has focus, a moment after resume.
-        scope.launch {
-            delay(CLIPBOARD_WAIT_MS)
-            val copied = copiedAddress(context)
-            if (copied != null) found = copied else typing = ""
-        }
-    }
-
-    found?.let { address ->
-        AlertDialog(
-            onDismissRequest = { found = null },
-            title = { Text(stringResource(R.string.bt_address_use_title)) },
-            text = {
-                Column {
-                    Text(address, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
-                    Text(stringResource(R.string.bt_address_use_body))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { CarBluetooth.setTypedAddress(context, address); found = null }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { typing = address; found = null }) { Text(stringResource(R.string.bt_address_type)) } },
-        )
-    }
-    typing?.let { initial ->
-        AddressDialog(initial, onDismiss = { typing = null }) { typed ->
-            CarBluetooth.setTypedAddress(context, typed).also { if (it) typing = null }
-        }
-    }
+    val help = rememberAddressHelp()
 
     val name = car ?: return
-    if (CarBluetooth.typedAddress(context) != null) return
+    val known by CarBluetooth.addressKnown.collectAsState()
+    if (known) return
     val scheme = MaterialTheme.colorScheme
     Column(modifier) {
         Spacer(Modifier.height(16.dp))
@@ -118,16 +83,68 @@ internal fun BluetoothAddressCard(modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
                     TextButton(onClick = { CarBluetooth.addressAsked(context) }) { Text(stringResource(R.string.bt_address_not_now)) }
-                    Button(onClick = {
-                        waiting = true
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure { waiting = false; typing = "" }
-                    }) { Text(stringResource(R.string.bt_address_open)) }
+                    Button(onClick = help.openAboutPhone) { Text(stringResource(R.string.bt_address_open)) }
                 }
             }
         }
     }
+}
+
+/** The two ways to give the phone's address by hand; see [rememberAddressHelp]. */
+internal class AddressHelp(val openAboutPhone: () -> Unit, val type: () -> Unit)
+
+/** Opens About phone and offers the address copied there, or takes a typed one. [onSaved] runs once it's kept. */
+@Composable
+internal fun rememberAddressHelp(onSaved: () -> Unit = {}): AddressHelp {
+    val context = LocalContext.current
+    // Off to About phone; on the way back, the clipboard is looked at once.
+    var waiting by rememberSaveable { mutableStateOf(false) }
+    var found by rememberSaveable { mutableStateOf<String?>(null) }
+    var typing by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!waiting) return@LifecycleEventEffect
+        waiting = false
+        // Android hands an app the clipboard only once its window has focus, a moment after resume.
+        scope.launch {
+            delay(CLIPBOARD_WAIT_MS)
+            val copied = copiedAddress(context)
+            if (copied != null) found = copied else typing = ""
+        }
+    }
+
+    found?.let { address ->
+        AlertDialog(
+            onDismissRequest = { found = null },
+            title = { Text(stringResource(R.string.bt_address_use_title)) },
+            text = {
+                Column {
+                    Text(address, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(stringResource(R.string.bt_address_use_body))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { CarBluetooth.setTypedAddress(context, address); found = null; onSaved() }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { typing = address; found = null }) { Text(stringResource(R.string.bt_address_type)) } },
+        )
+    }
+    typing?.let { initial ->
+        AddressDialog(initial, onDismiss = { typing = null }) { typed ->
+            CarBluetooth.setTypedAddress(context, typed).also { if (it) { typing = null; onSaved() } }
+        }
+    }
+
+    return AddressHelp(
+        openAboutPhone = {
+            waiting = true
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { waiting = false; typing = "" }
+        },
+        type = { typing = "" },
+    )
 }
 
 /** A Bluetooth address on the clipboard, tidied up; null when there's none. */
@@ -135,8 +152,7 @@ private fun copiedAddress(context: Context): String? {
     val clip = runCatching { context.getSystemService(ClipboardManager::class.java)?.primaryClip }.getOrNull() ?: return null
     if (clip.itemCount == 0) return null
     val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return null
-    return ADDRESS.find(text)?.value?.uppercase()?.replace('-', ':')
+    return PhoneAddress.find(text)
 }
 
-private val ADDRESS = Regex("""[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}""")
 private const val CLIPBOARD_WAIT_MS = 400L

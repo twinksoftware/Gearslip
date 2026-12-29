@@ -84,7 +84,13 @@ object CarBluetooth {
     fun init(context: Context) {
         appContext = context.applicationContext
         _addressWanted.value = AppSettings.getString(context, KEY_ADDRESS_ASK, "").ifEmpty { null }
+        _addressKnown.value = typedAddress(context) != null
     }
+
+    private val _addressKnown = MutableStateFlow(false)
+
+    /** Whether Gearslip has the phone's own address, for screens that ask for it. */
+    val addressKnown: StateFlow<Boolean> = _addressKnown
 
     private val _addressWanted = MutableStateFlow<String?>(null)
 
@@ -116,6 +122,7 @@ object CarBluetooth {
         val context = appContext ?: return
         val asked = AppSettings.getString(context, KEY_ADDRESS_ASKED, "").split(",").filter { it.isNotEmpty() }
         if (hash(carAddress) in asked) return
+        if (PhoneAddress.fillIfNeeded(context, carNeedsIt = true)) return
         AppSettings.putString(context, KEY_ADDRESS_ASKED, (asked + hash(carAddress)).distinct().joinToString(","))
         val name = runCatching { device.alias ?: device.name }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.bt_address_your_car)
@@ -409,6 +416,7 @@ object CarBluetooth {
         val tidy = address.trim().uppercase().replace('-', ':')
         if (tidy.isNotEmpty() && !BluetoothAdapter.checkBluetoothAddress(tidy)) return false
         AppSettings.putString(context, KEY_PHONE_ADDRESS, tidy)
+        _addressKnown.value = tidy.isNotEmpty()
         if (tidy.isNotEmpty()) addressAsked(context)
         return true
     }

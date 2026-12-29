@@ -49,6 +49,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         const val ACTION_CABLE_PERMISSION = "app.seb3thehacker.gearslip.CABLE_PERMISSION"
         /** Cable first: how long a car seen over Bluetooth waits for a cable before going wireless. */
         const val CABLE_GRACE_MS = 6_000L
+
+        // Kept here because Android may rebuild the activity while its prompt is up.
+        /** The CarPlay car waiting on a permission, while Android asks for it. */
+        var allowingCar: String? = null
+        var allowingTapped = false
+        /** Said no once: the car's next calls don't bring the prompt back, only a tap does. */
+        var refusedCar = false
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -166,6 +173,46 @@ class GearslipActivity : ComponentActivity(), Projection {
         else app.seb3thehacker.gearslip.wireless.WirelessAuto.declined(this, address)
     }
 
+    private val carPermissions = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val address = allowingCar ?: return@registerForActivityResult
+        allowingCar = null
+        // Empty: another prompt was up, so the driver never saw this one.
+        if (result.isEmpty()) return@registerForActivityResult
+        val missing = app.seb3thehacker.gearslip.applecar.AppleCarPermissions.missing(this)
+        if (missing.isEmpty()) {
+            refusedCar = false
+            connectToCallingCar(address)
+            return@registerForActivityResult
+        }
+        refusedCar = true
+        GearslipLog.w("auto-connect: CarPlay still needs ${missing.joinToString { it.substringAfterLast('.') }}")
+        // Android no longer shows the prompt: the app's settings are the only place left to allow it.
+        if (allowingTapped && missing.none(::shouldShowRequestPermissionRationale)) {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
+        }
+    }
+
+    private fun allowCar(address: String, tapped: Boolean) {
+        if (!tapped && (allowingCar != null || refusedCar)) return
+        allowingCar = address
+        allowingTapped = tapped
+        carPermissions.launch(app.seb3thehacker.gearslip.applecar.AppleCarPermissions.ask)
+    }
+
+    /** A CarPlay car whose first drive is under way, to ask whether it may connect by itself. */
+    private var askAboutCar: android.bluetooth.BluetoothDevice? = null
+
+    /** Only while Gearslip is on screen: Android opens its dialog from nowhere else. */
+    private fun askAboutNewCar() {
+        val device = askAboutCar?.takeIf { shownOnPhone } ?: return
+        askAboutCar = null
+        app.seb3thehacker.gearslip.wireless.WirelessAuto.connectedByHand(this, device)
+    }
+
     /** Setting Gearslip as the phone's caller ID and spam app - what lets it decline a ringing call. */
     private val callScreeningRole = registerForActivityResult(StartActivityForResult()) { result ->
         if (result.resultCode != RESULT_OK) GearslipLog.w("calls: call screening role declined")
@@ -194,6 +241,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = this
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = { closeAccessory("a CarPlay connection takes over") }
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onCarCalling = { address -> runOnUiThread { connectToCallingCar(address) } }
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onProjecting = { device ->
+            runOnUiThread {
+                askAboutCar = device
+                askAboutNewCar()
+            }
+        }
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.init(this)
         CableLink.connect = { runOnUiThread { connectCableByHand() } }
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = { chooser, address ->
             runOnUiThread {
@@ -292,6 +346,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         shownOnPhone = true
         // A certificate set up or removed since, or the car system changed: the cable follows.
         AppSettings.applyGearslipEnabled(this)
+        askAboutNewCar()
     }
 
     override fun onStop() {
@@ -311,6 +366,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onCarCalling = null
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onProjecting = null
         CableLink.connect = null
         cableWait?.let(mainHandler::removeCallbacks)
         cableWait = null
@@ -432,6 +488,11 @@ class GearslipActivity : ComponentActivity(), Projection {
         if (intent?.action == app.seb3thehacker.gearslip.wireless.WirelessAuto.ACTION_CAR_NEARBY) {
             stepAsideOnVideo = !shownOnPhone
             connectToNearbyCar(intent.getStringExtra(app.seb3thehacker.gearslip.wireless.WirelessAuto.EXTRA_ADDRESS))
+            return
+        }
+        if (intent?.action == app.seb3thehacker.gearslip.applecar.CarCallNotice.ACTION_ANSWER) {
+            val address = intent.getStringExtra(app.seb3thehacker.gearslip.wireless.WirelessAuto.EXTRA_ADDRESS) ?: return
+            if (app.seb3thehacker.gearslip.applecar.AppleCarPermissions.allowed(this)) connectToCallingCar(address) else allowCar(address, tapped = true)
             return
         }
         if (intent?.action != UsbManager.ACTION_USB_ACCESSORY_ATTACHED) return
@@ -626,10 +687,10 @@ class GearslipActivity : ComponentActivity(), Projection {
         }
         // The driver's choice on Home decides the protocol; the cable always stays Android Auto.
         if (app.seb3thehacker.gearslip.car.CarSettings.carPlay) {
-            if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
-                GearslipLog.w("auto-connect: CarPlay needs the Nearby Wi-Fi permission - connect by hand once to grant it")
+            if (!app.seb3thehacker.gearslip.applecar.AppleCarPermissions.allowed(this)) {
+                GearslipLog.w("auto-connect: CarPlay needs a permission it doesn't have - asking for it")
+                // Off screen, a prompt would come out of nowhere or not at all, so a notice comes first.
+                if (shownOnPhone || !app.seb3thehacker.gearslip.applecar.CarCallNotice.show(this, address, needsPermission = true)) allowCar(address, tapped = false)
                 return
             }
             GearslipLog.i("auto-connect: connecting over CarPlay, as chosen on Home")

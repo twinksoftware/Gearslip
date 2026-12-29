@@ -2,6 +2,8 @@ package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
 import android.app.Activity
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.os.Build
 import android.content.Context
 import android.content.Intent
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -72,6 +75,10 @@ import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.R
+import app.seb3thehacker.gearslip.SessionStatus
+import app.seb3thehacker.gearslip.applecar.AppleCarLink
+import app.seb3thehacker.gearslip.applecar.AppleCarPermissions
+import app.seb3thehacker.gearslip.car.CarBluetooth
 import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.car.CarSystem
@@ -80,6 +87,8 @@ import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
 import app.seb3thehacker.gearslip.update.UpdateChecker
+import app.seb3thehacker.gearslip.wireless.WirelessAuto
+import app.seb3thehacker.gearslip.wireless.WirelessLink
 
 /** The Calls step: who's calling, the contacts, answering and dialling. */
 private val CALLS = arrayOf(
@@ -111,7 +120,7 @@ private fun activeAndroidAuto(context: Context): String? =
     AndroidAuto.installedPackage(context)?.takeIf { AndroidAuto.isActive(context, it) }
 
 /** The steps a first drive needs, in the order the footer counts them. */
-private enum class Needed { CERT, ANDROID_AUTO, CALLS, LOCATION }
+private enum class Needed { CERT, REACH, ANDROID_AUTO, ADDRESS, PAIR, CALLS, LOCATION }
 
 /** Setup's pages, in order. */
 private enum class Page(val title: Int) {
@@ -186,11 +195,22 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
     val calls = remember(tick) { allowed(context, *CALLS) }
     val location = remember(tick) { allowed(context, *LOCATION) }
+    val reach = remember(tick) { AppleCarPermissions.allowed(context) }
+    val address by CarBluetooth.addressKnown.collectAsState()
+    val known by AppleCarLink.knownCar.collectAsState()
+    // A car since unpaired has to pair again.
+    val carPlayCar = remember(tick, known) {
+        known?.takeIf { allowed(context, Manifest.permission.BLUETOOTH_CONNECT) }
+            ?.let { car -> WirelessLink.pairedDevices(context).firstOrNull { it.address.equals(car, ignoreCase = true) } }
+    }
     // The microphone is only for voice and music through Gearslip, so it isn't counted here.
     val needed = buildList {
         // CarPlay needs no certificate: the phone checks the car, not the other way round.
         if (!hasCert && !carPlay) add(Needed.CERT)
+        if (carPlay && !reach) add(Needed.REACH)
         if (androidAuto != null) add(Needed.ANDROID_AUTO)
+        if (carPlay && !address) add(Needed.ADDRESS)
+        if (carPlay && carPlayCar == null) add(Needed.PAIR)
         if (!calls) add(Needed.CALLS)
         if (!location) add(Needed.LOCATION)
     }
@@ -239,7 +259,9 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
-                    Page.CERT -> CertPage(c, hasCert, carPlay, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
+                    Page.CERT -> CertPage(c, hasCert, carPlay, androidAuto == null, next, onOpenCertSetup, openAndroidAuto) {
+                        CarPlaySteps(c, tick, reach, address, carPlayCar, next, androidAuto == null, openAndroidAuto, ask)
+                    }
                     Page.PERMISSIONS -> PermissionsPage(c, tick, calls, location, next, onRequestCallScreening, ask)
                     Page.AUDIO -> AudioPage(c, tick, usbAudio)
                     Page.SETTINGS -> SettingsPage(c, tick) { tick++ }
@@ -329,7 +351,7 @@ internal fun PageBar(c: IntroColors, current: Int, count: Int) {
 @Composable
 private fun CertPage(
     c: IntroColors, hasCert: Boolean, carPlay: Boolean, androidAutoOff: Boolean, next: Needed?,
-    onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit,
+    onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit, carPlaySteps: @Composable () -> Unit,
 ) {
     // Which the car speaks comes first: CarPlay needs no certificate, so it takes that step away.
     if (BuildConfig.DEV_BUILD) {
@@ -350,8 +372,11 @@ private fun CertPage(
             }
         }
     }
-    GroupLabel(c, stringResource(R.string.setup_for_drive), first = !BuildConfig.DEV_BUILD)
-    if (!carPlay) {
+    if (carPlay) {
+        GroupLabel(c, stringResource(R.string.apple_setup_group))
+        carPlaySteps()
+    } else {
+        GroupLabel(c, stringResource(R.string.setup_for_drive), first = !BuildConfig.DEV_BUILD)
         Step(
             c, done = hasCert, current = next == Needed.CERT,
             title = stringResource(R.string.setup_cert_title),
@@ -360,16 +385,98 @@ private fun CertPage(
             action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
             doneAction = stringResource(R.string.setup_cert_change) to onOpenCertSetup,
         )
+        AndroidAutoStep(c, androidAutoOff, next, openAndroidAuto)
     }
+    Spacer(Modifier.height(12.dp))
+    Notice(c)
+}
+
+@Composable
+private fun AndroidAutoStep(c: IntroColors, off: Boolean, next: Needed?, open: () -> Unit) {
     Step(
-        c, done = androidAutoOff, current = next == Needed.ANDROID_AUTO,
+        c, done = off, current = next == Needed.ANDROID_AUTO,
         title = stringResource(R.string.guide_android_auto_title).removeSuffix("."),
         doneLine = stringResource(R.string.setup_aa_done),
         body = stringResource(R.string.guide_android_auto_body),
-        action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
+        action = stringResource(R.string.guide_open_android_auto) to open,
     )
-    Spacer(Modifier.height(12.dp))
-    Notice(c)
+}
+
+/**
+ * What a CarPlay car needs, in order. Pairing comes last and waits for the rest: the car calls
+ * the phone the moment they pair, and that first call should find everything ready.
+ */
+@Composable
+private fun CarPlaySteps(
+    c: IntroColors, tick: Int, reach: Boolean, address: Boolean, car: BluetoothDevice?, next: Needed?,
+    androidAutoOff: Boolean, openAndroidAuto: () -> Unit, ask: (Array<String>) -> Unit,
+) {
+    val context = LocalContext.current
+    val help = rememberAddressHelp()
+    var picking by remember { mutableStateOf(false) }
+    Step(
+        c, done = reach, current = next == Needed.REACH,
+        title = stringResource(R.string.apple_setup_reach), doneLine = stringResource(R.string.setup_allowed),
+        body = stringResource(R.string.apple_setup_reach_body),
+        action = stringResource(R.string.guide_allow) to { ask(AppleCarPermissions.ask) },
+    )
+    AndroidAutoStep(c, androidAutoOff, next, openAndroidAuto)
+    Step(
+        c, done = address, current = next == Needed.ADDRESS,
+        title = stringResource(R.string.apple_address_title), doneLine = stringResource(R.string.apple_address_saved),
+        body = stringResource(R.string.apple_address_copy),
+    ) {
+        if (!address) {
+            AddressFromShizuku()
+            FilledTonalButton(onClick = help.openAboutPhone, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.bt_address_open)) }
+            TextButton(onClick = help.type) { Text(stringResource(R.string.bt_address_type)) }
+        }
+    }
+    val ready = reach && androidAutoOff && address
+    val locked = !ready && car == null
+    Step(
+        c, done = car != null, current = next == Needed.PAIR,
+        title = stringResource(R.string.apple_setup_pair),
+        doneLine = car?.let { stringResource(R.string.apple_setup_pair_done, WirelessLink.name(it)) },
+        body = stringResource(if (locked) R.string.apple_setup_pair_locked else R.string.apple_setup_pair_body),
+    ) {
+        if (!locked && car == null) {
+            FilledTonalButton(
+                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) { Text(stringResource(R.string.apple_setup_pair_open)) }
+            TextButton(onClick = { picking = true }) { Text(stringResource(R.string.apple_setup_pair_already)) }
+            PairingLine(tick)
+        }
+    }
+    if (car != null) {
+        Step(
+            c, done = remember(tick, car) { WirelessAuto.allowed(context, car.address) }, current = next != Needed.REACH && next != Needed.ADDRESS,
+            title = stringResource(R.string.apple_setup_auto), doneLine = stringResource(R.string.setup_allowed),
+            body = stringResource(R.string.apple_setup_auto_body),
+            action = stringResource(R.string.guide_allow) to { WirelessAuto.askAgain(context, car) },
+        )
+    }
+    if (picking) CarPickDialog { picking = false }
+}
+
+/** How far the car has got, under the pairing buttons. */
+@Composable
+private fun PairingLine(tick: Int) {
+    val context = LocalContext.current
+    val status by SessionStatus.state.collectAsState()
+    val bluetooth = remember(tick) { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
+    val ours = status.route == SessionStatus.Route.CARPLAY_WIFI
+    val (line, color) = when {
+        !bluetooth -> R.string.apple_setup_bt_off to MaterialTheme.colorScheme.error
+        ours && status.phase == SessionStatus.Phase.CONNECTING -> R.string.apple_setup_connecting to MaterialTheme.colorScheme.primary
+        ours && status.phase == SessionStatus.Phase.FAILED -> R.string.apple_setup_failed to MaterialTheme.colorScheme.error
+        else -> R.string.apple_setup_waiting to MaterialTheme.colorScheme.outline
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(stringResource(line), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** What the drive needs from the phone, then the extras, which all work later too. */

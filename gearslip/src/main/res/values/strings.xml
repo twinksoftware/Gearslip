@@ -502,9 +502,31 @@
     <!-- Apple head unit (beta, debug builds): Gearslip on a car that only has CarPlay -->
     <string name="apple_connect">CarPlay protocol</string>
     <string name="apple_address_title">Your phone\'s Bluetooth address</string>
-    <string name="apple_address_body">The car checks this address, and Android keeps it from apps. Find it under Settings, About phone, Status, then type it here.</string>
-    <string name="apple_address_label">Bluetooth address</string>
-    <string name="apple_address_bad">Type it as six pairs, like 12:34:56:AB:CD:EF.</string>
+    <string name="apple_address_copy">Your car checks this address, which Android keeps from apps. In About phone, press and hold the Bluetooth address, tap Copy, and come back. Some phones list it under Status.</string>
+    <string name="apple_address_saved">Saved.</string>
+    <string name="apple_address_shizuku">Get it with Shizuku</string>
+    <string name="apple_address_shizuku_stopped">Start Shizuku, and Gearslip finds the address by itself.</string>
+    <!-- Setup steps for a CarPlay car -->
+    <string name="apple_setup_group">Connect your car</string>
+    <string name="apple_setup_reach">Let Gearslip reach your car</string>
+    <string name="apple_setup_reach_body">Gearslip finds your car over Bluetooth and joins its Wi-Fi. For that, Android asks about nearby devices and your precise location.</string>
+    <string name="apple_setup_pair">Now pair your car</string>
+    <string name="apple_setup_pair_locked">Finish the steps above first.</string>
+    <string name="apple_setup_pair_body">In Bluetooth settings, tap Pair new device. Then add a phone from your car\'s Bluetooth menu, and choose this phone.</string>
+    <string name="apple_setup_pair_open">Open Bluetooth settings</string>
+    <string name="apple_setup_pair_already">My car is already paired</string>
+    <string name="apple_setup_pair_done">%1$s has connected.</string>
+    <string name="apple_setup_bt_off">Bluetooth is off. Turn it on to pair.</string>
+    <string name="apple_setup_waiting">Waiting for your car</string>
+    <string name="apple_setup_connecting">Connecting to your car…</string>
+    <string name="apple_setup_failed">The car answered, but the connection failed. Gearslip will answer when the car tries again.</string>
+    <string name="apple_setup_auto">Connect by itself next time</string>
+    <string name="apple_setup_auto_body">Android asks once whether Gearslip may manage your car.</string>
+    <!-- Phone notification: a CarPlay car is trying to connect and Gearslip can't answer by itself -->
+    <string name="apple_notice_channel">CarPlay connection</string>
+    <string name="apple_notice_title">Your car wants to connect</string>
+    <string name="apple_notice_permission">Gearslip needs a permission first. Tap to allow it.</string>
+    <string name="apple_notice_connect">Tap to connect.</string>
     <string name="wireless_wifi_turn_on">Turn on Wi-Fi</string>
 
     <!-- Cable, and which link comes first -->
