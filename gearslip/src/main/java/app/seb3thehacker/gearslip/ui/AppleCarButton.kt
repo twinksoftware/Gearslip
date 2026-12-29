@@ -48,7 +48,7 @@ import app.seb3thehacker.gearslip.wireless.WirelessAuto
 import app.seb3thehacker.gearslip.wireless.WirelessLink
 
 /**
- * Connects to a car that only has CarPlay (beta, debug builds only): pick the paired car, once
+ * Connects to a car that only has CarPlay (beta): pick the paired car, once
  * Gearslip has the phone's Bluetooth address, which the car checks.
  */
 @Composable

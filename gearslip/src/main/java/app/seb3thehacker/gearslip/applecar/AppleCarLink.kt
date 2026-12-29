@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Gearslip on a car that only speaks CarPlay (beta, debug builds): the phone takes the
+ * Gearslip on a car that only speaks CarPlay (beta): the phone takes the
  * iPhone's place over Bluetooth and the car's Wi-Fi, and the car shows Gearslip's own car screen,
  * drawn the same way as for Android Auto.
  *

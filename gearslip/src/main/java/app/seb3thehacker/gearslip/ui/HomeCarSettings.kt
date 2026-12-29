@@ -622,16 +622,14 @@ val appColors by CarSettings.appColors.collectAsState()
         }
         CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
         CarGroup.CONNECTION -> {
-            // CarPlay or Android Auto, as chosen in setup: debug builds until CarPlay is tested.
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
-                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(stringResource(R.string.setup_car_system), style = MaterialTheme.typography.titleMedium)
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                    CarSystemSwitch()
-                    CarSystemHint()
-                }
-                SettingsDivider()
+            // CarPlay or Android Auto, as chosen in setup.
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.setup_car_system), style = MaterialTheme.typography.titleMedium)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                CarSystemSwitch()
+                CarSystemHint()
             }
+            SettingsDivider()
             ConnectionRows()
             SettingsDivider()
             Toggle(

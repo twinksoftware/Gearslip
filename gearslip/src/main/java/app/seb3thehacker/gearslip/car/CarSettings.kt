@@ -61,8 +61,7 @@ enum class VideoQuality(val maxShortSide: Int) { LIGHT(720), STANDARD(1080), HIG
 /**
  * What the car's screen speaks. [ANDROID_AUTO] works over a cable or Wi-Fi and needs a car
  * certificate. [CARPLAY] is wireless only and needs none, since the phone checks the car rather
- * than the other way round. CarPlay is a choice in debug builds only until it's been tested in
- * a car: release builds always read [ANDROID_AUTO].
+ * than the other way round. CarPlay is a beta.
  */
 enum class CarSystem { ANDROID_AUTO, CARPLAY }
 
@@ -238,9 +237,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** The driver's choice; see [CarSystem]. Use [carPlay] to ask whether CarPlay is in use. */
     val carSystem: StateFlow<CarSystem> = carSystemFlow
 
-    /** CarPlay chosen, in a build that offers it. */
+    /** CarPlay chosen. */
     val carPlay: Boolean
-        get() = BuildConfig.DEV_BUILD && carSystemFlow.value == CarSystem.CARPLAY
+        get() = carSystemFlow.value == CarSystem.CARPLAY
 
     fun setCarSystem(system: CarSystem) {
         carSystemFlow.value = system

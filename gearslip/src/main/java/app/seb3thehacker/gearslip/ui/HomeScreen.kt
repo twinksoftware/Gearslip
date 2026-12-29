@@ -531,14 +531,11 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         // The other way in: wireless, right under the cable's instructions.
         if (!live && !off) {
             Spacer(Modifier.height(20.dp))
-            // Android Auto or the CarPlay protocol, one tap apart (debug builds until CarPlay is
-            // tested in a car). CarPlay takes the wireless button over; the cable stays Android Auto.
+            // Android Auto or the CarPlay protocol, one tap apart. CarPlay takes the wireless button over; the cable stays Android Auto.
             val system by CarSettings.carSystem.collectAsStateWithLifecycle()
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD) {
-                CarSystemSwitch()
-                CarSystemHint(Modifier.padding(bottom = 12.dp))
-            }
-            if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) {
+            CarSystemSwitch()
+            CarSystemHint(Modifier.padding(bottom = 12.dp))
+            if (system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) {
                 AppleCarButton(main = true)
             } else {
                 WirelessButton()

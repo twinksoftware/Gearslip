@@ -189,7 +189,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
 
     val usbAudio by CarSettings.pipeAudio.collectAsState()
     val system by CarSettings.carSystem.collectAsState()
-    val carPlay = BuildConfig.DEV_BUILD && system == CarSystem.CARPLAY
+    val carPlay = system == CarSystem.CARPLAY
     // Re-read on each tick; the reads are cheap system lookups.
     val hasCert = remember(tick) { CertProvider.hasAnyCert(context) }
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
@@ -245,7 +245,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(if (page == Page.CERT && BuildConfig.DEV_BUILD) R.string.setup_page_car else page.title), color = MaterialTheme.colorScheme.onBackground,
+                stringResource(if (page == Page.CERT) R.string.setup_page_car else page.title), color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
@@ -354,29 +354,27 @@ private fun CertPage(
     onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit, carPlaySteps: @Composable () -> Unit,
 ) {
     // Which the car speaks comes first: CarPlay needs no certificate, so it takes that step away.
-    if (BuildConfig.DEV_BUILD) {
-        GroupLabel(c, stringResource(R.string.setup_car_system), first = true)
-        AudioCard(
-            stringResource(R.string.setup_system_aa), null,
-            stringResource(R.string.setup_system_aa_body),
-            selected = !carPlay,
-        ) { CarSettings.setCarSystem(CarSystem.ANDROID_AUTO) }
-        AudioCard(
-            stringResource(R.string.apple_connect), null,
-            stringResource(R.string.setup_system_carplay_body),
-            selected = carPlay, alpha = true,
-        ) { CarSettings.setCarSystem(CarSystem.CARPLAY) }
-        if (carPlay && !hasCert) {
-            androidx.compose.material3.TextButton(onClick = onOpenCertSetup) {
-                Text(stringResource(R.string.setup_system_carplay_cert))
-            }
+    GroupLabel(c, stringResource(R.string.setup_car_system), first = true)
+    AudioCard(
+        stringResource(R.string.setup_system_aa), null,
+        stringResource(R.string.setup_system_aa_body),
+        selected = !carPlay,
+    ) { CarSettings.setCarSystem(CarSystem.ANDROID_AUTO) }
+    AudioCard(
+        stringResource(R.string.apple_connect), null,
+        stringResource(R.string.setup_system_carplay_body),
+        selected = carPlay, alpha = true,
+    ) { CarSettings.setCarSystem(CarSystem.CARPLAY) }
+    if (carPlay && !hasCert) {
+        androidx.compose.material3.TextButton(onClick = onOpenCertSetup) {
+            Text(stringResource(R.string.setup_system_carplay_cert))
         }
     }
     if (carPlay) {
         GroupLabel(c, stringResource(R.string.apple_setup_group))
         carPlaySteps()
     } else {
-        GroupLabel(c, stringResource(R.string.setup_for_drive), first = !BuildConfig.DEV_BUILD)
+        GroupLabel(c, stringResource(R.string.setup_for_drive), first = false)
         Step(
             c, done = hasCert, current = next == Needed.CERT,
             title = stringResource(R.string.setup_cert_title),
