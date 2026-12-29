@@ -81,6 +81,7 @@ class Iap2BluetoothServer(
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
             PackageManager.PERMISSION_GRANTED
 
+    @Synchronized
     fun start(): Boolean {
         val wantedName = if (AdapterMode.active) ADAPTER_SDP_NAME else SDP_NAME
         if (running) {
@@ -267,6 +268,20 @@ class Iap2BluetoothServer(
         sockets.forEach { runCatching { it.close() } }
     }
 
+    /**
+     * Takes the phone's iAP2 service off Bluetooth and puts it back, as Disconnect and Connect do:
+     * that is what most often got a silent car talking again. Leaves a session in progress alone.
+     */
+    @Synchronized
+    fun republish() {
+        if (!running || BtSessionGate.inboundActive || AdapterMode.active) return
+        running = false
+        serverSocket.getAndSet(null)?.let { runCatching { it.close() } }
+        log("BT: publishing the phone's iAP2 service again")
+        start()
+    }
+
+    @Synchronized
     fun stop() {
         running = false
         adapterHandedOff = false

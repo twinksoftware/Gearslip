@@ -112,6 +112,8 @@ class CarPlaySession(
 
     @Volatile private var client: AirPlayClient? = null
 
+    @Volatile private var nowPlaying = NowPlayingInfo()
+
     @Volatile private var video: VideoSender? = null
 
     @Volatile private var audio: AudioSender? = null
@@ -134,6 +136,23 @@ class CarPlaySession(
     private val seenCommandTypes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val hidReportCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val wifiLock = Any()
+
+    /** Tells the car what the phone plays. Call it as often as you like: only changes are sent. */
+    fun setNowPlaying(info: NowPlayingInfo) {
+        nowPlaying = info
+        client?.setNowPlaying(info)
+    }
+
+    @Volatile private var navigating = false
+
+    /** Tells the car whether a map app on the phone is guiding. */
+    fun setNavigating(on: Boolean) {
+        if (navigating == on) return
+        navigating = on
+        val airplay = client ?: return
+        airplay.navigating = on
+        if (isProjecting) Bg.run("carplay-modes") { airplay.assertModes() }
+    }
 
     val isProjecting: Boolean get() = video?.isRunning == true
 
@@ -197,6 +216,7 @@ class CarPlaySession(
                 onWifiCredentials = ::onWifiCredentials,
                 onEndpointUpdate = { onLateEndpoint(it) },
                 onLinkClosed = ::onLinkClosed,
+                onSilentCar = { btServer?.republish() },
                 knownCarSsid = { boundSsid },
                 onGeneration = onGeneration,
                 targetProvider = target,
@@ -408,6 +428,8 @@ class CarPlaySession(
                 },
             ).also { created ->
                 created.onMediaKey = { listener.onMediaKey(it) }
+                created.setNowPlaying(nowPlaying)
+                created.navigating = navigating
                 created.onTunnelControlSessionComplete = { scheduleModesReclaim(created) }
                 created.onRequestUI = { video?.reprime("requestUI") }
                 created.onBluetoothReleasable = { reason ->

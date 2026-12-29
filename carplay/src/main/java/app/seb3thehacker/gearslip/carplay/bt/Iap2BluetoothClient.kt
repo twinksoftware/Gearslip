@@ -34,6 +34,8 @@ class Iap2BluetoothClient(
     private val onWifiCredentials: (Iap2SenderSession.WifiConfiguration) -> Unit = {},
     /** Phase 1 之后车机补发 0x4301（CarPlay 窗口晚开）时交给主控热更新端点。 */
     private val onEndpointUpdate: (Iap2SenderSession.CarPlayEndpoint) -> Unit = {},
+    /** The car took the connection and said nothing; called before the wait ahead of the next try. */
+    private val onSilentCar: () -> Unit = {},
     /** 发送端链路断开（保活泵退出）时通知主控（释放僵尸轮次，见 SessionController.onSenderLinkClosed）。 */
     private val onLinkClosed: () -> Unit = {},
     /** 本进程已知的车机热点 SSID（本轮无新凭据时沿用，避免每轮 8 秒拆链）。 */
@@ -56,6 +58,13 @@ class Iap2BluetoothClient(
 
         /** 「蓝牙已连接→已断开」日志节流（车机可能反复自动重连，避免刷屏）。 */
         private const val PROFILE_LOG_THROTTLE_MILLIS = 15_000L
+
+        /**
+         * How long to leave a silent car alone. On a 2023 Bolt, dialling again 6-10 s after the
+         * last connection closed got silence 15 times out of 16. Every retry by hand, 15-32 s after,
+         * got an answer (2026-12-28). Dialling itself takes about 5 s of that.
+         */
+        internal fun silentRetryDelay(tries: Int): Long = (12_000L shl (tries - 1).coerceIn(0, 3)).coerceAtMost(60_000L)
 
         /** SDP 服务探测等待窗（fetchUuidsWithSdp → ACTION_UUID 广播）。 */
         private const val SDP_PROBE_TIMEOUT_MILLIS = 2_500L
@@ -199,6 +208,7 @@ class Iap2BluetoothClient(
                 null
             } ?: return
         var lastFailureLogAt = 0L
+        var silentTries = 0
         while (running && generation.get() == myGeneration) {
             // 静默降噪（2026-10-10 用户实测后启用）——会话期间完全静默，不产生任何连接尝试/日志：
             //  - inboundActive：接收端正在连我们（两条 RFCOMM 会互相踩；Audi 实测双会话混乱）
@@ -276,8 +286,15 @@ class Iap2BluetoothClient(
                 currentSocket.getAndSet(null)?.let { runCatching { it.close() } }
                 return
             }
-            runSession(connected)
-            sleepQuietly(RETRY_DELAY_MILLIS)
+            if (runSession(connected)) {
+                silentTries = 0
+                sleepQuietly(RETRY_DELAY_MILLIS)
+            } else {
+                val wait = silentRetryDelay(++silentTries)
+                log("BT-C: the car said nothing (try $silentTries) - trying again in ${wait / 1000}s")
+                onSilentCar()
+                sleepQuietly(wait)
+            }
         }
         log("BT-C: client stopped")
     }
@@ -340,7 +357,8 @@ class Iap2BluetoothClient(
         }
     }
 
-    private fun runSession(socket: BluetoothSocket) {
+    /** One connection, start to end. False when the car never said a word on it. */
+    private fun runSession(socket: BluetoothSocket): Boolean {
         val stream =
             StreamDuplexStream(socket.inputStream, socket.outputStream) {
                 runCatching { socket.close() }
@@ -359,8 +377,10 @@ class Iap2BluetoothClient(
                 knownCarSsid,
                 onGeneration,
             )
+            return true
         } catch (error: IOException) {
             log("BT-C: SESSION failed - ${error.message}")
+            return error !is Iap2SenderSession.SilentCarException
         } finally {
             activeChannel = null
             currentSocket.getAndSet(null)?.let { runCatching { it.close() } }

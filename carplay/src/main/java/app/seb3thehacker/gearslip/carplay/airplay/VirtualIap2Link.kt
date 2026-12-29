@@ -6,8 +6,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
 import app.seb3thehacker.gearslip.carplay.iap2.MfiLengthMemory
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
-import app.seb3thehacker.gearslip.carplay.input.ConsumerKeys
-import app.seb3thehacker.gearslip.carplay.input.HidNavigation
+import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
 import java.security.SecureRandom
 import java.util.TimeZone
 import java.util.UUID
@@ -128,15 +127,15 @@ class VirtualIap2Link(
     /** 上一次记录过的链路状态（只在对日志里出现一次状态迁移）。 */
     private var lastLinkState = Iap2LinkEngine.State.IDLE
 
-    // ---- 车机 HID 媒体键（0x6802）状态 ----
-    /** 上一次报文里按下的 Usage 集合（用于判定「新按下」，松开后自动清空）。 */
-    private var lastHidUsages: Set<Int> = emptySet()
-
-    /** 当前这批按键的起始时刻（连续同一按键超过 [HID_HOLD_REPEAT_MILLIS] 才允许连发）。 */
-    private var hidHoldStartedAtMs = 0L
-
-    /** 已打印的参数明细帧数（只打前几帧，之后按需打动作）。 */
-    private var hidReportFrames = 0
+    /** 车机 HID 媒体键（0x6800/0x6802）；长按约 1.5 秒后允许连发。 */
+    private val hidKeys =
+        HidMediaKeys(
+            "IAPLINK",
+            log,
+            repeatAfterMillis = HID_HOLD_REPEAT_MILLIS,
+            onNavKey = { onNavKey?.invoke(it) },
+            onMediaKey = { onMediaKey?.invoke(it) },
+        )
 
     // ---- MIB3 隧道 MFi 挑战（按车机持久化记忆；与蓝牙链路**独立记**——同一台车
     // 两条链路的认证后端可能不同，实测 MMI 3315 蓝牙认 32B 而 Frida 隧道是 20B） ----
@@ -660,61 +659,9 @@ class VirtualIap2Link(
                 log("IAPLINK: MIB3 0x5000 → 0x5001 (empty) - cluster media data not wired yet")
             }
 
-            ids.START_HID -> {
-                // 车机声明「我要开始发 HID 报告了」，通常带描述符（决定报告字节语义）
-                val params = Iap2Csm.parseParams(frame.body)
-                val descriptor = params.map { it.value }.firstOrNull { it.size > 8 }
-                if (descriptor != null) {
-                    hidDescriptor = descriptor
-                    log(
-                        "IAPLINK: head unit 0x6800 StartHID descriptor ${descriptor.size}B hex=" +
-                            descriptor.joinToString(" ") { "%02x".format(it) }.take(120),
-                    )
-                } else {
-                    log("IAPLINK: head unit 0x6800 StartHID (no descriptor) params=${params.map { it.id }}")
-                }
-            }
+            ids.START_HID -> hidKeys.onStart(frame.body)
 
-            ids.ACCESSORY_HID_REPORT -> {
-                // 方向盘/面板媒体键。
-                //
-                // 2026-10-20 本田 HFT 实测帧（11B）：
-                //   00 06 00 00 00 03 | 00 05 00 01 04
-                //   param id=0 值 00 03（报告类型/描述，恒定）← 之前被当成报告值
-                //   param id=1 值 04（真正的 HID 报文）
-                // 旧代码取「第一个 1~8 字节的 param」→ 永远拿到 00 03，位图里一位都不置，
-                // 于是日志一直打 `usage=无 keyCode=0`，按键到了却点不出任何动作。
-                val params = Iap2Csm.parseParams(frame.body)
-                val report = hidReportFromParams(params)
-                // 导航类设备（iDrive 旋钮/四向拨杆）：Generic Desktop 页的 Wheel/Hat，
-                // 走 DPAD 注入（需要虚拟屏焦点），不能当媒体键全局分发。
-                if (report != null && HidNavigation.isNavigationDevice(hidDescriptor)) {
-                    val navKeys = HidNavigation.handle("iap2-hid", hidDescriptor, report)
-                    if (navKeys.isNotEmpty()) {
-                        log("IAPLINK: knob/nav keys " + navKeys.joinToString("+") { HidNavigation.nameOf(it) })
-                        navKeys.forEach { onNavKey?.invoke(it) }
-                    }
-                } else {
-                    val keyMap = hidDescriptor?.let(ConsumerKeys::parseDescriptor)
-                    val usages =
-                        when {
-                            report == null -> emptyList()
-                            keyMap != null -> keyMap.usagesFor(report)
-                            // 无描述符：退化为「单字节即 Usage ID」
-                            else -> listOf(report[0].toInt() and 0xFF).filter { it != 0 }
-                        }
-                    if (hidReportFrames < HID_REPORT_VERBOSE_FRAMES) {
-                        hidReportFrames++
-                        log(
-                            "IAPLINK: head unit 0x6802 params=" +
-                                params.joinToString(",") { "${it.id}=" + it.value.joinToString("") { b -> "%02x".format(b) } } +
-                                " report=" + (report?.joinToString(" ") { "%02x".format(it) } ?: "empty") +
-                                " bitmap=" + (keyMap?.isArray?.let { if (it) "Array" else "Variable" } ?: "no descriptor"),
-                        )
-                    }
-                    fireHidKeysLocked(usages)
-                }
-            }
+            ids.ACCESSORY_HID_REPORT -> hidKeys.onReport(frame.body, nowMillis())
 
             else -> {
                 // 未处理的消息也留痕：车机若用非常规 ID 下发媒体键/按键，这里能第一时间
@@ -730,41 +677,6 @@ class VirtualIap2Link(
                     )
                 }
             }
-        }
-    }
-
-    /**
-     * 把一批「本次按下的 Usage」转成 Android 媒体键注入。
-     *
-     * 车机的 HID 报告是**状态式**的：按住会以 ~10Hz 连推同一个位图，松开推 0x00。
-     * 因此只在「新出现」时触发一次（边沿触发），否则一次长按会跳掉几十首歌；
-     * 只有在同一按键持续按住超过 [HID_HOLD_REPEAT_MILLIS] 时才允许再触发，
-     * 保持方向盘长按「连续切歌」的手感。
-     */
-    private fun fireHidKeysLocked(usages: List<Int>) {
-        val now = nowMillis()
-        if (usages.isEmpty()) {
-            lastHidUsages = emptySet()
-            hidHoldStartedAtMs = 0L
-            return
-        }
-        val fresh = usages.filter { it !in lastHidUsages }
-        val repeat =
-            fresh.isEmpty() &&
-                hidHoldStartedAtMs > 0 &&
-                now - hidHoldStartedAtMs >= HID_HOLD_REPEAT_MILLIS
-        lastHidUsages = usages.toSet()
-        if (fresh.isNotEmpty()) hidHoldStartedAtMs = now
-        if (fresh.isEmpty() && !repeat) return
-        if (repeat) hidHoldStartedAtMs = now
-        val firing = if (fresh.isNotEmpty()) fresh else usages
-        for (usage in firing) {
-            val keyCode = ConsumerKeys.keyCodeFor(usage)
-            log(
-                "IAPLINK: head unit media key ${ConsumerKeys.nameOf(usage)}(0x%02x) → keyCode=".format(usage) +
-                    (if (keyCode != 0) "$keyCode injected" else "no matching Android key (ignored)"),
-            )
-            if (keyCode != 0) onMediaKey?.invoke(keyCode)
         }
     }
 
@@ -868,9 +780,6 @@ class VirtualIap2Link(
     /** 导航键（iDrive 旋钮/四向）：交给会话层注入虚拟屏（DPAD_*），不是全局媒体键。 */
     var onNavKey: ((Int) -> Unit)? = null
 
-    /** 车机在 0x6800 StartHID 里给出的 HID 描述符（解析报告用；null = 未提供）。 */
-    private var hidDescriptor: ByteArray? = null
-
     fun handleEaData(bytes: ByteArray) {
         eaCount++
         val hex = bytes.joinToString(" ") { "%02x".format(it) }
@@ -901,30 +810,8 @@ class VirtualIap2Link(
         const val CONTROL_SYN_ROUND_MILLIS = 4_000L
         const val MAX_CONTROL_SYN_ROUNDS = 5
 
-        /**
-         * 0x6802 AccessoryHIDReport 的报文参数号。
-         *
-         * 本田 HFT 实测：param 0 = 报告类型/描述（`00 03`，永远不变），
-         * param 1 = 真正的 HID 报文（如 `04` = 下一首）。取错参数号等于所有按键都解码成「无」。
-         */
-        const val HID_REPORT_DATA_PARAM = 1
-
-        /** 参数明细只打前几帧（之后每帧都会触发按键动作，日志已足够）。 */
-        const val HID_REPORT_VERBOSE_FRAMES = 8
-
         /** 同一按键持续按住多久才允许再次触发（模拟长按连发，短按绝不重复）。 */
         const val HID_HOLD_REPEAT_MILLIS = 1_500L
-
-        /**
-         * 0x6802 的参数表 → HID 报文。
-         *
-         * 优先取 param [HID_REPORT_DATA_PARAM]；缺省（个别车机只给一个参数）时退回
-         * 「最后一个 1~8 字节的参数」——注意**不能取第一个**：本田 HFT 的 param 0 恒为
-         * `00 03`（报告类型），当成报文值会让所有按键都解成「无」。
-         */
-        fun hidReportFromParams(params: List<Iap2Csm.Param>): ByteArray? =
-            params.firstOrNull { it.id == HID_REPORT_DATA_PARAM }?.value?.takeIf { it.isNotEmpty() }
-                ?: params.lastOrNull { it.value.isNotEmpty() && it.value.size <= 8 }?.value
 
         // ---- MIB3 消息号（无正式名/未入 Iap2MessageIds 的小集合） ----
         const val MFI_AUTH_SERIAL = 0xAA06

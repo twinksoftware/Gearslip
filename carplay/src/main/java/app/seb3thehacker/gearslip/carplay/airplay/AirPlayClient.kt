@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.carplay.airplay
 
 import android.content.Context
 import android.os.SystemClock
+import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioCodec
 import app.seb3thehacker.gearslip.carplay.audio.AudioProfile
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
@@ -614,7 +615,15 @@ class AirPlayClient(
         }
     }
 
+    /**
+     * A map app on the phone is guiding, so [assertModes] says the phone has turn-by-turn
+     * (appStateID 3; 1 is speech and 2 a phone call). Entity 1 is the phone, 0 nobody.
+     */
+    @Volatile
+    var navigating = false
+
     fun assertModes(): Boolean {
+        val guiding = navigating
         val body =
             BinaryPlist.encode(
                 linkedMapOf(
@@ -624,7 +633,7 @@ class AirPlayClient(
                             "appStates" to
                                 listOf(
                                     linkedMapOf<String, Any?>("appStateID" to 2L, "entity" to 0L),
-                                    linkedMapOf<String, Any?>("appStateID" to 3L, "entity" to 0L),
+                                    linkedMapOf<String, Any?>("appStateID" to 3L, "entity" to if (guiding) 1L else 0L),
                                     linkedMapOf<String, Any?>("appStateID" to 1L, "entity" to 0L, "speechMode" to -1L),
                                 ),
                             "resources" to
@@ -643,7 +652,7 @@ class AirPlayClient(
                     body,
                     contentType = "application/x-apple-binary-plist",
                 )
-            log("AIRPLAY: modesChanged (claiming main screen/main audio) [$statusLine]")
+            log("AIRPLAY: modesChanged (claiming main screen/main audio${if (guiding) ", navigating" else ""}) [$statusLine]")
             statusLine.contains("200")
         } catch (error: IOException) {
             log("AIRPLAY: modesChanged failed - ${error.message}")
@@ -1563,6 +1572,15 @@ class AirPlayClient(
         sessionEnabledFeatures = emptyList()
     }
 
+    @Volatile
+    private var nowPlaying = NowPlayingInfo()
+
+    /** What the phone plays, for a car that shows it. Only the Wi-Fi iAP2 link of 320.17 receivers carries it. */
+    fun setNowPlaying(info: NowPlayingInfo) {
+        nowPlaying = info
+        adapterIapLink?.setNowPlaying(info)
+    }
+
     private fun obtainAdapterIapLink(): AdapterIapLink =
         adapterIapLink ?: synchronized(this) {
             adapterIapLink ?: run {
@@ -1578,7 +1596,10 @@ class AirPlayClient(
                     alive = { owner != null && !owner.isClosed && socket === owner },
                 ).also { link ->
                     link.onReady = { onAdapterTunnelReady(epoch) }
+                    link.onMediaKey = { keyCode -> onMediaKey?.invoke(keyCode) }
                     adapterIapLink = link
+                    // After it is published, so a change made meanwhile is never lost.
+                    link.setNowPlaying(nowPlaying)
                 }
             }
         }

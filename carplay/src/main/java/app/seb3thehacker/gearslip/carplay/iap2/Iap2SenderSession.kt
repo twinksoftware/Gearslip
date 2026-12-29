@@ -160,6 +160,9 @@ class Iap2SenderSession(
     private fun accessoryDeclaresReceive(messageId: Int): Boolean? = if (!receiveListDeclared) null else messageId in accessoryReceiveIds
 
     private companion object {
+        /** How long a car may say nothing at all before this connection is given up. */
+        const val SILENT_CAR_MS = 8_000L
+
         /** 等 StartHID 的窗口：xcertplay 会发（订阅后立即到），DiPlay 不发。 */
         const val HID_WAIT_NANOS = 2_000_000_000L
 
@@ -224,12 +227,22 @@ class Iap2SenderSession(
         ).joinToString(" ").lowercase()
     }
 
+    /** The car took the Bluetooth connection and then sent nothing at all. */
+    class SilentCarException : IOException("the car took the connection but sent nothing")
+
     fun run(timeoutMillis: Long = 60_000L): CarPlayEndpoint {
         if (channel.adapterMode) return runAdapter()
         val readyDeadline = System.nanoTime() + timeoutMillis * 1_000_000L
         channel.allowPeerRestart(true)
         try {
-            if (!channel.awaitReady(remainingMillis(readyDeadline))) {
+            // A car that answers does so within a second, and one that says nothing for a few
+            // seconds said nothing for a whole minute either, 13 times out of 13 (2023 Bolt).
+            var ready = channel.awaitReady(minOf(SILENT_CAR_MS, timeoutMillis))
+            if (!ready && channel.isAlive) {
+                if (!channel.heardFromPeer) throw SilentCarException()
+                ready = channel.awaitReady(remainingMillis(readyDeadline))
+            }
+            if (!ready) {
                 throw IOException("iAP2 link negotiation timed out")
             }
             while (true) {
@@ -903,7 +916,7 @@ class Iap2SenderSession(
         if (greetingsSent && !force) return
         greetingsSent = true
         send(Iap2MessageIds.WIRELESS_CARPLAY_UPDATE, Iap2Csm.u8(0, 1))
-        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, "zh-CN"))
+        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, java.util.Locale.getDefault().language.ifBlank { "en" }))
         send(Iap2MessageIds.DEVICE_INFORMATION_UPDATE, Iap2Csm.string(0, deviceName))
         val epochSeconds = System.currentTimeMillis() / 1000L
         val timezoneMinutes =

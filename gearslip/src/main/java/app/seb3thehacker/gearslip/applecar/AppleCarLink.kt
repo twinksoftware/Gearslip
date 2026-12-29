@@ -11,7 +11,10 @@ import app.seb3thehacker.gearslip.SessionStatus
 import app.seb3thehacker.gearslip.TouchPoint
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.CarBluetooth
+import app.seb3thehacker.gearslip.car.CarKeys
+import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
+import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
@@ -108,6 +111,9 @@ object AppleCarLink {
                 }
 
                 override fun onMediaKey(keyCode: Int) {
+                    // As on Android Auto, the app Gearslip plays from gets the button. With none,
+                    // Android picks whichever app played last.
+                    if (CarServices.mediaOrNull()?.now?.value?.hasTrack == true && CarKeys.onKey(keyCode, down = true, longPress = false)) return
                     val audio = app.getSystemService(AudioManager::class.java) ?: return
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
@@ -132,7 +138,40 @@ object AppleCarLink {
         val created = CarPlaySession(app, TargetDevicePrefs.Target(device.address, name), listener)
         session = created
         created.start()
+        startStatus(created)
     }
+
+    /**
+     * Keeps the car told of the song and of a running route, read twice a second as
+     * [app.seb3thehacker.gearslip.media.CarMediaStatus] does for Android Auto. The session sends
+     * only what changed.
+     */
+    private fun startStatus(current: CarPlaySession) {
+        Thread({
+            while (session === current) {
+                runCatching {
+                    current.setNowPlaying(nowPlaying())
+                    current.setNavigating(CarServices.navOrNull()?.navigating == true)
+                }.onFailure { log.w("couldn't tell the car what's playing: ${it.message}") }
+                Thread.sleep(STATUS_MS)
+            }
+        }, "gearslip-carplay-status").apply { isDaemon = true }.start()
+    }
+
+    private fun nowPlaying(): NowPlayingInfo {
+        val now = CarServices.mediaOrNull()?.now?.value?.takeIf { it.isActive } ?: return NowPlayingInfo()
+        return NowPlayingInfo(
+            state = if (now.playing) NowPlayingInfo.State.PLAYING else NowPlayingInfo.State.PAUSED,
+            title = now.title,
+            artist = now.artist,
+            album = now.album,
+            durationMs = now.durationMs.coerceAtLeast(0),
+            positionMs = now.currentPosition().coerceAtLeast(0),
+            app = CarServices.mediaApp.value?.label.orEmpty(),
+        )
+    }
+
+    private const val STATUS_MS = 500L
 
     /** Ends the session, if there is one; [why] goes to the log. */
     fun stop(why: String) {

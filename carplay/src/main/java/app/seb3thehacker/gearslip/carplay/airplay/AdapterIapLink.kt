@@ -1,8 +1,11 @@
 package app.seb3thehacker.gearslip.carplay.airplay
 
+import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2Csm
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
+import app.seb3thehacker.gearslip.carplay.iap2.NowPlayingFeed
+import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
 import java.security.SecureRandom
 import java.util.Locale
 
@@ -21,7 +24,8 @@ import java.util.Locale
  *    a new SYN on an established link restarts the control session.
  *  - Control session: 0x1D00 → 0x1D01 → 0x1D02 + 0xAA00 → (0xAA06 → 0xAA00 once) → 0xAA01 →
  *    0xAA02 (20-byte challenge; the smartBox answers 20 B) → 0xAA03 → 0xAA05 + 0x4E0A/0x4E0B/0x5702
- *    (ready) → 0x5703 → 0x4E0D + 0x4E0E{BT MAC, UDID} + 0x4300; idle replies to 0x5000/0x4154/0x4157.
+ *    (ready) → 0x5703 → 0x4E0D + 0x4E0E{BT MAC, UDID} + 0x4300; idle replies to 0x4154/0x4157,
+ *    and 0x5000 gets what the phone plays ([NowPlayingFeed]).
  */
 class AdapterIapLink(
     private val log: (String) -> Unit,
@@ -41,6 +45,9 @@ class AdapterIapLink(
 ) {
     /** Inner control session is up (authenticated, 0xAA05 burst sent). Fires once. */
     var onReady: (() -> Unit)? = null
+
+    /** A button on the car (steering wheel or panel), as an Android KeyEvent code. */
+    var onMediaKey: ((Int) -> Unit)? = null
 
     enum class Stage { IDLE, IDENTIFICATION, CERTIFICATE, CHALLENGE, NETWORK, COMPLETE }
 
@@ -78,6 +85,10 @@ class AdapterIapLink(
     private var unhandledLogged = 0
     private var eaLogged = 0
     private var framesLogged = 0
+
+    private val keys = HidMediaKeys("ADAPTER-IAP", log) { onMediaKey?.invoke(it) }
+    private val feed = NowPlayingFeed({ log("ADAPTER-IAP: $it") }) { sendCsmLocked(NOW_PLAYING_UPDATE, it) }
+    private var nowPlaying = NowPlayingInfo()
 
     /** Messages the car said it takes on this link. */
     private var carReceives = emptySet<Int>()
@@ -144,6 +155,15 @@ class AdapterIapLink(
         }
     }
 
+    /** What the phone plays now; goes to the car if it asked to be told and something changed. */
+    fun setNowPlaying(info: NowPlayingInfo) {
+        synchronized(lock) {
+            nowPlaying = info
+            feed.update(info, nowMillis())
+            flushLocked()
+        }
+    }
+
     /** Timer step (pacer thread; tests call it directly). */
     fun tick() {
         synchronized(lock) {
@@ -179,6 +199,8 @@ class AdapterIapLink(
         certificateRerequested = false
         wifiConfigurations = 0
         availabilitySent = false
+        keys.reset()
+        feed.unsubscribe()
     }
 
     private fun onMarkerLocked(now: Long) {
@@ -328,7 +350,11 @@ class AdapterIapLink(
 
             stage == Stage.NETWORK || stage == Stage.COMPLETE ->
                 when (id) {
-                    START_NOW_PLAYING_UPDATES -> sendCsmLocked(NOW_PLAYING_UPDATE)
+                    START_NOW_PLAYING_UPDATES -> feed.subscribe(frame.body, nowPlaying, nowMillis())
+                    STOP_NOW_PLAYING_UPDATES -> feed.unsubscribe()
+                    Iap2MessageIds.START_HID -> keys.onStart(frame.body)
+                    Iap2MessageIds.ACCESSORY_HID_REPORT -> keys.onReport(frame.body, nowMillis())
+                    Iap2MessageIds.STOP_HID -> keys.reset()
                     START_CALL_STATE_UPDATES -> sendCsmLocked(CALL_STATE_UPDATE, Iap2Csm.param(2, byteArrayOf(0)))
                     START_COMMUNICATIONS_UPDATES -> sendCsmLocked(COMMUNICATIONS_UPDATE)
                     else -> logUnhandled(frame)
@@ -410,6 +436,7 @@ class AdapterIapLink(
         const val CARPLAY_START_SESSION = 0x4301
         const val START_NOW_PLAYING_UPDATES = 0x5000
         const val NOW_PLAYING_UPDATE = 0x5001
+        const val STOP_NOW_PLAYING_UPDATES = 0x5002
         const val START_CALL_STATE_UPDATES = 0x4154
         const val CALL_STATE_UPDATE = 0x4155
         const val START_COMMUNICATIONS_UPDATES = 0x4157

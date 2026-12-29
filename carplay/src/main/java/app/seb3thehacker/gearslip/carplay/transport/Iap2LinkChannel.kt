@@ -41,6 +41,11 @@ class Iap2LinkChannel(
 
     val isAlive: Boolean get() = !terminated
 
+    /** The car has sent something, whatever it was. */
+    @Volatile
+    var heardFromPeer = false
+        private set
+
     /** How many times the car has started this link over (see [Iap2LinkEngine.allowPeerRestart]). */
     @Volatile
     var restarts: Int = 0
@@ -152,6 +157,7 @@ class Iap2LinkChannel(
                     return
                 }
                 if (count == 0) continue
+                heardFromPeer = true
                 synchronized(lock) {
                     if (terminated) return
                     dumpInbound(buffer.copyOf(count))
