@@ -41,6 +41,8 @@ class AudioCaptureService : Service() {
     @Volatile private var thread: Thread? = null
     private var mutedPhone = false
     private var muteGuard: BroadcastReceiver? = null
+    /** The capture thread unmutes while the guard runs on the main one: never both at once. */
+    private val muteLock = Any()
 
     /**
      * Silence the phone's own speaker while the car is being fed.
@@ -58,7 +60,7 @@ class AudioCaptureService : Service() {
             app.seb3thehacker.gearslip.AppSettings.putString(this, KEY_LEFT_MUTED, "true")
             GearslipLog.i("audio: muted the phone's speaker for the drive")
         }.onFailure { GearslipLog.w("audio: could not mute the phone: ${it.message}") }
-        keepPhoneMuted()
+        if (mutedPhone) keepPhoneMuted()
     }
 
     /**
@@ -71,8 +73,10 @@ class AudioCaptureService : Service() {
         val audio = getSystemService(AudioManager::class.java)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (!mutedPhone || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                synchronized(muteLock) {
+                    if (!mutedPhone || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
+                    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                }
                 GearslipLog.i("audio: the phone's speaker came back on - muted it again")
             }
         }
@@ -86,7 +90,7 @@ class AudioCaptureService : Service() {
         }.onFailure { GearslipLog.w("audio: can't keep the phone muted: ${it.message}") }
     }
 
-    private fun unmutePhone() {
+    private fun unmutePhone(): Unit = synchronized(muteLock) {
         if (!mutedPhone) return
         mutedPhone = false
         muteGuard?.let { runCatching { unregisterReceiver(it) } }
