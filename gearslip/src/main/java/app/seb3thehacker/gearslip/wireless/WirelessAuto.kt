@@ -29,6 +29,8 @@ object WirelessAuto {
     const val EXTRA_ADDRESS = "address"
 
     private const val PREFS = "gearslip_wireless_auto"
+    /** Before the car's address. Older builds saved the bare address for a yes and a no alike. */
+    private const val NO = "no:"
 
     private val log = GearslipLog.tagged("AAW")
 
@@ -36,10 +38,10 @@ object WirelessAuto {
     @Volatile var showApproval: ((IntentSender, String) -> Unit)? = null
 
     /**
-     * Called whenever the driver connects to [device] by hand. Asks Android once per car; a car
-     * already approved only has its presence watched again, in case Android forgot. A car only
-     * counts as asked once the driver has answered the dialog: if it never showed, the next
-     * connection by hand asks again.
+     * Called whenever Gearslip wants [device] to connect by itself from now on. Asks Android
+     * unless the driver has said no to this car; a car already approved only has its presence
+     * watched again, in case Android forgot. Only a no is remembered: forgetting the car in the
+     * Bluetooth settings takes the approval with it, and the car is then asked about again.
      */
     @SuppressLint("MissingPermission")
     @Synchronized
@@ -50,7 +52,7 @@ object WirelessAuto {
             watch(context, address)
             return
         }
-        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(address, false)) {
+        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(NO + address, false)) {
             log.i("auto-connect: already asked about this car and it was declined; connect by hand")
             return
         }
@@ -94,13 +96,13 @@ object WirelessAuto {
     fun declinedEarlier(context: Context, device: BluetoothDevice): Boolean {
         val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return false
         return !isCompanion(manager, device.address) &&
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(device.address, false)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(NO + device.address, false)
     }
 
     /** Forgets the earlier no and shows Android's dialog for [device] again. */
     fun askAgain(context: Context, device: BluetoothDevice) {
         log.i("auto-connect: asking again about ${WirelessLink.name(device)}")
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(device.address).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(NO + device.address).apply()
         asking = null
         connectedByHand(context, device)
     }
@@ -108,19 +110,19 @@ object WirelessAuto {
     /** The driver allowed it in Android's dialog. */
     fun approved(context: Context, address: String) {
         log.i("auto-connect: allowed")
-        answered(context, address)
+        answered(context, address, no = false)
         watch(context, address)
     }
 
     /** The driver said no in Android's dialog: this car isn't asked about again. */
     fun declined(context: Context, address: String) {
         log.w("auto-connect: declined in Android's dialog")
-        answered(context, address)
+        answered(context, address, no = true)
     }
 
-    private fun answered(context: Context, address: String) {
+    private fun answered(context: Context, address: String, no: Boolean) {
         asking = null
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(address, true).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(NO + address, no).apply()
     }
 
     @SuppressLint("MissingPermission")

@@ -132,8 +132,8 @@ internal fun WirelessButton() {
                                 .clickable {
                                     devices = null
                                     WirelessLink.start(context, device)
-                                    // Next time this car connects, Gearslip does this by itself.
-                                    app.seb3thehacker.gearslip.wireless.WirelessAuto.connectedByHand(context, device)
+                                    // Asks each time until the driver allows it, as for a CarPlay car.
+                                    app.seb3thehacker.gearslip.wireless.WirelessAuto.askAgain(context, device)
                                 }
                                 .padding(vertical = 14.dp),
                         )
