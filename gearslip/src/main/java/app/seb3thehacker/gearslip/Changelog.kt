@@ -15,7 +15,7 @@ object Changelog {
 
     val releases = listOf(
         Release(
-            5051, "0.5.5-alpha",
+            6001, "0.6.0-alpha",
             listOf(
                 "New in alpha: Gearslip can reach a car that shows only CarPlay, over the CarPlay protocol. Choose it on Home. It doesn't work in every car.",
                 "Gearslip is not CarPlay, and Apple doesn't endorse it.",
