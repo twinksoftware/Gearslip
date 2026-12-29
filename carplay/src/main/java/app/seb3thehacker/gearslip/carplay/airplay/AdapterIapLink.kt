@@ -248,6 +248,7 @@ class AdapterIapLink(
                     "ADAPTER-IAP: box identity name=${params[0]?.value?.decodeToString()?.trimEnd('\u0000')} " +
                         "model=${params[1]?.value?.decodeToString()?.trimEnd('\u0000')}",
                 )
+                log("ADAPTER-IAP: box sends [${idList(params[6]?.value)}], receives [${idList(params[7]?.value)}]")
                 sendCsmLocked(IDENTIFICATION_ACCEPTED)
                 sendCsmLocked(REQUEST_CERTIFICATE)
                 stage = Stage.CERTIFICATE
@@ -367,6 +368,10 @@ class AdapterIapLink(
         const val CALL_STATE_UPDATE = 0x4155
         const val START_COMMUNICATIONS_UPDATES = 0x4157
         const val COMMUNICATIONS_UPDATE = 0x4158
+
+        /** A list of 16-bit message IDs, as identification declares them. */
+        private fun idList(value: ByteArray?): String =
+            value?.toList()?.chunked(2)?.joinToString(" ") { pair -> pair.joinToString("") { "%02x".format(it) } } ?: "none"
 
         private fun isMarker(bytes: ByteArray): Boolean {
             val marker = Iap2LinkEngine.MARKER

@@ -411,11 +411,14 @@ class CarPlaySession(
                 created.onTunnelControlSessionComplete = { scheduleModesReclaim(created) }
                 created.onRequestUI = { video?.reprime("requestUI") }
                 created.onBluetoothReleasable = { reason ->
-                    // An adapter-style receiver has moved iAP2 to Wi-Fi by now, as an iPhone
-                    // would leave it; whichever side dialled, that Bluetooth session is done.
-                    log("CARPLAY: adapter-style receiver - releasing Bluetooth ($reason)")
-                    btServer?.detachCurrentSession()
-                    if (!AdapterMode.active) btClient?.detachCurrentSession()
+                    if (AdapterMode.active) {
+                        log("CARPLAY: wireless adapter - releasing Bluetooth ($reason)")
+                        btServer?.detachCurrentSession()
+                    } else {
+                        // An iPhone keeps answering on Bluetooth and lets the car hang up. When we
+                        // hung up first, a 2023 Bolt ended CarPlay 19.5 s later, twice (2026-12-28).
+                        log("CARPLAY: iAP2 is on Wi-Fi now - leaving Bluetooth for the car to close")
+                    }
                 }
             }
 
@@ -615,6 +618,8 @@ class CarPlaySession(
 
     private fun onStreamEnded() {
         log("CARPLAY: the screen stream ended")
+        // Still the current stream, so the car ended it rather than us.
+        val carEnded = video != null && !cancelled
         stopAudio(sessionEnded = true)
         BtSessionGate.sessionActive = false
         video = null
@@ -628,6 +633,12 @@ class CarPlaySession(
         synchronized(wifiLock) {
             wifi?.release()
             boundSsid = null
+        }
+        if (carEnded) {
+            // Bluetooth stays up during a session, and an old link left open would keep the
+            // client from dialling the car again.
+            btServer?.detachCurrentSession()
+            btClient?.detachCurrentSession()
         }
         if (!cancelled) phase(Phase.ENDED, "${car.name} ended CarPlay")
     }
