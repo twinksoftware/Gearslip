@@ -115,9 +115,9 @@ android {
             // English (XA) and Arabic (XB) under the phone's languages: stretched, accented and
             // right-to-left text, which shows what's still hardcoded and what doesn't fit.
             isPseudoLocalesEnabled = true
-            // Shrunk with R8 like a release, so a debug install behaves like what ships (a keep
-            // rule missing for release shows up here first). -PnoR8 skips it for a quicker build.
-            if (!project.hasProperty("noR8")) {
+            // No R8, so builds are quick. -PR8 shrinks it like a release, which is how to catch a
+            // missing keep rule before one ships.
+            if (project.hasProperty("R8")) {
                 isMinifyEnabled = true
                 isShrinkResources = true
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
