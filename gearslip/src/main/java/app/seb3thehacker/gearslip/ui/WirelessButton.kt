@@ -59,7 +59,7 @@ private val WIRELESS_PERMISSIONS = buildList {
  * it over Bluetooth and Wi-Fi.
  */
 @Composable
-internal fun WirelessButton() {
+internal fun WirelessButton(request: Int = 0, showButton: Boolean = true) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf<List<BluetoothDevice>?>(null) }
     var denied by remember { mutableStateOf(false) }
@@ -74,18 +74,22 @@ internal fun WirelessButton() {
         if (granted()) devices = WirelessLink.pairedDevices(context) else denied = true
     }
 
-    Button(
-        onClick = {
-            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            if (!app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context)) {
-                needCert = true
-            } else if (!wifiManager.isWifiEnabled) {
-                showWifiDialog = true
-            } else {
-                denied = false
-                if (granted()) devices = WirelessLink.pairedDevices(context) else ask.launch(WIRELESS_PERMISSIONS)
-            }
-        },
+    val connect = {
+        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        if (!app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context)) {
+            needCert = true
+        } else if (!wifiManager.isWifiEnabled) {
+            showWifiDialog = true
+        } else {
+            denied = false
+            if (granted()) devices = WirelessLink.pairedDevices(context) else ask.launch(WIRELESS_PERMISSIONS)
+        }
+        Unit
+    }
+    // Home's one Connect button asks for this link by counting up [request].
+    androidx.compose.runtime.LaunchedEffect(request) { if (request > 0) connect() }
+    if (showButton) Button(
+        onClick = connect,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
     ) {
         Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))

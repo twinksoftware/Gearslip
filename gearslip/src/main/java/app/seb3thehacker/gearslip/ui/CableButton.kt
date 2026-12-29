@@ -33,20 +33,23 @@ import app.seb3thehacker.gearslip.R
  * wireless came up first or the car's first try was dismissed. Hidden with the cable switched off.
  */
 @Composable
-internal fun CableButton() {
+internal fun CableButton(request: Int = 0, showButton: Boolean = true) {
     val context = LocalContext.current
     if (!remember { AppSettings.cableEnabled(context) }) return
     var nothingPlugged by remember { mutableStateOf(false) }
     var needCert by remember { mutableStateOf(false) }
     if (needCert) NeedCertDialog({ needCert = false })
-    FilledTonalButton(
-        onClick = {
-            when {
-                !app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context) -> needCert = true
-                CableLink.attached(context) == null -> nothingPlugged = true
-                else -> CableLink.connect?.invoke()
-            }
-        },
+    val connect = {
+        when {
+            !app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context) -> needCert = true
+            CableLink.attached(context) == null -> nothingPlugged = true
+            else -> CableLink.connect?.invoke()
+        }
+        Unit
+    }
+    androidx.compose.runtime.LaunchedEffect(request) { if (request > 0) connect() }
+    if (showButton) FilledTonalButton(
+        onClick = connect,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
     ) {
         Icon(ImageVector.vectorResource(R.drawable.cable_24), contentDescription = null, modifier = Modifier.size(24.dp))

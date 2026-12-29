@@ -1094,7 +1094,14 @@
 
     <!-- Connection status on Home -->
     <string name="status_idle">Not connected</string>
-    <string name="status_idle_detail">Plug into the car\'s USB port, or connect wirelessly. Gearslip opens by itself when the car answers.</string>
+    <string name="status_not_working">Not working?</string>
+    <string name="status_tips">Use a cable that carries data, not only power. Unplug it, wait a few seconds, and plug it in again.</string>
+    <string name="connect">Connect</string>
+    <string name="connect_link_label">Connect by: %1$s</string>
+    <string name="connect_link_auto">Automatic</string>
+    <string name="connect_link_cable">Cable</string>
+    <string name="connect_link_wireless">Wireless</string>
+    <string name="status_idle_detail">Plug into the car, or tap Connect.</string>
     <string name="status_off">Gearslip is off</string>
     <string name="status_off_detail">Gearslip won\'t answer a car until you turn it back on.</string>
     <string name="status_turn_on">Turn on</string>
