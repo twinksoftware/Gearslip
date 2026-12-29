@@ -15,7 +15,7 @@ keystore.properties
 .cxx/
 
 # Testing
-/cloned-repos
+cloned-repos/
 docs-internal/
 
 # Internal
