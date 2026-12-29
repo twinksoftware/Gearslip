@@ -352,6 +352,9 @@ class AdapterIapLink(
                 when (id) {
                     START_NOW_PLAYING_UPDATES -> feed.subscribe(frame.body, nowPlaying, nowMillis())
                     STOP_NOW_PLAYING_UPDATES -> feed.unsubscribe()
+                    START_MEDIA_LIBRARY_INFORMATION -> sendEmptyLibraryLocked()
+                    START_MEDIA_LIBRARY_UPDATES -> finishLibraryLocked(frame.body)
+                    STOP_MEDIA_LIBRARY_INFORMATION, STOP_MEDIA_LIBRARY_UPDATES -> Unit
                     Iap2MessageIds.START_HID -> keys.onStart(frame.body)
                     Iap2MessageIds.ACCESSORY_HID_REPORT -> keys.onReport(frame.body, nowMillis())
                     Iap2MessageIds.STOP_HID -> keys.reset()
@@ -389,6 +392,30 @@ class AdapterIapLink(
             // 0x4E0E goes unacknowledged on some cars, as on Bluetooth.
             if (id in carReceives) sendCsmLocked(id, body, awaitAck = id != TRANSPORT_IDENTIFIERS)
         }
+    }
+
+    /**
+     * 0x4C00: the car asks which music libraries the phone holds. Unanswered, a 2023 Bolt's media
+     * screen says "indexing media" for good. The phone offers one, with nothing in it: the music
+     * is in its apps.
+     */
+    private fun sendEmptyLibraryLocked() {
+        if (MEDIA_LIBRARY_INFORMATION !in carReceives) return
+        sendCsmLocked(
+            MEDIA_LIBRARY_INFORMATION,
+            Iap2Csm.group(0, Iap2Csm.string(0, deviceName), Iap2Csm.string(1, LIBRARY_ID), Iap2Csm.u8(2, 0)),
+        )
+    }
+
+    /** 0x4C03: the car wants that library's songs. There are none, and the list is complete. */
+    private fun finishLibraryLocked(request: ByteArray) {
+        // The field numbers come from memory of the protocol, so the log keeps what the car asked.
+        log("ADAPTER-IAP: media library: the car asks for ${request.take(96).joinToString("") { "%02x".format(it) }}")
+        if (MEDIA_LIBRARY_UPDATE !in carReceives) return
+        sendCsmLocked(
+            MEDIA_LIBRARY_UPDATE,
+            Iap2Csm.string(0, LIBRARY_ID) + Iap2Csm.string(1, "1") + Iap2Csm.u8(7, 100),
+        )
     }
 
     private fun logUnhandled(frame: Iap2Csm.Frame) {
@@ -437,6 +464,13 @@ class AdapterIapLink(
         const val START_NOW_PLAYING_UPDATES = 0x5000
         const val NOW_PLAYING_UPDATE = 0x5001
         const val STOP_NOW_PLAYING_UPDATES = 0x5002
+        const val START_MEDIA_LIBRARY_INFORMATION = 0x4C00
+        const val MEDIA_LIBRARY_INFORMATION = 0x4C01
+        const val STOP_MEDIA_LIBRARY_INFORMATION = 0x4C02
+        const val START_MEDIA_LIBRARY_UPDATES = 0x4C03
+        const val MEDIA_LIBRARY_UPDATE = 0x4C04
+        const val STOP_MEDIA_LIBRARY_UPDATES = 0x4C05
+        private const val LIBRARY_ID = "gearslip"
         const val START_CALL_STATE_UPDATES = 0x4154
         const val CALL_STATE_UPDATE = 0x4155
         const val START_COMMUNICATIONS_UPDATES = 0x4157

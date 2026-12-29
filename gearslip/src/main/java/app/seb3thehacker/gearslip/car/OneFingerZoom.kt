@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.host.CarAppConnection
 import kotlin.math.pow
 
@@ -37,7 +38,7 @@ internal fun Modifier.oneFingerZoom(
         while (true) {
             // A drag is the other detectors' to handle.
             val tap = awaitTap(down) ?: return@awaitEachGesture
-            val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+            val second = withTimeoutOrNull(SECOND_TAP_MS) {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             }
             if (second == null) {
@@ -49,6 +50,7 @@ internal fun Modifier.oneFingerZoom(
                 break
             }
             // Too far off to be a double tap: two taps of their own.
+            log.i("second tap ${(second.position - tap).getDistance().toInt()} px away - not a double tap")
             connection.surfaceClick(tap.x, tap.y)
             down = second
         }
@@ -70,17 +72,18 @@ internal fun Modifier.oneFingerZoom(
             }
             if (!change.pressed) break
         }
+        log.i(if (dragging) "zoomed by dragging" else "zoomed by double tap")
         if (!dragging) connection.surfaceScale(focus.x, focus.y, DOUBLE_TAP_ZOOM)
     }
 }
 
-/** Where the finger lifted, or null once it has moved far enough to be a drag. */
+/** Where the finger came down, or null once it has moved far enough to be a drag. */
 private suspend fun AwaitPointerEventScope.awaitTap(down: PointerInputChange): Offset? {
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
-        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return null
-        if (!change.pressed) return change.position
+        if ((change.position - down.position).getDistance() > TAP_SLOP.toPx()) return null
+        if (!change.pressed) return down.position
     }
 }
 
@@ -91,4 +94,15 @@ private const val DOUBLE_TAP_ZOOM = 2f
 private const val DRAG_PER_DOUBLING = 0.25f
 
 /** A second tap farther than this from the first is a tap somewhere else. */
-private val SAME_SPOT = 64.dp
+private val SAME_SPOT = 96.dp
+
+/**
+ * How far a finger may slide and still tap. A car's screen is an arm's length away, so taps on it
+ * slide more than the 8 dp Android allows on a phone.
+ */
+private val TAP_SLOP = 20.dp
+
+/** How long to wait for the second tap. Android's 300 ms is tight at arm's length. */
+private const val SECOND_TAP_MS = 400L
+
+private val log = GearslipLog.tagged("zoom")

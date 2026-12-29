@@ -196,6 +196,27 @@ class AdapterIapLinkTest {
         assertEquals(setOf(0), update.fields(1)!!.keys)
     }
 
+    @Test
+    fun theCarGetsAnEmptyLibraryThatIsComplete() {
+        val car = Car(wirelessAdapter = false)
+        val offered = car.send(0x4C00, ByteArray(0)).single()
+        assertEquals(0x4C01, offered.messageId)
+        val library = Iap2Csm.parseParams(Iap2Csm.parseParams(offered.body).single().value).associate { it.id to it.value }
+        assertEquals("Lee Know's phone", library.getValue(0).text())
+
+        val update = car.send(0x4C03, Iap2Csm.param(0, library.getValue(1))).single()
+        assertEquals(0x4C04, update.messageId)
+        val fields = Iap2Csm.parseParams(update.body).associate { it.id to it.value }
+        assertEquals(library.getValue(1).text(), fields.getValue(0).text())
+        assertEquals(100L, fields.getValue(7).number())
+    }
+
+    @Test
+    fun aCarThatTakesNoLibraryGetsNone() {
+        val car = Car(wirelessAdapter = false, receives = intArrayOf(0x4E0A))
+        assertTrue(car.send(0x4C00, ByteArray(0)).isEmpty())
+    }
+
     /** The log holds the first 48 bytes of the Bolt's 0x6800; the last 7 are the usual end, padding to a byte. */
     private val boltButtons =
         (
