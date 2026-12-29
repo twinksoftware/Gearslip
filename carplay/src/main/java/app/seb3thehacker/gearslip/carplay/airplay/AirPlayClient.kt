@@ -491,10 +491,12 @@ class AirPlayClient(
         deviceUuidHex: String,
         mode: Int = 0,
     ): Boolean {
-        if (AdapterMode.active) {
+        if (adapterStyleReceiver) {
             // Apple's 320.17 receiver reads requests only on the control channel; the reference
-            // sender never sends this and the smartBox's touch works without it.
-            log("AIRPLAY: adapter mode - skipping hidSetInputMode uuid=$deviceUuidHex (event channel)")
+            // sender never sends this and the smartBox's touch works without it. On the event
+            // channel the car is the one asking and we only answer: a 2023 Bolt that got these
+            // requests there never sent a single command, touches included (2026-12-28).
+            log("AIRPLAY: 320.17 receiver - skipping hidSetInputMode uuid=$deviceUuidHex (event channel)")
             return false
         }
         val sent =
@@ -2411,6 +2413,10 @@ class AirPlayClient(
                 val accumulator = RtspAccumulator()
                 var pending = ByteArray(0)
                 val buffer = ByteArray(8192)
+                // What came in, so a silent channel can be told from one we fail to read.
+                var bytesIn = 0L
+                var replies = 0
+                var requests = 0
                 try {
                     while (true) {
                         val count =
@@ -2425,6 +2431,8 @@ class AirPlayClient(
                             log("EVENT: channel closed (EOF)")
                             break
                         }
+                        if (bytesIn == 0L) log("EVENT: first bytes from the car (${count}B)")
+                        bytesIn += count
                         pending += buffer.copyOf(count)
                         val plain =
                             if (cipher == null) {
@@ -2441,12 +2449,16 @@ class AirPlayClient(
                             val firstLine = message.firstLine
                             // (a) 状态行（"RTSP/1.0 200 OK" 等）= 车机对**我们命令**的应答：
                             //     静默跳过——不回、不记录（回应答会触发乒乓回声，见 respondEventRequest）
-                            if (firstLine.startsWith("RTSP/") || firstLine.startsWith("HTTP/")) continue
+                            if (firstLine.startsWith("RTSP/") || firstLine.startsWith("HTTP/")) {
+                                if (++replies <= 5) log("EVENT: car answered [$firstLine]")
+                                continue
+                            }
                             // (b) 请求判定：方法 token + "/"-开头路径。畸形行（如 "OK 200 OK"：
                             //     第 2 token 是数字）判为非请求 → 静默丢弃，不回不记
                             val tokens = firstLine.split(" ")
                             val isRequest = tokens.size >= 2 && tokens[1].startsWith("/")
                             if (!isRequest) continue
+                            if (++requests == 1) log("EVENT: first car request [$firstLine] body=${message.body.size}B")
                             // 车机请求：立即回 200（echo 请求 CSeq）；/command 走分发，其余节流留痕
                             val cseq = CSEQ_REGEX.find(message.head)?.groupValues?.get(1)
                             respondEventRequest(cseq)
@@ -2502,9 +2514,11 @@ class AirPlayClient(
                             }
                         }
                     }
-                } catch (error: IOException) {
-                    log("EVENT: read ended - ${error.message}")
+                } catch (error: Exception) {
+                    // Not only IOException: a frame that doesn't decrypt throws a security exception.
+                    log("EVENT: read ended - ${error.javaClass.simpleName}: ${error.message}")
                 }
+                log("EVENT: $bytesIn bytes in, $requests requests, $replies replies, ${pending.size}B unread")
             }, "event-reader").apply {
                 isDaemon = true
                 start()

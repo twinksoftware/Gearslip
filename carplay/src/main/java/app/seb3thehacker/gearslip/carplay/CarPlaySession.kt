@@ -472,7 +472,8 @@ class CarPlaySession(
         airplay.connectEventChannel(sessionKey, info) { command -> onCarCommand(airplay, info, command) }
         // The car turns down a screen stream for resources nobody claimed.
         airplay.assertModes()
-        // Without this the car never sends touch reports.
+        // Audi needs this before it sends touch reports; 320.17 receivers must not get it, and the
+        // client leaves it out for them.
         info.hidDeviceUuids.forEach { airplay.sendHidSetInputMode(it, mode = 0) }
 
         val screen = airplay.runScreenStream(sessionKey, info.displayUuid)
