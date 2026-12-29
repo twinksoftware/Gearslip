@@ -100,6 +100,15 @@ object TouchReports {
     }
 
     /**
+     * Whether the car's touch screen reports only one finger, going by the descriptors of its HID
+     * devices. False when none of them is a touch screen, since nothing is known then.
+     */
+    fun reportsOneFinger(descriptors: Collection<ByteArray>): Boolean {
+        val formats = descriptors.mapNotNull(::formatFromDescriptor)
+        return formats.isNotEmpty() && formats.all { it == Format.SINGLE_ABSOLUTE }
+    }
+
+    /**
      * 解析触摸报文。
      * @param format 描述符判定的格式；null 时按报文长度回退（5B=单指，≥12B=多槽）
      */

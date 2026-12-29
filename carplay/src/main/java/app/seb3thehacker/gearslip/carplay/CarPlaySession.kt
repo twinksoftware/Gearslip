@@ -65,6 +65,9 @@ class CarPlaySession(
             frameRate: Int,
         )
 
+        /** The car's touch screen reports only one finger, so it can never send a pinch. */
+        fun onOneFingerScreen(oneFinger: Boolean) {}
+
         /** Android MotionEvent action values, coordinates in screen pixels; see [TouchTracker]. */
         fun onTouch(
             action: Int,
@@ -539,6 +542,7 @@ class CarPlaySession(
         airplay.record()
         val started =
             sender.start { surface ->
+                listener.onOneFingerScreen(TouchReports.reportsOneFinger(info.hidDescriptors.values))
                 listener.onScreen(surface, width, height, fps)
             }
         if (started) {

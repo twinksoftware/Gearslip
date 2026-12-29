@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.car
 
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
+import app.seb3thehacker.gearslip.applecar.AppleCarLink
 import app.seb3thehacker.gearslip.car.theme.*
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -195,10 +196,14 @@ private fun SurfaceHost(
     onSize: (Pair<Int, Int>) -> Unit,
     modifier: Modifier,
 ) {
+    // Set while a double tap zooms, so lifting the finger doesn't also fling the map.
+    val zoom = remember { OneFingerZoomState() }
     AndroidView(
         modifier = modifier
+            .oneFingerZoom(connection, zoom) { AppleCarLink.oneFingerScreen }
             .pointerInput(connection) {
-                detectTapGestures { connection.surfaceClick(it.x, it.y) }
+                // A one-finger screen's taps come from oneFingerZoom, which waits for a second.
+                detectTapGestures { if (!AppleCarLink.oneFingerScreen) connection.surfaceClick(it.x, it.y) }
             }
             .pointerInput(connection) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
@@ -224,7 +229,7 @@ private fun SurfaceHost(
                         tracker.addPosition(change.uptimeMillis, change.position)
                         if (!change.pressed) {
                             val v = tracker.calculateVelocity()
-                            if (!pinched && hypot(v.x, v.y) >= FLING_MIN_PX_S) {
+                            if (!pinched && !zoom.zooming && hypot(v.x, v.y) >= FLING_MIN_PX_S) {
                                 connection.surfaceFling(v.x, v.y)
                             }
                             break

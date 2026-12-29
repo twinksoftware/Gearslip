@@ -46,6 +46,11 @@ object AppleCarLink {
 
     val active: Boolean get() = session != null
 
+    /** A CarPlay screen is up whose touches are one finger at most: see [app.seb3thehacker.gearslip.car.oneFingerZoom]. */
+    @Volatile
+    var oneFingerScreen = false
+        private set
+
     /** Connects to [device], a car paired in Android's Bluetooth settings. */
     fun start(
         context: Context,
@@ -97,6 +102,10 @@ object AppleCarLink {
                     target.onSurfaceReady(surface, width, height, densityFor(width, height), frameRate)
                 }
 
+                override fun onOneFingerScreen(oneFinger: Boolean) {
+                    oneFingerScreen = oneFinger
+                }
+
                 override fun onTouch(
                     action: Int,
                     actionIndex: Int,
@@ -120,6 +129,7 @@ object AppleCarLink {
                 }
 
                 override fun onScreenStopped() {
+                    oneFingerScreen = false
                     projection?.onProjectionStopped()
                 }
 
@@ -177,6 +187,7 @@ object AppleCarLink {
     fun stop(why: String) {
         val current = session ?: return
         session = null
+        oneFingerScreen = false
         log.i("stopping: $why")
         current.stop()
     }
