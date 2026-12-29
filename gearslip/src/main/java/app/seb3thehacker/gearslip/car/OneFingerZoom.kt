@@ -42,6 +42,7 @@ internal fun Modifier.oneFingerZoom(
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             }
             if (second == null) {
+                log.i("one tap, no second within $SECOND_TAP_MS ms")
                 connection.surfaceClick(tap.x, tap.y)
                 return@awaitEachGesture
             }
@@ -82,7 +83,12 @@ private suspend fun AwaitPointerEventScope.awaitTap(down: PointerInputChange): O
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
-        if ((change.position - down.position).getDistance() > TAP_SLOP.toPx()) return null
+        if ((change.position - down.position).getDistance() > TAP_SLOP.toPx()) {
+            // Quick ones may have been meant as taps, and the log is all there is to tell from.
+            val after = change.uptimeMillis - down.uptimeMillis
+            if (after < SECOND_TAP_MS) log.i("touch slid past ${TAP_SLOP.toPx().toInt()} px in $after ms - a drag, not a tap")
+            return null
+        }
         if (!change.pressed) return down.position
     }
 }

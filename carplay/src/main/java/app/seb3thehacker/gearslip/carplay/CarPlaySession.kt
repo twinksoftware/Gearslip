@@ -3,6 +3,7 @@ package app.seb3thehacker.gearslip.carplay
 import android.content.Context
 import android.net.nsd.NsdServiceInfo
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.Surface
 import app.seb3thehacker.gearslip.carplay.airplay.AirPlayClient
 import app.seb3thehacker.gearslip.carplay.airplay.PairVerifyClient
@@ -18,6 +19,7 @@ import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2SenderSession
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
 import app.seb3thehacker.gearslip.carplay.input.ConsumerKeys
+import app.seb3thehacker.gearslip.carplay.input.KnobReports
 import app.seb3thehacker.gearslip.carplay.input.TouchReports
 import app.seb3thehacker.gearslip.carplay.net.AirPlayFeatures
 import app.seb3thehacker.gearslip.carplay.net.CarPlayCtrlAdvertiser
@@ -80,6 +82,18 @@ class CarPlaySession(
         /** A media key from the car (steering wheel or panel), as an Android KeyEvent code. */
         fun onMediaKey(keyCode: Int)
 
+        /** The car's knob turned, in clicks, positive for clockwise. */
+        fun onKnobTurn(steps: Int) {}
+
+        /** The car's knob was pressed, pushed, or its Back button used, as an Android KeyEvent code. */
+        fun onKnobKey(
+            keyCode: Int,
+            down: Boolean,
+        ) {}
+
+        /** The car has taken [SILENT_LIMIT] Bluetooth connections in a row and said nothing on any. */
+        fun onSilentCar() {}
+
         /** The screen stream ended (the car went away or [stop] ran). Stop drawing. */
         fun onScreenStopped()
 
@@ -139,6 +153,8 @@ class CarPlaySession(
 
     // Diagnostics for the first car tests: what the car sends on the event channel.
     private val seenCommandTypes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** The car's HID devices, each with its knob or with nothing. */
+    private val knobs = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<KnobReports>>()
     private val hidReportCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val wifiLock = Any()
 
@@ -216,7 +232,10 @@ class CarPlaySession(
                 onGeneration = onGeneration,
                 targetProvider = target,
                 onCarCalled = { btClient?.yieldToCar() },
-                onSilentCar = { btClient?.restAfterSilence() },
+                onSilentCar = {
+                    btClient?.restAfterSilence()
+                    countSilence()
+                },
             )
         btClient =
             Iap2BluetoothClient(
@@ -226,7 +245,10 @@ class CarPlaySession(
                 onWifiCredentials = ::onWifiCredentials,
                 onEndpointUpdate = { onLateEndpoint(it) },
                 onLinkClosed = ::onLinkClosed,
-                onSilentCar = { btServer?.republish() },
+                onSilentCar = {
+                    btServer?.republish()
+                    countSilence()
+                },
                 knownCarSsid = { boundSsid },
                 onGeneration = onGeneration,
                 targetProvider = target,
@@ -282,6 +304,7 @@ class CarPlaySession(
 
     /** 0x5703: the car's Wi-Fi details. Join now, so the car can find us there and send 0x4301. */
     private fun onWifiCredentials(config: Iap2SenderSession.WifiConfiguration) {
+        silences.set(0)
         if (cancelled) return
         if (isProjecting) {
             log("CARPLAY: repeated Wi-Fi details while projecting - keeping the current network")
@@ -570,6 +593,15 @@ class CarPlaySession(
         }
     }
 
+    private val silences = java.util.concurrent.atomic.AtomicInteger()
+
+    private fun countSilence() {
+        if (silences.incrementAndGet() == SILENT_LIMIT && !cancelled) {
+            log("CARPLAY: the car keeps saying nothing - suggesting to pair again")
+            listener.onSilentCar()
+        }
+    }
+
     @Volatile private var startingOver = false
 
     /** Times in a row the car didn't open its Wi-Fi link. */
@@ -714,6 +746,7 @@ class CarPlaySession(
         // on a network and invite that may be gone.
         ctrl?.resetInviteCount()
         hidReportCounts.clear()
+        knobs.clear()
         seenCommandTypes.clear()
         synchronized(wifiLock) {
             wifi?.release()
@@ -770,6 +803,12 @@ class CarPlaySession(
                     "touch=$format parsed=${TouchReports.parse(report, format)?.joinToString { "${it.slot}:${if (it.down) "down" else "up"}@${it.xPixels},${it.yPixels}" }}",
             )
         }
+        // Before the media keys, since a knob's Back button is on the same HID page as those.
+        val knob = uuid?.let { id -> descriptor?.let { knobs.getOrPut(id) { java.util.Optional.ofNullable(KnobReports.fromDescriptor(it)) } } }
+        if (knob?.isPresent == true) {
+            knob.get().read(report).forEach(::onKnob)
+            return
+        }
         val keys = descriptor?.let(ConsumerKeys::parseDescriptor)
         if (keys != null) {
             val usage = keys.usageFor(report[0].toInt() and 0xFF) ?: return
@@ -780,6 +819,24 @@ class CarPlaySession(
         val format = descriptor?.let(TouchReports::formatFromDescriptor)
         val contacts = TouchReports.parse(report, format) ?: return
         touches.update(contacts) { action, index, points -> listener.onTouch(action, index, points) }
+    }
+
+    private fun onKnob(event: KnobReports.Event) {
+        when (event) {
+            is KnobReports.Event.Turn -> listener.onKnobTurn(event.steps)
+            is KnobReports.Event.Key ->
+                listener.onKnobKey(
+                    when (event.button) {
+                        KnobReports.Button.PRESS -> KeyEvent.KEYCODE_DPAD_CENTER
+                        KnobReports.Button.BACK -> KeyEvent.KEYCODE_BACK
+                        KnobReports.Button.UP -> KeyEvent.KEYCODE_DPAD_UP
+                        KnobReports.Button.DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                        KnobReports.Button.LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+                        KnobReports.Button.RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+                    },
+                    event.down,
+                )
+        }
     }
 
     // --- Helpers brought over from CarDeck's SessionController -------------------------------
@@ -957,6 +1014,9 @@ class CarPlaySession(
 
         /** Sound that lasts this long counts as working on this car. */
         const val AUDIO_PROVEN_MS = 20_000L
+
+        /** Silent connections in a row before suggesting to pair again. */
+        const val SILENT_LIMIT = 2
 
         const val HID_LOG_FIRST = 6
         const val HID_LOG_EVERY = 200

@@ -23,7 +23,8 @@ object SessionStatus {
         val route: Route? = null,
     )
 
-    enum class Link { CABLE, WIRELESS }
+    /** [CARPLAY_SILENT]: the car takes the Bluetooth connection but says nothing. Pairing again helps. */
+    enum class Link { CABLE, WIRELESS, CARPLAY_SILENT }
 
     /** How the phone reaches the car, shown on the status card. */
     enum class Route { ANDROID_AUTO_USB, ANDROID_AUTO_WIFI, CARPLAY_WIFI }

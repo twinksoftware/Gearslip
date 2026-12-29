@@ -467,6 +467,7 @@ private fun PairingLine(tick: Int) {
     val ours = status.route == SessionStatus.Route.CARPLAY_WIFI
     val (line, color) = when {
         !bluetooth -> R.string.apple_setup_bt_off to MaterialTheme.colorScheme.error
+        ours && status.stuckOn == SessionStatus.Link.CARPLAY_SILENT -> R.string.status_stuck_carplay to MaterialTheme.colorScheme.error
         ours && status.phase == SessionStatus.Phase.CONNECTING -> R.string.apple_setup_connecting to MaterialTheme.colorScheme.primary
         ours && status.phase == SessionStatus.Phase.FAILED -> R.string.apple_setup_failed to MaterialTheme.colorScheme.error
         else -> R.string.apple_setup_waiting to MaterialTheme.colorScheme.outline

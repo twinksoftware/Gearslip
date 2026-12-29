@@ -20,6 +20,7 @@ import app.seb3thehacker.gearslip.carplay.CarPlaySession
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.CarCallListener
+import app.seb3thehacker.gearslip.carplay.bt.PairingWatcher
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
 import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
@@ -43,6 +44,10 @@ object AppleCarLink {
 
     @Volatile
     private var session: CarPlaySession? = null
+
+    /** The address [session] connects to. Never log it. */
+    @Volatile
+    private var target: String? = null
 
     /** Draws the car screen and takes its touches; set by GearslipActivity while it exists. */
     @Volatile
@@ -91,6 +96,7 @@ object AppleCarLink {
     }
 
     private var listener: CarCallListener? = null
+    private var pairings: PairingWatcher? = null
 
     @Volatile
     private var waiting: WaitingCall? = null
@@ -109,13 +115,19 @@ object AppleCarLink {
     @Synchronized
     fun listenForCar(context: Context) {
         val app = context.applicationContext
-        if (active || !CarSettings.carPlay || !AppSettings.gearslipEnabled(app)) {
+        val wanted = CarSettings.carPlay && AppSettings.gearslipEnabled(app)
+        if (wanted) {
+            (pairings ?: PairingWatcher(app, { log.i(it) }) { onPaired(app, it) }.also { pairings = it }).open()
+        } else {
+            pairings?.close()
+        }
+        if (active || !wanted) {
             listener?.close()
             listener = null
             if (!active) waiting?.close()
             return
         }
-        val current = listener ?: CarCallListener(app, { log.i(it) }, { onPaired(app, it) }) { onCall(app, it) }.also { listener = it }
+        val current = listener ?: CarCallListener(app, { log.i(it) }) { onCall(app, it) }.also { listener = it }
         current.open()
     }
 
@@ -146,7 +158,12 @@ object AppleCarLink {
         app: Context,
         address: String,
     ) {
-        if (active) return
+        // The driver may have picked another device first, before the car was paired.
+        val current = session
+        if (current != null) {
+            if (current.isProjecting || target.equals(address, ignoreCase = true)) return
+            stop("the car just paired takes over")
+        }
         // Pairing again is the driver asking for the car, whatever they disconnected before.
         quiet = false
         if (AppSettings.wirelessAutoConnect(app)) {
@@ -259,6 +276,17 @@ object AppleCarLink {
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
                 }
 
+                override fun onKnobTurn(steps: Int) = CarKeys.onRotate(steps)
+
+                override fun onKnobKey(
+                    keyCode: Int,
+                    down: Boolean,
+                ) {
+                    CarKeys.onKey(keyCode, down, longPress = false)
+                }
+
+                override fun onSilentCar() = SessionStatus.stillConnecting(SessionStatus.Link.CARPLAY_SILENT)
+
                 override fun onScreenStopped() {
                     oneFingerScreen = false
                     projection?.onProjectionStopped()
@@ -280,6 +308,7 @@ object AppleCarLink {
         val call =
             synchronized(this) {
                 session = created
+                target = device.address
                 quiet = false
                 // The session publishes the phone's service itself.
                 this.listener?.close()

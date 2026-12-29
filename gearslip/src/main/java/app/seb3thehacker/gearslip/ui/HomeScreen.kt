@@ -478,6 +478,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                     SessionStatus.Phase.CONNECTING -> when (status.stuckOn) {
                         SessionStatus.Link.CABLE -> stringResource(R.string.status_stuck_cable)
                         SessionStatus.Link.WIRELESS -> stringResource(R.string.status_stuck_wireless)
+                        SessionStatus.Link.CARPLAY_SILENT -> stringResource(R.string.status_stuck_carplay)
                         null -> status.detail
                     }
                     else -> status.detail
@@ -510,8 +511,16 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
+        if (status.stuckOn == SessionStatus.Link.CARPLAY_SILENT && !off) {
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.apple_setup_pair_open), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        }
         // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
-        if (status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) {
+        // CarPlay uses none.
+        if ((status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) && status.route != SessionStatus.Route.CARPLAY_WIFI) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.status_cert_hint), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
