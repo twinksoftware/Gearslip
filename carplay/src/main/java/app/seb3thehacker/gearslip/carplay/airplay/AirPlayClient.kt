@@ -1528,6 +1528,9 @@ class AirPlayClient(
     @Volatile
     private var boxIapSeen = false
 
+    /** The car has started its iAP2 link over Wi-Fi in this session. */
+    val carOpenedWifiLink: Boolean get() = boxIapSeen
+
     @Volatile
     private var disableBluetoothSent = false
 
@@ -1687,6 +1690,12 @@ class AirPlayClient(
             log("AIRPLAY: disableBluetooth failed - ${error.message}")
             false
         }
+    }
+
+    /** Sends `disableBluetooth` once more, to a car that accepted it and didn't move its link to Wi-Fi. */
+    fun askForWifiLinkAgain() {
+        disableBluetoothSent = false
+        sendDisableBluetooth()
     }
 
     /** Box `requestUI`: take the screen again, then let the host re-prime the video. Coalesces bursts. */

@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.Surface
 import app.seb3thehacker.gearslip.carplay.airplay.AirPlayClient
 import app.seb3thehacker.gearslip.carplay.airplay.PairVerifyClient
+import app.seb3thehacker.gearslip.carplay.airplay.TunnelWatch
 import app.seb3thehacker.gearslip.carplay.audio.AudioProfileMemory
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.AdapterMode
@@ -553,7 +554,9 @@ class CarPlaySession(
                 listener.onScreen(surface, width, height, fps)
             }
         if (started) {
+            startingOver = false
             phase(Phase.PROJECTING, "Showing on ${car.name}")
+            if (airplay.adapterStyleReceiver && !AdapterMode.active) watchWifiLink(airplay)
             val key = sessionKey
             if (key == null) {
                 log("CARPLAY: plain session has no stream key - no sound over CarPlay, Bluetooth audio stays on")
@@ -564,6 +567,57 @@ class CarPlaySession(
             video = null
             phase(Phase.FAILED, "The video encoder didn't start")
         }
+    }
+
+    @Volatile private var startingOver = false
+
+    /** Times in a row the car didn't open its Wi-Fi link. */
+    @Volatile private var startOvers = 0
+
+    private fun watchWifiLink(airplay: AirPlayClient) {
+        val identity = airplay.receiverIdentity()
+        Bg.run("carplay-link-watch") {
+            TunnelWatch(
+                opened = { airplay.carOpenedWifiLink },
+                current = { !cancelled && client === airplay && isProjecting },
+                askAgain = {
+                    log("CARPLAY: the car hasn't moved its link to Wi-Fi - asking again")
+                    airplay.askForWifiLinkAgain()
+                },
+                startOver = {
+                    when {
+                        !TunnelWatch.carOpensIt(context, identity) ->
+                            log("CARPLAY: still no link over Wi-Fi - this car has never opened one, so leaving it")
+                        startOvers >= TunnelWatch.MAX_START_OVERS ->
+                            log("CARPLAY: still no link over Wi-Fi after $startOvers new starts - leaving it to the car")
+                        else -> {
+                            startOvers++
+                            startOver()
+                        }
+                    }
+                },
+            ).run()
+            if (airplay.carOpenedWifiLink) {
+                startOvers = 0
+                TunnelWatch.rememberCarOpensIt(context, identity)
+            }
+        }
+    }
+
+    /** Ends the stream and the car's links, and lets Bluetooth connect again from the beginning. */
+    private fun startOver() {
+        log("CARPLAY: no link over Wi-Fi, and the car would end this session - starting over ($startOvers)")
+        startingOver = true
+        phase(Phase.BLUETOOTH, "Connecting to ${car.name} again")
+        retireStream()
+        BtSessionGate.sessionActive = false
+        ctrl?.resetInviteCount()
+        synchronized(wifiLock) {
+            wifi?.release()
+            boundSsid = null
+        }
+        btServer?.detachCurrentSession()
+        btClient?.detachCurrentSession()
     }
 
     // --- Sound --------------------------------------------------------------------------------
@@ -673,7 +727,7 @@ class CarPlaySession(
             btServer?.detachCurrentSession()
             btClient?.detachCurrentSession()
         }
-        if (!cancelled) phase(Phase.ENDED, "${car.name} ended CarPlay")
+        if (!cancelled && !startingOver) phase(Phase.ENDED, "${car.name} ended CarPlay")
     }
 
     /** Commands the car sends on the event channel. */

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.applecar.AppleCarLink
 import app.seb3thehacker.gearslip.car.CarBluetooth
+import app.seb3thehacker.gearslip.wireless.WirelessAuto
 import app.seb3thehacker.gearslip.wireless.WirelessLink
 
 /** Bluetooth to reach the car, nearby Wi-Fi to join its network, local network to talk to it. */
@@ -160,6 +161,8 @@ internal fun AppleCarButton(main: Boolean = false) {
                                     .clickable {
                                         devices = null
                                         AppleCarLink.start(context, device, name)
+                                        // Asks each time until the driver allows it; silent once they have.
+                                        WirelessAuto.askAgain(context, device)
                                     }.padding(vertical = 14.dp),
                         )
                     }
