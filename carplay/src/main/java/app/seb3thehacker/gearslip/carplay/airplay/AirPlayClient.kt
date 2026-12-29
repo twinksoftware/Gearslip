@@ -1573,6 +1573,8 @@ class AirPlayClient(
                     post = ::postControlIap,
                     bluetoothId = { setupDeviceId().uppercase() },
                     transportId = { iapTransportId ?: AdapterTransportId.get(context) },
+                    deviceName = android.os.Build.MODEL ?: "iPhone",
+                    wirelessAdapter = AdapterMode.active,
                     alive = { owner != null && !owner.isClosed && socket === owner },
                 ).also { link ->
                     link.onReady = { onAdapterTunnelReady(epoch) }

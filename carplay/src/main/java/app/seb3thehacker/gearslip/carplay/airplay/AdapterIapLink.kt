@@ -35,6 +35,9 @@ class AdapterIapLink(
     private val alive: () -> Boolean,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
     private val language: String = Locale.getDefault().language.ifBlank { "en" },
+    private val deviceName: String = "iPhone",
+    /** A Carlinkit-style box. A car with the same receiver gets [introducePhoneLocked] instead of the box's order. */
+    private val wirelessAdapter: Boolean = true,
 ) {
     /** Inner control session is up (authenticated, 0xAA05 burst sent). Fires once. */
     var onReady: (() -> Unit)? = null
@@ -74,6 +77,10 @@ class AdapterIapLink(
     private var readyNotified = false
     private var unhandledLogged = 0
     private var eaLogged = 0
+    private var framesLogged = 0
+
+    /** Messages the car said it takes on this link. */
+    private var carReceives = emptySet<Int>()
 
     init {
         Thread(
@@ -122,6 +129,12 @@ class AdapterIapLink(
                 )
             }
             val frames = scanLinkFrames(bytes)
+            // Headers only: payloads can hold the car's Wi-Fi password.
+            for (frame in frames) {
+                if (framesLogged++ < 40) {
+                    log("ADAPTER-IAP: link rx ctl=0x${frame.control.toString(16)} seq=${frame.sequence} ack=${frame.acknowledged} len=${frame.length}")
+                }
+            }
             if (frames.isNotEmpty()) detecting = false
             frames.lastOrNull { it.control and SYN != 0 && it.control and ACK == 0 }?.let { onPeerSynLocked(it.sequence) }
             if (frames.any { it.length > Iap2LinkEngine.HEADER_BYTES && it.control and SYN == 0 }) peerSentData = true
@@ -248,6 +261,7 @@ class AdapterIapLink(
                     "ADAPTER-IAP: box identity name=${params[0]?.value?.decodeToString()?.trimEnd('\u0000')} " +
                         "model=${params[1]?.value?.decodeToString()?.trimEnd('\u0000')}",
                 )
+                carReceives = params[7]?.value?.let(::ids).orEmpty().toSet()
                 log("ADAPTER-IAP: box sends [${idList(params[6]?.value)}], receives [${idList(params[7]?.value)}]")
                 sendCsmLocked(IDENTIFICATION_ACCEPTED)
                 sendCsmLocked(REQUEST_CERTIFICATE)
@@ -268,11 +282,15 @@ class AdapterIapLink(
 
             id == CHALLENGE_RESPONSE && stage == Stage.CHALLENGE -> {
                 sendCsmLocked(AUTHENTICATION_SUCCEEDED)
-                // A real iPhone bursts its state right after authenticating; the box's Wi-Fi
-                // identification lists 0x4E0A/0x4E0B/0x5702 among the messages it receives.
-                sendCsmLocked(DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, language))
-                sendCsmLocked(DEVICE_TIME_UPDATE, Iap2Csm.param(0, i64(System.currentTimeMillis() / 1000L)))
-                sendCsmLocked(REQUEST_WIFI_CONFIGURATION)
+                if (wirelessAdapter) {
+                    // A real iPhone bursts its state right after authenticating; the box's Wi-Fi
+                    // identification lists 0x4E0A/0x4E0B/0x5702 among the messages it receives.
+                    sendCsmLocked(DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, language))
+                    sendCsmLocked(DEVICE_TIME_UPDATE, Iap2Csm.param(0, i64(System.currentTimeMillis() / 1000L)))
+                    sendCsmLocked(REQUEST_WIFI_CONFIGURATION)
+                } else {
+                    introducePhoneLocked()
+                }
                 stage = Stage.NETWORK
                 if (!readyNotified) {
                     readyNotified = true
@@ -320,6 +338,33 @@ class AdapterIapLink(
         }
     }
 
+    /**
+     * Tells a car who is on this link, as the Bluetooth session does, in whatever messages the car
+     * takes. A 2023 Bolt never answered the box's order (language, half a clock, 0x5702) and ended
+     * CarPlay 20 s after opening the link, three times (2026-12-28). No 0x5702 here: the phone is
+     * already on the car's Wi-Fi.
+     */
+    private fun introducePhoneLocked() {
+        val address = bluetoothId()
+        val now = System.currentTimeMillis()
+        val zoneMinutes = java.util.TimeZone.getDefault().getOffset(now) / 60_000
+        val uuid = java.util.UUID.nameUUIDFromBytes(address.toByteArray()).toString().uppercase(Locale.ROOT)
+        val messages =
+            listOf(
+                WIRELESS_CARPLAY_UPDATE to Iap2Csm.u8(0, 1),
+                DEVICE_LANGUAGE_UPDATE to Iap2Csm.string(0, language),
+                Iap2MessageIds.DEVICE_INFORMATION_UPDATE to Iap2Csm.string(0, deviceName),
+                DEVICE_TIME_UPDATE to
+                    Iap2Csm.param(0, i64(now / 1000L)) + Iap2Csm.u16(1, zoneMinutes and 0xFFFF) + Iap2Csm.u8(2, 0),
+                Iap2MessageIds.DEVICE_UUID_UPDATE to Iap2Csm.string(0, uuid),
+                TRANSPORT_IDENTIFIERS to Iap2Csm.string(0, address) + Iap2Csm.string(1, transportId()),
+            )
+        for ((id, body) in messages) {
+            // 0x4E0E goes unacknowledged on some cars, as on Bluetooth.
+            if (id in carReceives) sendCsmLocked(id, body, awaitAck = id != TRANSPORT_IDENTIFIERS)
+        }
+    }
+
     private fun logUnhandled(frame: Iap2Csm.Frame) {
         if (unhandledLogged++ < 20) {
             log(
@@ -332,6 +377,7 @@ class AdapterIapLink(
     private class LinkFrame(
         val control: Int,
         val sequence: Int,
+        val acknowledged: Int,
         val length: Int,
     )
 
@@ -370,8 +416,10 @@ class AdapterIapLink(
         const val COMMUNICATIONS_UPDATE = 0x4158
 
         /** A list of 16-bit message IDs, as identification declares them. */
-        private fun idList(value: ByteArray?): String =
-            value?.toList()?.chunked(2)?.joinToString(" ") { pair -> pair.joinToString("") { "%02x".format(it) } } ?: "none"
+        private fun ids(value: ByteArray): List<Int> =
+            (0 until value.size / 2).map { ((value[it * 2].toInt() and 0xFF) shl 8) or (value[it * 2 + 1].toInt() and 0xFF) }
+
+        private fun idList(value: ByteArray?): String = value?.let(::ids)?.joinToString(" ") { "%04x".format(it) } ?: "none"
 
         private fun isMarker(bytes: ByteArray): Boolean {
             val marker = Iap2LinkEngine.MARKER
@@ -398,7 +446,7 @@ class AdapterIapLink(
                     offset++
                     continue
                 }
-                frames += LinkFrame(bytes[offset + 4].toInt() and 0xFF, bytes[offset + 5].toInt() and 0xFF, length)
+                frames += LinkFrame(bytes[offset + 4].toInt() and 0xFF, bytes[offset + 5].toInt() and 0xFF, bytes[offset + 6].toInt() and 0xFF, length)
                 offset += length
             }
             return frames
