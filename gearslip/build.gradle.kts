@@ -136,11 +136,12 @@ android {
     // (res/resources.properties).
     //
     // Only languages that are mostly translated ship, so the app never comes up half in English.
-    // Danish and Estonian are still early on Weblate; add them here once they're close to done.
+    // Danish, Estonian, Greek, and Hungarian are still early on Weblate; add them here once
+    // they're close to done.
     androidResources {
         generateLocaleConfig = true
         localeFilters += listOf(
-            "en", "ar", "cs", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-rBR", "ro", "ru",
+            "en", "ar", "ca", "cs", "de", "es", "fi", "fr", "it", "ja", "ko", "nl", "pl", "pt-rBR", "ro", "ru",
             "sv", "tr", "uk", "zh-rCN",
         )
     }
