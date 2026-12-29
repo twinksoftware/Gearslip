@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip
 
 import android.os.Build
+import android.os.SystemClock
 import app.seb3thehacker.gearslip.audio.AudioLink
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.audio.CarMic
@@ -28,6 +29,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Drives the phone side of the control-channel handshake far enough to answer one question:
@@ -94,6 +96,10 @@ class GearslipRunner(
     @Volatile private var screenShown = false
     /** The car's screen has been asked for once, so asking again is in order. */
     @Volatile private var focusAsked = false
+    /** When the car's screen was last asked for, by [SystemClock.elapsedRealtime]. */
+    @Volatile private var focusAskedAt = 0L
+    /** A repeat request is waiting its turn (see [askForScreenAgain]). */
+    private val askingAgain = AtomicBoolean(false)
     private var videoSource: VideoSource? = null
 
     /** Between the car UI and the encoder when the car squashes the frame (see [screenShape]). */
@@ -956,10 +962,7 @@ class GearslipRunner(
             send = { id, body -> send(id, body, encrypted = true, channel = bluetooth.serviceId) },
             // A car keeping its screen until it knows the phone may give it up now; ask again.
             answered = {
-                if (running && focusAsked && !videoStarted) {
-                    log.i("the car answered on Bluetooth while keeping its screen - asking for it again")
-                    requestProjectedFocus(withDisplay = true)
-                }
+                if (running && focusAsked && !videoStarted) askForScreenAgain()
             },
         )
     }
@@ -1817,6 +1820,7 @@ class GearslipRunner(
      */
     private fun requestProjectedFocus(withDisplay: Boolean = false) {
         focusAsked = true
+        focusAskedAt = SystemClock.elapsedRealtime()
         // VideoFocusRequestNotification { disp_channel_id = 1; mode = 2; reason = 3 }. Reason 1
         // means "the phone's screen is off", which a 2020 Civic may have taken as a reason to
         // keep its own screen (issue #43); 0 is UNKNOWN.
@@ -1825,6 +1829,29 @@ class GearslipRunner(
             Protobuf.varintField(3, 0L)
         send(MSG_VIDEO_FOCUS_REQUEST, focus, encrypted = true, channel = videoChannelId)
         log.i(if (withDisplay) "-> VideoFocusRequest(display=$videoChannelId, mode=PROJECTED)" else "-> VideoFocusRequest(mode=PROJECTED)")
+    }
+
+    /**
+     * Asks for the screen once more after the car answers on Bluetooth, but only when the last
+     * request has had [FOCUS_ANSWER_MS] to be answered. A 2018 SEAT Ibiza sends two or three
+     * PairingResponses within milliseconds of the first request; a request for each made it take
+     * its screen back and return it just as the video started, which left a black screen with
+     * corrupted pixels (issue #258). Answers that come during the wait share one request.
+     */
+    private fun askForScreenAgain() {
+        if (!askingAgain.compareAndSet(false, true)) return
+        Thread({
+            while (running && !videoStarted) {
+                val wait = focusAskedAt + FOCUS_ANSWER_MS - SystemClock.elapsedRealtime()
+                if (wait <= 0) break
+                Thread.sleep(wait)
+            }
+            askingAgain.set(false)
+            if (running && !videoStarted) {
+                log.i("the car answered on Bluetooth while keeping its screen - asking for it again")
+                requestProjectedFocus(withDisplay = true)
+            }
+        }, "gearslip-focus-again").apply { isDaemon = true }.start()
     }
 
     /**
@@ -2249,6 +2276,8 @@ class GearslipRunner(
         /** A frame given to the encoder that hasn't come out after this long never will. */
         const val ENCODE_LOST_MS = 250L
         const val WITHHELD_SCREEN_MS = 5_000L
+        /** How long a request for the screen gets before another may follow (see [askForScreenAgain]). */
+        const val FOCUS_ANSWER_MS = 1_000L
         const val AUDIO_TRACE_MESSAGES = 6
         const val GUIDANCE_SESSION_ID = 1
         const val PERIODIC_KEYFRAME_MS = 15_000L
