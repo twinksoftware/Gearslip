@@ -3,6 +3,7 @@ package app.seb3thehacker.gearslip.carplay.bt
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothServerSocket
 import android.content.BroadcastReceiver
@@ -10,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import java.io.IOException
 
 /**
@@ -19,11 +21,15 @@ import java.io.IOException
  * there the car hangs up and tries again at once: a 2023 Bolt did so 49 times in 34 seconds
  * (2026-12-28), and the phone kept showing the car connecting and disconnecting.
  *
+ * It also reports a CarPlay car that has just been paired: the Bolt didn't call by itself after
+ * pairing, and waited until the driver pressed Connect (2026-12-29).
+ *
  * A session publishes the service itself, so close this before starting one.
  */
 class CarCallListener(
     context: Context,
     private val log: (String) -> Unit,
+    private val onPaired: (String) -> Unit,
     private val onCall: (WaitingCall) -> Unit,
 ) {
     private val context = context.applicationContext
@@ -44,11 +50,40 @@ class CarCallListener(
             }
         }
 
+    private val pairings = NewPairings(SystemClock::elapsedRealtime)
+
+    private val pairing =
+        object : BroadcastReceiver() {
+            @SuppressLint("MissingPermission")
+            override fun onReceive(
+                receiverContext: Context,
+                intent: Intent,
+            ) {
+                val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
+                if (intent.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                    when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
+                        BluetoothDevice.BOND_BONDED -> pairings.paired(device.address)
+                        BluetoothDevice.BOND_NONE -> pairings.unpaired(device.address)
+                        else -> return
+                    }
+                }
+                val offersCarPlay =
+                    runCatching { device.uuids?.any { it.uuid == Iap2BluetoothClient.ACCESSORY_IAP2_UUID } == true }
+                        .getOrDefault(false)
+                if (pairings.isNewCar(device.address, offersCarPlay)) {
+                    log("BT: a CarPlay car was just paired")
+                    onPaired(device.address)
+                }
+            }
+        }
+
     @Synchronized
     fun open() {
         if (!wanted) {
             wanted = true
             context.registerReceiver(bluetoothState, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), Context.RECEIVER_EXPORTED)
+            val pairingEvents = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_UUID) }
+            context.registerReceiver(pairing, pairingEvents, Context.RECEIVER_EXPORTED)
         }
         publish()
     }
@@ -58,6 +93,7 @@ class CarCallListener(
         if (!wanted) return
         wanted = false
         runCatching { context.unregisterReceiver(bluetoothState) }
+        runCatching { context.unregisterReceiver(pairing) }
         unpublish()
     }
 

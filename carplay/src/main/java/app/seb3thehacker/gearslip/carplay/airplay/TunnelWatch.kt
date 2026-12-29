@@ -47,11 +47,40 @@ class TunnelWatch(
 
         private const val FILE = "carplay_wifi_link"
 
-        /** Some receivers never open the link and work without it, so only a car that has is started over. */
-        fun carOpensIt(
+        /** The same for a car that has never opened the link, which may be one that works without it. */
+        const val MAX_START_OVERS_UNKNOWN = 2
+        private const val WITHOUT = "without:"
+
+        /**
+         * How many times in a row to start [car] over. A car new to this phone gets a few tries, as
+         * a Bolt can fail on its very first session. Once those are spent it's taken for one that
+         * works without the link, and isn't interrupted again unless it opens one.
+         */
+        fun startOversFor(
+            opensIt: Boolean,
+            worksWithout: Boolean,
+        ): Int =
+            when {
+                opensIt -> MAX_START_OVERS
+                worksWithout -> 0
+                else -> MAX_START_OVERS_UNKNOWN
+            }
+
+        fun startOversFor(
             context: Context,
             car: String,
-        ): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(car, false)
+        ): Int {
+            val known = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            return startOversFor(known.getBoolean(car, false), known.getBoolean(WITHOUT + car, false))
+        }
+
+        /** The tries are spent, and the car still hasn't opened the link. */
+        fun rememberGivingUp(
+            context: Context,
+            car: String,
+        ) {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(WITHOUT + car, true).apply()
+        }
 
         fun rememberCarOpensIt(
             context: Context,

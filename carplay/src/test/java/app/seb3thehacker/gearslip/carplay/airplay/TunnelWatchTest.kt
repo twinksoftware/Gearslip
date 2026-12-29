@@ -42,4 +42,15 @@ class TunnelWatchTest {
         watch(endsAt = 4_000)
         assertEquals(listOf("ask@2500"), did)
     }
+
+    @Test
+    fun aCarNewToThePhoneIsStartedOverToo() {
+        assertEquals(TunnelWatch.MAX_START_OVERS_UNKNOWN, TunnelWatch.startOversFor(opensIt = false, worksWithout = false))
+    }
+
+    @Test
+    fun aCarThatWorksWithoutTheLinkIsNotInterruptedAgain() {
+        assertEquals(0, TunnelWatch.startOversFor(opensIt = false, worksWithout = true))
+        assertEquals(TunnelWatch.MAX_START_OVERS, TunnelWatch.startOversFor(opensIt = true, worksWithout = true))
+    }
 }

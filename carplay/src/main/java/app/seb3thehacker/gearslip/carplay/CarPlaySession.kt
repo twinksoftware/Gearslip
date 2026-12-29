@@ -586,15 +586,12 @@ class CarPlaySession(
                     airplay.askForWifiLinkAgain()
                 },
                 startOver = {
-                    when {
-                        !TunnelWatch.carOpensIt(context, identity) ->
-                            log("CARPLAY: still no link over Wi-Fi - this car has never opened one, so leaving it")
-                        startOvers >= TunnelWatch.MAX_START_OVERS ->
-                            log("CARPLAY: still no link over Wi-Fi after $startOvers new starts - leaving it to the car")
-                        else -> {
-                            startOvers++
-                            startOver()
-                        }
+                    if (startOvers < TunnelWatch.startOversFor(context, identity)) {
+                        startOvers++
+                        startOver()
+                    } else {
+                        log("CARPLAY: still no link over Wi-Fi after $startOvers new starts - leaving it to the car")
+                        TunnelWatch.rememberGivingUp(context, identity)
                     }
                 },
             ).run()

@@ -115,7 +115,7 @@ object AppleCarLink {
             if (!active) waiting?.close()
             return
         }
-        val current = listener ?: CarCallListener(app, { log.i(it) }) { onCall(app, it) }.also { listener = it }
+        val current = listener ?: CarCallListener(app, { log.i(it) }, { onPaired(app, it) }) { onCall(app, it) }.also { listener = it }
         current.open()
     }
 
@@ -136,14 +136,36 @@ object AppleCarLink {
             !AppSettings.wirelessAutoConnect(app) -> log.i("the car is calling, but wireless auto-connect is off - holding its call")
             else -> {
                 log.i("a CarPlay car is calling")
-                val answer = onCarCalling
-                when {
-                    answer != null -> answer(call.address)
-                    WirelessAuto.allowed(app, call.address) -> WirelessAuto.carAppeared(app, call.address)
-                    // Android would quietly refuse to open Gearslip for a car it doesn't manage yet.
-                    else -> CarCallNotice.show(app, call.address, needsPermission = !AppleCarPermissions.allowed(app))
-                }
+                connectTo(app, call.address)
             }
+        }
+    }
+
+    /** A CarPlay car was just paired, so connect to it without waiting for a tap on Connect. */
+    private fun onPaired(
+        app: Context,
+        address: String,
+    ) {
+        if (active) return
+        // Pairing again is the driver asking for the car, whatever they disconnected before.
+        quiet = false
+        if (AppSettings.wirelessAutoConnect(app)) {
+            connectTo(app, address)
+        } else {
+            log.i("a CarPlay car was paired, but wireless auto-connect is off")
+        }
+    }
+
+    private fun connectTo(
+        app: Context,
+        address: String,
+    ) {
+        val answer = onCarCalling
+        when {
+            answer != null -> answer(address)
+            WirelessAuto.allowed(app, address) -> WirelessAuto.carAppeared(app, address)
+            // Android would quietly refuse to open Gearslip for a car it doesn't manage yet.
+            else -> CarCallNotice.show(app, address, needsPermission = !AppleCarPermissions.allowed(app))
         }
     }
 
