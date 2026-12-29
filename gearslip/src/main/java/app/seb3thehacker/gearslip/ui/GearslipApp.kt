@@ -63,15 +63,14 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         }
     }
     var screen by rememberSaveable { mutableStateOf(start) }
-    // What's new and Connection help open from Home and from Settings; back returns to whichever.
+    // Recommended apps and Connection help open from Home and from Settings; back returns to whichever.
     var backTo by rememberSaveable { mutableStateOf(Screen.HOME) }
     // Which of the car's setting groups Home opened.
     var carGroup by rememberSaveable { mutableStateOf(CarGroup.SCREEN) }
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
-            Screen.RECOMMENDED_APPS -> Screen.CAR_GROUP
             // The same place their own back arrows go: Home or Settings, whichever opened them.
-            Screen.HELP, Screen.LOGS, Screen.CAR_PREVIEW -> backTo
+            Screen.HELP, Screen.LOGS, Screen.CAR_PREVIEW, Screen.RECOMMENDED_APPS -> backTo
             Screen.CERT_SETUP -> if (AppSettings.hasSeenPermissionsSetup(context)) Screen.HOME else Screen.SETUP_GUIDE
             else -> Screen.HOME
         }
@@ -129,6 +128,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                         onOpenCarPreview = { backTo = Screen.HOME; screen = Screen.CAR_PREVIEW },
                         onOpenLogs = { backTo = Screen.HOME; screen = Screen.LOGS },
                         onDisconnect = onDisconnect,
+                        onOpenRecommendedApps = { backTo = Screen.HOME; screen = Screen.RECOMMENDED_APPS },
                         onReplaySetup = { screen = Screen.SETUP_GUIDE },
                         onOpenCarGroup = {
                             if (it == CarGroup.PLACES) {
@@ -141,11 +141,11 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                     Screen.CAR_GROUP -> CarGroupScreen(
                         carGroup,
                         onBack = { screen = Screen.HOME },
-                        onOpenRecommendedApps = { screen = Screen.RECOMMENDED_APPS },
+                        onOpenRecommendedApps = { backTo = Screen.CAR_GROUP; screen = Screen.RECOMMENDED_APPS },
                         onReplayTutorial = { screen = Screen.SETUP_GUIDE },
                     )
                     Screen.LOGS -> LogsScreen(onBack = { screen = backTo })
-                    Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = Screen.CAR_GROUP })
+                    Screen.RECOMMENDED_APPS -> RecommendedAppsScreen(onBack = { screen = backTo })
                     Screen.SAVED_PLACES -> SavedPlacesScreen(onBack = { screen = Screen.HOME })
                     Screen.CAR_PREVIEW -> CarPreviewScreen(onBack = { screen = backTo })
                     Screen.HELP -> HelpScreen(

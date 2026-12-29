@@ -538,6 +538,8 @@
     <string name="home_help">Help</string>
     <string name="home_preview">Preview</string>
     <string name="home_logs">Logs</string>
+    <string name="home_apps_title">Apps for your car</string>
+    <string name="home_apps_sub">Free maps, music, and podcasts that run on Gearslip\'s car screen</string>
     <string name="home_preview_title">Car preview</string>
     <string name="home_preview_sub">See the car screen on your phone</string>
     <string name="home_general">General</string>

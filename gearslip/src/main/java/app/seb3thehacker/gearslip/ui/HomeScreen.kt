@@ -85,6 +85,7 @@ fun HomeScreen(
     onOpenLogs: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
+    onOpenRecommendedApps: () -> Unit,
     onReplaySetup: () -> Unit = {},
 ) {
     val status by SessionStatus.state.collectAsStateWithLifecycle()
@@ -125,6 +126,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(16.dp))
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
+                    if (!live) RecommendedAppsCard(onOpenRecommendedApps)
                     WhatsNewCard()
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
