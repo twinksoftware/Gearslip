@@ -197,3 +197,25 @@ internal fun WirelessButton(request: Int = 0, showButton: Boolean = true) {
         )
     }
 }
+
+/**
+ * A VPN kept wireless Android Auto from reaching the car: Android sent the phone's traffic
+ * through it instead of the car's Wi-Fi. Home's card says so too, but the driver is usually
+ * away from the phone by then, so this is still there when they come back.
+ */
+@Composable
+fun VpnDialog(car: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vpn_title)) },
+        text = { Text(stringResource(R.string.vpn_body, car)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+            }) { Text(stringResource(R.string.vpn_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.overlay_ok)) } },
+    )
+}

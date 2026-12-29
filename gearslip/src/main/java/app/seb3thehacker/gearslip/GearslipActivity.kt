@@ -296,6 +296,13 @@ class GearslipActivity : ComponentActivity(), Projection {
                 app.seb3thehacker.gearslip.ui.rememberLinkedApp(link)?.let { page ->
                     app.seb3thehacker.gearslip.ui.AppPage(page, onDismiss = { badgeLink.value = null })
                 }
+                val vpnCar by app.seb3thehacker.gearslip.wireless.WirelessLink.vpnWarning.collectAsState()
+                vpnCar?.let { car ->
+                    app.seb3thehacker.gearslip.ui.VpnDialog(
+                        car,
+                        onDismiss = app.seb3thehacker.gearslip.wireless.WirelessLink::dismissVpnWarning,
+                    )
+                }
                 val micNotice by micBlockedNotice.collectAsState()
                 if (micNotice) {
                     app.seb3thehacker.gearslip.ui.MicBlockedDialog(
