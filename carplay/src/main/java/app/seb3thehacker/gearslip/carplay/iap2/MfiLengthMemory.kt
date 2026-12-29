@@ -140,11 +140,15 @@ object MfiLengthMemory {
      *
      * @param baseline 调用方按接收端类型给出的基线顺序（长度列表）。
      * @param entry 该车机的持久化记忆。
+     * @param certificateLength the length the car's certificate calls for ([lengthForCertificate]).
+     *   Goes first unless another length has already worked or this one was refused outright; past
+     *   silence doesn't count against it.
      * @return 依次尝试的长度；保证非空且覆盖 baseline 的全部档位。
      */
     fun orderAttempts(
         baseline: List<Int>,
         entry: Entry,
+        certificateLength: Int? = null,
     ): List<Int> {
         // 「成功但又被硬拒绝」= 记忆矛盾（迟到应答误记），不能继续享受第一名——
         // 降级为普通档参与排序（排在被拒档之前）
@@ -158,8 +162,37 @@ object MfiLengthMemory {
         val normal = rest.filter { it !in silent && it !in rejected }
         val silentOrdered = rest.filter { it in silent }
         val rejectedOrdered = rest.filter { it in rejected }
-        return (listOfNotNull(succeeded) + normal + silentOrdered + rejectedOrdered).distinct()
+        val byCertificate = certificateLength?.takeIf { it in rest && it !in rejected }
+        return (listOfNotNull(succeeded, byCertificate) + normal + silentOrdered + rejectedOrdered).distinct()
     }
+
+    /**
+     * The challenge length the car's authentication chip takes, read from the key type in its
+     * certificate: RSA chips sign a 20-byte SHA-1 digest, EC chips a 32-byte SHA-256 one. A
+     * Chevrolet with an RSA chip went silent for good when it was sent 32 bytes first.
+     *
+     * @return 20, 32, or null when the key type isn't clear.
+     */
+    fun lengthForCertificate(certificate: ByteArray): Int? {
+        val rsa = certificate.containsBytes(OID_RSA_KEY)
+        val ec = certificate.containsBytes(OID_EC_KEY)
+        return when {
+            rsa && !ec -> 20
+            ec && !rsa -> 32
+            else -> null
+        }
+    }
+
+    /** 1.2.840.113549.1.1.1 (rsaEncryption), DER. */
+    private val OID_RSA_KEY =
+        byteArrayOf(0x06, 0x09, 0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 0x0D, 0x01, 0x01, 0x01)
+
+    /** 1.2.840.10045.2.1 (id-ecPublicKey), DER. */
+    private val OID_EC_KEY =
+        byteArrayOf(0x06, 0x07, 0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0x3D, 0x02, 0x01)
+
+    private fun ByteArray.containsBytes(needle: ByteArray): Boolean =
+        (0..size - needle.size).any { start -> needle.indices.all { this[start + it] == needle[it] } }
 
     // ---- 内部 ----
 

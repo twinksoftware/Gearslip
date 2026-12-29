@@ -245,7 +245,15 @@ class Iap2SenderSession(
         //    32B→20B 的会话全部卡死，20B→（记忆命中）的会话全部秒通。
         //  - 测试台 DiPlay（Carlinkit AuthV3 EC 身份）：**只接受精确 32B**，长度不符直接断链。
         // 全部无应答也不中止——我们不校验签名（0xAA05 自报），由 0x5702 是否应答判定放行。
-        runMfiChallenge(deadline, prefer20First = legacyCar, receiverKey = identityText)
+        // The certificate's key type says which chip the car has, so it outranks the name list above.
+        val certificateLength = MfiLengthMemory.lengthForCertificate(certificate.body)
+        log("iap2 MFi challenge length by certificate key: ${certificateLength?.let { "${it}B" } ?: "unknown key type"}")
+        runMfiChallenge(
+            deadline,
+            prefer20First = legacyCar,
+            receiverKey = identityText,
+            certificateLength = certificateLength,
+        )
         send(Iap2MessageIds.MFI_AUTHENTICATION_SUCCEEDED)
         log("iap2 tx=0xaa05 authentication-succeeded (self-reported)")
 
@@ -751,6 +759,8 @@ class Iap2SenderSession(
         receiverKey: String,
         /** Fixed length order that ignores [MfiLengthMemory] (adapter mode: 20 B first). */
         forcedOrder: List<Int>? = null,
+        /** The length the car's certificate calls for, or null when its key type is unknown. */
+        certificateLength: Int? = null,
     ) {
         val baselineLengths =
             if (prefer20First) {
@@ -760,7 +770,7 @@ class Iap2SenderSession(
             }
         val windowOf = MFI_ATTEMPTS.associate { it.first to it.second }
         val memory = if (forcedOrder != null) MfiLengthMemory.Entry() else MfiLengthMemory.load(context, receiverKey)
-        val order = forcedOrder ?: MfiLengthMemory.orderAttempts(baselineLengths, memory)
+        val order = forcedOrder ?: MfiLengthMemory.orderAttempts(baselineLengths, memory, certificateLength)
         if (!memory.isEmpty) {
             log(
                 "iap2 MFi per head unit memory ($receiverKey): ${MfiLengthMemory.describe(memory)}" +
@@ -771,7 +781,7 @@ class Iap2SenderSession(
             // 已知「静默过」的档位缩短窗口：它已经失败过一次，没必要再等满。
             val baseWindow = windowOf[size] ?: MFI_ATTEMPTS.last().second
             val windowMillis =
-                if (size in memory.silent && size != memory.succeeded) {
+                if (size in memory.silent && size != memory.succeeded && size != certificateLength) {
                     minOf(baseWindow, MFI_SILENT_RETRY_WINDOW_MS)
                 } else {
                     baseWindow
@@ -820,7 +830,9 @@ class Iap2SenderSession(
             }
             if (gotFailure) {
                 MfiLengthMemory.recordRejected(context, receiverKey, size)
-            } else {
+            } else if (position == 0) {
+                // Only the first length's silence means anything: a wrong length can stop the car
+                // answering at all, so silence after that says nothing about the later ones.
                 MfiLengthMemory.recordSilent(context, receiverKey, size)
             }
             if (position < order.size - 1) {
