@@ -18,13 +18,13 @@ import kotlinx.coroutines.launch
 /**
  * Whether the car is moving, and what that locks: the driving lock's one source of truth.
  *
- * Sources, best first, as Android Auto does it:
- *  1. The car's driving status (sensor 13). Once a car sends it, the car decides what's locked:
- *     DrivingStatusData { int32 status = 1 } is a bitmask of [Restriction]s, 0 for none. A 0
- *     from a car that sends no speed doesn't hide the phone's GPS, which can still lock.
- *  2. The car's speed (sensor 3), fresh within [FRESH_MS]. Above [MOVING_MPS] locks everything
+ * Movement alone decides. Sources, best first:
+ *  1. The car's speed (sensor 3), fresh within [FRESH_MS]. Above [MOVING_MPS] locks everything
  *     a moving car locks.
- *  3. The phone's GPS ([CarMotion]), on the same threshold.
+ *  2. The phone's GPS ([CarMotion]), on the same threshold.
+ *  3. Only with neither, the car's driving status (sensor 13): DrivingStatusData
+ *     { int32 status = 1 } is a bitmask of [Restriction]s, 0 for none. Many cars set it by gear
+ *     or parking brake, so it doesn't count while there's a speed to go by.
  *
  * The lock comes on at once, but goes off only after [SETTLE_MS] of standing still, so a stop at
  * a light doesn't flicker it. Debug builds can pretend to move, for testing at a desk.
@@ -144,21 +144,18 @@ object DrivingState {
             val at = s.updatedAt[CarData.SPEED] ?: 0L
             if (s.speedMps != null && System.currentTimeMillis() - at < FRESH_MS) s.speedMps else null
         }
-        carStatus?.let { status ->
-            val restrictions = Restriction.entries.filter { status and it.bit != 0 }.toSet()
-            // LIVI and many aftermarket head units send 0, "nothing locked", at any speed. With
-            // no speed of the car's own to say it stands still, the phone's GPS can still lock.
-            if (restrictions.isEmpty() && speed == null && CarMotion.moving) {
-                return State(true, MOVING_RESTRICTIONS, Source.PHONE_GPS)
-            }
-            val moving = speed?.let { it > MOVING_MPS } ?: restrictions.isNotEmpty()
-            return State(moving, restrictions, Source.CAR_STATUS)
+        val moving = when {
+            speed != null -> speed > MOVING_MPS
+            CarMotion.hasFix -> CarMotion.moving
+            else -> null
         }
-        if (speed != null) {
-            val moving = speed > MOVING_MPS
-            return State(moving, if (moving) MOVING_RESTRICTIONS else emptySet(), Source.CAR_SPEED)
+        if (moving != null) {
+            val source = if (speed != null) Source.CAR_SPEED else Source.PHONE_GPS
+            return State(moving, if (moving) MOVING_RESTRICTIONS else emptySet(), source)
         }
-        val moving = CarMotion.moving
-        return State(moving, if (moving) MOVING_RESTRICTIONS else emptySet(), Source.PHONE_GPS)
+        // Nothing says how fast we're going: take the car's word for what's locked.
+        val status = carStatus ?: return State()
+        val restrictions = Restriction.entries.filter { status and it.bit != 0 }.toSet()
+        return State(restrictions.isNotEmpty(), restrictions, Source.CAR_STATUS)
     }
 }

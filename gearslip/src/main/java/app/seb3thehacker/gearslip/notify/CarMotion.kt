@@ -11,7 +11,8 @@ import android.os.SystemClock
 /**
  * Whether the car is moving, judged from the phone's GPS speed.
  *
- * Used only to keep notification popups off the screen while driving. With no permission or no
+ * Keeps notification popups off the screen while driving, and backs up the driving lock.
+ * With no permission or no
  * recent fix it answers "not moving", so a missing signal never hides anything for good.
  */
 object CarMotion {
@@ -23,8 +24,12 @@ object CarMotion {
     private var speed = 0f
     private var fixAt = 0L
 
+    /** Whether a recent fix says how fast we're going, fast or not. */
+    val hasFix: Boolean
+        get() = fixAt != 0L && SystemClock.elapsedRealtime() - fixAt < STALE_MS
+
     val moving: Boolean
-        get() = SystemClock.elapsedRealtime() - fixAt < STALE_MS && speed > MOVING_MS
+        get() = hasFix && speed > MOVING_MS
 
     fun start(context: Context) {
         if (listener != null) return
