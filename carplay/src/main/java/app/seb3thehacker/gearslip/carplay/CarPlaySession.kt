@@ -91,7 +91,7 @@ class CarPlaySession(
             down: Boolean,
         ) {}
 
-        /** The car has taken [SILENT_LIMIT] Bluetooth connections in a row and said nothing on any. */
+        /** The car has said nothing on any Bluetooth connection for [SILENT_PATIENCE_MS]. */
         fun onSilentCar() {}
 
         /** The screen stream ended (the car went away or [stop] ran). Stop drawing. */
@@ -304,7 +304,8 @@ class CarPlaySession(
 
     /** 0x5703: the car's Wi-Fi details. Join now, so the car can find us there and send 0x4301. */
     private fun onWifiCredentials(config: Iap2SenderSession.WifiConfiguration) {
-        silences.set(0)
+        silentSince = 0L
+        silenceTold = false
         if (cancelled) return
         if (isProjecting) {
             log("CARPLAY: repeated Wi-Fi details while projecting - keeping the current network")
@@ -593,10 +594,16 @@ class CarPlaySession(
         }
     }
 
-    private val silences = java.util.concurrent.atomic.AtomicInteger()
+    /** When the car first took a connection without a word (uptime), or 0 while it answers. */
+    @Volatile private var silentSince = 0L
+
+    @Volatile private var silenceTold = false
 
     private fun countSilence() {
-        if (silences.incrementAndGet() == SILENT_LIMIT && !cancelled) {
+        val now = SystemClock.uptimeMillis()
+        if (silentSince == 0L) silentSince = now
+        if (!silenceTold && now - silentSince >= SILENT_PATIENCE_MS && !cancelled) {
+            silenceTold = true
             log("CARPLAY: the car keeps saying nothing - suggesting to pair again")
             listener.onSilentCar()
         }
@@ -1015,8 +1022,11 @@ class CarPlaySession(
         /** Sound that lasts this long counts as working on this car. */
         const val AUDIO_PROVEN_MS = 20_000L
 
-        /** Silent connections in a row before suggesting to pair again. */
-        const val SILENT_LIMIT = 2
+        /**
+         * How long the car may stay silent before suggesting to pair again. A 2023 Bolt whose
+         * session was cut off answered again by itself after 3 minutes (2026-12-29).
+         */
+        const val SILENT_PATIENCE_MS = 4 * 60_000L
 
         const val HID_LOG_FIRST = 6
         const val HID_LOG_EVERY = 200
