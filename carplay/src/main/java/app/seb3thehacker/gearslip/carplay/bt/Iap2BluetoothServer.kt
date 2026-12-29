@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2SenderSession
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
+import app.seb3thehacker.gearslip.carplay.transport.DuplexStream
 import app.seb3thehacker.gearslip.carplay.transport.Iap2LinkChannel
 import app.seb3thehacker.gearslip.carplay.transport.StreamDuplexStream
 import java.io.IOException
@@ -39,6 +40,10 @@ class Iap2BluetoothServer(
     private val onGeneration: (ReceiverProfile.LinkGeneration) -> Unit = {},
     /** 目标车机（动态读取：拒绝非目标设备的连入；null=来者不拒）。 */
     private val targetProvider: () -> TargetDevicePrefs.Target? = { null },
+    /** The car called in: the phone must not dial it at the same time. */
+    private val onCarCalled: () -> Unit = {},
+    /** The car called in and then said nothing. */
+    private val onSilentCar: () -> Unit = {},
 ) {
     companion object {
         /**
@@ -46,7 +51,7 @@ class Iap2BluetoothServer(
          * CarPlayController.IAP2_IPHONE_UUID 一致）。配件端是 …decacaff。
          */
         val IPHONE_IAP2_UUID: UUID = UUID.fromString("00000000-deca-fade-deca-deafdecacafe")
-        private const val SDP_NAME = "iAP2"
+        internal const val SDP_NAME = "iAP2"
 
         /** Service name the reference sender / a real iPhone publish for the smartBox. */
         private const val ADAPTER_SDP_NAME = "Wireless iAP"
@@ -179,21 +184,33 @@ class Iap2BluetoothServer(
                 continue
             }
             log("BT: receiver connected name=$peerName, starting iAP2 sender session")
-            Thread({ runSession(socket) }, "iap2-bt-session").apply {
-                isDaemon = true
-                start()
-            }
+            startSession(
+                StreamDuplexStream(socket.inputStream, socket.outputStream) {
+                    runCatching { socket.close() }
+                },
+            )
         }
     }
 
-    private fun runSession(socket: BluetoothSocket) {
-        val stream =
-            StreamDuplexStream(socket.inputStream, socket.outputStream) {
-                runCatching { socket.close() }
-            }
+    /** Runs the session on a call the car made before this server was there. */
+    fun take(call: WaitingCall) {
+        log("BT: the car had already called, starting iAP2 sender session")
+        startSession(call.stream)
+    }
+
+    private fun startSession(stream: DuplexStream) {
+        // Before the thread starts, so the client can't slip a call out in between.
+        BtSessionGate.inboundActive = true
+        onCarCalled()
+        Thread({ runSession(stream) }, "iap2-bt-session").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun runSession(stream: DuplexStream) {
         val channel = Iap2LinkChannel(stream, name = "iap2-bt") { line -> log(line) }
         activeChannel = channel
-        BtSessionGate.inboundActive = true
         val credentialsHook: (Iap2SenderSession.WifiConfiguration) -> Unit =
             if (channel.adapterMode) {
                 { wifi ->
@@ -217,6 +234,7 @@ class Iap2BluetoothServer(
             )
         } catch (error: IOException) {
             log("SESSION failed: ${error.message}")
+            if (error is Iap2SenderSession.SilentCarException) onSilentCar()
         } finally {
             activeChannel = null
             BtSessionGate.inboundActive = false

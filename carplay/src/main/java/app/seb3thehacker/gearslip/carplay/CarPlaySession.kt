@@ -13,6 +13,7 @@ import app.seb3thehacker.gearslip.carplay.bt.BtSessionGate
 import app.seb3thehacker.gearslip.carplay.bt.Iap2BluetoothClient
 import app.seb3thehacker.gearslip.carplay.bt.Iap2BluetoothServer
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
+import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2SenderSession
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
 import app.seb3thehacker.gearslip.carplay.input.ConsumerKeys
@@ -171,8 +172,11 @@ class CarPlaySession(
 
     // --- Start and stop ----------------------------------------------------------------------
 
-    /** Starts listening and dialling over Bluetooth. Needs the Nearby devices permission. */
-    fun start() {
+    /**
+     * Starts listening and dialling over Bluetooth. Needs the Nearby devices permission.
+     * [call] is one the car made before the session existed; the session begins on it.
+     */
+    fun start(call: WaitingCall? = null) {
         if (!running.compareAndSet(false, true)) return
         cancelled = false
         DebugFileLog.sink = ::log
@@ -210,6 +214,8 @@ class CarPlaySession(
                 knownCarSsid = { boundSsid },
                 onGeneration = onGeneration,
                 targetProvider = target,
+                onCarCalled = { btClient?.yieldToCar() },
+                onSilentCar = { btClient?.restAfterSilence() },
             )
         btClient =
             Iap2BluetoothClient(
@@ -228,6 +234,7 @@ class CarPlaySession(
         phase(Phase.BLUETOOTH, "Connecting to ${car.name} over Bluetooth")
         // Published from the start, as an iPhone does, so the car can find the phone on its Wi-Fi.
         Bg.run("carplay-ctrl") { ctrl?.start() }
+        call?.let { btServer?.take(it) }
         if (AdapterMode.active) {
             log("CARPLAY: \"${car.name}\" looks like a wireless CarPlay adapter - waiting for it to dial the phone")
         } else {

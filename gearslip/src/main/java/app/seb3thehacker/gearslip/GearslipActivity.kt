@@ -193,6 +193,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         // CarPlay cars (beta): the session draws through this activity, like an Android Auto one.
         app.seb3thehacker.gearslip.applecar.AppleCarLink.projection = this
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = { closeAccessory("a CarPlay connection takes over") }
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onCarCalling = { address -> runOnUiThread { connectToCallingCar(address) } }
         CableLink.connect = { runOnUiThread { connectCableByHand() } }
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = { chooser, address ->
             runOnUiThread {
@@ -219,7 +220,10 @@ class GearslipActivity : ComponentActivity(), Projection {
 
         setContent {
             GearslipTheme {
-                GearslipApp(onDisconnect = { closeAccessory("Disconnect was pressed on the phone") }, onRequestCallScreening = ::requestCallScreeningRole)
+                GearslipApp(onDisconnect = {
+                    app.seb3thehacker.gearslip.applecar.AppleCarLink.disconnectedByHand()
+                    closeAccessory("Disconnect was pressed on the phone")
+                }, onRequestCallScreening = ::requestCallScreeningRole)
                 val offer by offerBluetooth.collectAsState()
                 if (offer) {
                     fun close() {
@@ -306,6 +310,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.wireless.WirelessLink.sessionIdle = null
         app.seb3thehacker.gearslip.wireless.WirelessLink.onGaveUp = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onStarting = null
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.onCarCalling = null
         CableLink.connect = null
         cableWait?.let(mainHandler::removeCallbacks)
         cableWait = null
@@ -568,6 +573,24 @@ class GearslipActivity : ComponentActivity(), Projection {
             mainHandler.postDelayed(wait, CABLE_GRACE_MS)
             return
         }
+        connectWireless(address)
+    }
+
+    /**
+     * A CarPlay car called the phone itself. It is waiting on the line, so there's no wait for a
+     * cable as in [connectToNearbyCar], only a check for one that is already in.
+     */
+    private fun connectToCallingCar(address: String) {
+        nearbyCar = address
+        if (AppSettings.connectionOrder(this) == AppSettings.ConnectionOrder.CABLE_FIRST && AppSettings.cableEnabled(this) &&
+            CableLink.attached(this) != null
+        ) {
+            GearslipLog.i("auto-connect: cable first, and one is plugged in - leaving the car's call")
+            return
+        }
+        cableWait?.let(mainHandler::removeCallbacks)
+        cableWait = null
+        stepAsideOnVideo = !shownOnPhone
         connectWireless(address)
     }
 

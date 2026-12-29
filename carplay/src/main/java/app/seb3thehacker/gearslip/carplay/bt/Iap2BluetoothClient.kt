@@ -56,6 +56,13 @@ class Iap2BluetoothClient(
         private const val RETRY_DELAY_MILLIS = 3_000L
         private const val FAILURE_LOG_THROTTLE_MILLIS = 15_000L
 
+        /**
+         * How long a car gets to call the phone before the phone dials it. A 2023 Bolt calls
+         * within a second of seeing the phone's service. It said nothing on that call both times
+         * the phone was dialling it too, and answered when left alone (2026-12-28).
+         */
+        private const val CAR_CALLS_FIRST_MILLIS = 3_000L
+
         /** 「蓝牙已连接→已断开」日志节流（车机可能反复自动重连，避免刷屏）。 */
         private const val PROFILE_LOG_THROTTLE_MILLIS = 15_000L
 
@@ -88,6 +95,10 @@ class Iap2BluetoothClient(
 
     @Volatile
     private var running = false
+
+    /** No dialling before this moment (uptime): the car was just silent on a call of its own. */
+    @Volatile
+    private var restUntil = 0L
 
     /** 目标设备不在已配对列表的提示节流（避免每 3 秒刷屏）。 */
     private var lastTargetMissingLogAt = 0L
@@ -209,6 +220,11 @@ class Iap2BluetoothClient(
             } ?: return
         var lastFailureLogAt = 0L
         var silentTries = 0
+        val carCallsUntil = android.os.SystemClock.uptimeMillis() + CAR_CALLS_FIRST_MILLIS
+        while (android.os.SystemClock.uptimeMillis() < carCallsUntil && !BtSessionGate.inboundActive) {
+            if (!running || generation.get() != myGeneration) return
+            sleepQuietly(100)
+        }
         while (running && generation.get() == myGeneration) {
             // 静默降噪（2026-10-10 用户实测后启用）——会话期间完全静默，不产生任何连接尝试/日志：
             //  - inboundActive：接收端正在连我们（两条 RFCOMM 会互相踩；Audi 实测双会话混乱）
@@ -217,6 +233,10 @@ class Iap2BluetoothClient(
             //    会话结束（任一端 BT 会话终结 / 手动断开）时自动恢复。
             if (BtSessionGate.inboundActive || BtSessionGate.sessionActive) {
                 sleepQuietly(2_000)
+                continue
+            }
+            if (android.os.SystemClock.uptimeMillis() < restUntil) {
+                sleepQuietly(500)
                 continue
             }
             val candidates = candidateDevices(adapter)
@@ -265,6 +285,12 @@ class Iap2BluetoothClient(
                     }
                 }
                 val socket = tryConnect(device)
+                if (BtSessionGate.inboundActive) {
+                    // The car called while we dialled: its call wins.
+                    currentSocket.compareAndSet(socket, null)
+                    runCatching { socket?.close() }
+                    break
+                }
                 if (socket != null) {
                     log("BT-C: ✓ connected to $name's wireless iAP2 service (RFCOMM established)")
                     connected = socket
@@ -388,6 +414,20 @@ class Iap2BluetoothClient(
             channel.close()
             log("BT-C: session round ended (client still running, will reconnect automatically)")
         }
+    }
+
+    /** The car called: give up a call of ours that hasn't got through yet. */
+    fun yieldToCar() {
+        if (activeChannel != null) return
+        currentSocket.getAndSet(null)?.let {
+            log("BT-C: the car is calling - dropping our own call")
+            runCatching { it.close() }
+        }
+    }
+
+    /** The car was silent on its own call; dialling it straight away gets silence too. */
+    fun restAfterSilence() {
+        restUntil = android.os.SystemClock.uptimeMillis() + silentRetryDelay(1)
     }
 
     /** 主动结束当前 BT 控制会话（不影响重连循环）。供 AirPlay 配对前复现控制通道退役状态。 */

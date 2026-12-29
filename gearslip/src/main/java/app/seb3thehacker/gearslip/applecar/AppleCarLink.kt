@@ -3,8 +3,10 @@ package app.seb3thehacker.gearslip.applecar
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.media.AudioManager
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.Surface
+import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.Projection
 import app.seb3thehacker.gearslip.SessionStatus
@@ -13,11 +15,15 @@ import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.CarBluetooth
 import app.seb3thehacker.gearslip.car.CarKeys
 import app.seb3thehacker.gearslip.car.CarServices
+import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
+import app.seb3thehacker.gearslip.carplay.bt.CarCallListener
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
+import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
+import app.seb3thehacker.gearslip.wireless.WirelessAuto
 
 /**
  * Gearslip on a car that only speaks CarPlay (beta, debug builds): the phone takes the
@@ -51,6 +57,67 @@ object AppleCarLink {
     var oneFingerScreen = false
         private set
 
+    /** A CarPlay car called while no session ran; connects to the car at this address if it should. */
+    @Volatile
+    var onCarCalling: ((String) -> Unit)? = null
+
+    private var listener: CarCallListener? = null
+
+    @Volatile
+    private var waiting: WaitingCall? = null
+
+    /** The driver pressed Disconnect, so the car's calls are held until they connect again or it leaves. */
+    @Volatile
+    private var quiet = false
+
+    @Volatile
+    private var quietSeenAt = 0L
+
+    /**
+     * Listens for a CarPlay car's call while CarPlay is chosen and no session runs, and stops
+     * otherwise. Without it the car connects and hangs up about once a second.
+     */
+    @Synchronized
+    fun listenForCar(context: Context) {
+        val app = context.applicationContext
+        if (active || !CarSettings.carPlay || !AppSettings.gearslipEnabled(app)) {
+            listener?.close()
+            listener = null
+            if (!active) waiting?.close()
+            return
+        }
+        val current = listener ?: CarCallListener(app, { log.i(it) }) { onCall(app, it) }.also { listener = it }
+        current.open()
+    }
+
+    private fun onCall(
+        app: Context,
+        call: WaitingCall,
+    ) {
+        waiting?.close()
+        waiting = call
+        call.listen {
+            if (waiting === call) waiting = null
+            quietSeenAt = SystemClock.elapsedRealtime()
+        }
+        // A car that hangs up and calls again soon is still the one the driver disconnected from.
+        if (quiet && SystemClock.elapsedRealtime() - quietSeenAt > SAME_VISIT_MS) quiet = false
+        when {
+            quiet -> log.i("the car is calling, but Disconnect was pressed - holding its call")
+            !AppSettings.wirelessAutoConnect(app) -> log.i("the car is calling, but wireless auto-connect is off - holding its call")
+            else -> {
+                log.i("a CarPlay car is calling")
+                onCarCalling?.invoke(call.address) ?: WirelessAuto.carAppeared(app, call.address)
+            }
+        }
+    }
+
+    /** The driver pressed Disconnect: the car's next calls don't start a session. */
+    fun disconnectedByHand() {
+        quiet = true
+        quietSeenAt = SystemClock.elapsedRealtime()
+    }
+
     /** Connects to [device], a car paired in Android's Bluetooth settings. */
     fun start(
         context: Context,
@@ -60,6 +127,7 @@ object AppleCarLink {
         stop("a new connection replaces it")
         onStarting?.invoke()
         val app = context.applicationContext
+        appContext = app
         // Android hides the phone's real address from apps, and the car checks it.
         DeviceIdentity.reset()
         DeviceIdentity.addressProvider = { CarBluetooth.typedAddress(it) }
@@ -146,8 +214,19 @@ object AppleCarLink {
                 }
             }
         val created = CarPlaySession(app, TargetDevicePrefs.Target(device.address, name), listener)
-        session = created
-        created.start()
+        val call =
+            synchronized(this) {
+                session = created
+                quiet = false
+                // The session publishes the phone's service itself.
+                this.listener?.close()
+                this.listener = null
+                waiting.also { waiting = null }
+            }
+        // A stale line is hung up, and the car calls again on a fresh one.
+        val ours = call?.takeIf { it.open && !it.stale && it.address.equals(device.address, ignoreCase = true) }
+        if (ours == null) call?.close()
+        created.start(ours)
         startStatus(created)
     }
 
@@ -190,7 +269,14 @@ object AppleCarLink {
         oneFingerScreen = false
         log.i("stopping: $why")
         current.stop()
+        appContext?.let(::listenForCar)
     }
+
+    @Volatile
+    private var appContext: Context? = null
+
+    /** A call this soon after the last one ended is the same visit; see [quiet]. */
+    private const val SAME_VISIT_MS = 2 * 60_000L
 
     @Volatile
     private var speakers: SpeakerLink? = null
