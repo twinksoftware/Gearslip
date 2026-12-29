@@ -41,6 +41,15 @@ class Iap2LinkChannel(
 
     val isAlive: Boolean get() = !terminated
 
+    /** How many times the car has started this link over (see [Iap2LinkEngine.allowPeerRestart]). */
+    @Volatile
+    var restarts: Int = 0
+        private set
+
+    fun allowPeerRestart(allowed: Boolean) {
+        synchronized(lock) { engine.allowPeerRestart = allowed }
+    }
+
     init {
         engine.onPeerSynchronizationAdopted = { sync ->
             log(
@@ -94,9 +103,11 @@ class Iap2LinkChannel(
     fun sendControl(
         bytes: ByteArray,
         awaitAck: Boolean = true,
+        /** The [restarts] count this message belongs to; it isn't sent on a newer link. */
+        onRestart: Int = restarts,
     ): Boolean {
         synchronized(lock) {
-            if (terminated) return false
+            if (terminated || onRestart != restarts) return false
             val accepted = engine.sendControl(bytes, nowMillis(), awaitAck)
             drainOutputLocked()
             return accepted
@@ -113,7 +124,7 @@ class Iap2LinkChannel(
                 Thread.currentThread().interrupt()
                 return null
             }
-        return if (polled === null || polled === POISON) null else polled
+        return if (polled === null || polled === POISON || polled === RESTARTED) null else polled
     }
 
     override fun close() {
@@ -217,6 +228,18 @@ class Iap2LinkChannel(
                     }
                 }
 
+                is Iap2LinkEngine.Event.Restarted -> {
+                    controls.clear()
+                    restarts++
+                    controls.offer(RESTARTED) // wakes a waiting reader
+                    // Log the new link as fully as the first one
+                    rxDumpBudget = RAW_DUMP_LIMIT
+                    txDumpBudget = RAW_DUMP_LIMIT_TX
+                    rxFrameLogs = 0
+                    txFrameLogs = 0
+                    log("LINK: the car started the link over (restart $restarts)")
+                }
+
                 is Iap2LinkEngine.Event.Dead -> {
                     finishLocked(event.reason?.let { IOException(it) })
                     signalReadyLocked()
@@ -289,6 +312,9 @@ class Iap2LinkChannel(
 
         /** 链路终结哨兵；真实控制载荷至少包含一段 CSM 帧，不会为空。 */
         val POISON = ByteArray(0)
+
+        /** Queued when the car starts the link over; never a real payload. */
+        val RESTARTED = ByteArray(0)
 
     }
 }

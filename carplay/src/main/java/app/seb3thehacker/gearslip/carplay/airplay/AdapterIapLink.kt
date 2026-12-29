@@ -195,6 +195,8 @@ class AdapterIapLink(
             when (val event = engine.pollEvent()) {
                 null -> break
                 is Iap2LinkEngine.Event.Control -> csmParser.offer(event.bytes).forEach(::handleCsmLocked)
+                is Iap2LinkEngine.Event.Restarted -> Unit // never allowed on this link
+
                 is Iap2LinkEngine.Event.Dead ->
                     log("ADAPTER-IAP: inner link died - ${event.reason ?: "EOF"} (waiting for the box to restart it)")
             }

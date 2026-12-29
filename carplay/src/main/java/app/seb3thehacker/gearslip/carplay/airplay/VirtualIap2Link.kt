@@ -401,6 +401,8 @@ class VirtualIap2Link(
                 is Iap2LinkEngine.Event.Control ->
                     handleFrameLocked(event.bytes)
 
+                is Iap2LinkEngine.Event.Restarted -> Unit // never allowed on this link
+
                 is Iap2LinkEngine.Event.Dead -> {
                     log("IAPLINK: virtual link terminated - ${event.reason ?: "EOF"}")
                     return

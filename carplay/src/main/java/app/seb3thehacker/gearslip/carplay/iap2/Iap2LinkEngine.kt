@@ -96,6 +96,9 @@ class Iap2LinkEngine(
         class Dead(
             val reason: String?,
         ) : Event()
+
+        /** The car started the link over; everything sent or received before this is void. */
+        object Restarted : Event()
     }
 
     private class Packet(
@@ -140,6 +143,16 @@ class Iap2LinkEngine(
 
     /** 诊断：首次采纳对端会话表时回调（打印对端提议的会话表，便于真车排查）。 */
     var onPeerSynchronizationAdopted: ((SynchronizationPayload) -> Unit)? = null
+
+    /**
+     * Lets the car start an established link over with a new SYN. A 2023 Chevrolet Bolt does this
+     * right after authentication: it opens with control session version 1, then restarts and asks
+     * for version 2. Off by default, so every other link still ignores a late SYN.
+     */
+    var allowPeerRestart: Boolean = false
+
+    /** Sequence of the SYN the current link was built on; a resend of it isn't a restart. */
+    private var adoptedSynSequence: Int? = null
 
     /** 诊断：丢弃未知会话 ID 的数据帧时回调（(sessionId, bytes)）。 */
     var onUnknownSessionData: ((Int, Int) -> Unit)? = null
@@ -427,6 +440,11 @@ class Iap2LinkEngine(
             // 发起方 SYN，属于「它已应答」的信号（见下方 ACK 分支），再回一条就会形成
             // 双方互回 SYN|ACK 的无限乒乓（单测暴露：两个引擎互相喂帧时协商永不收敛）。
             val isPureSyn = (control and CONTROL_ACKNOWLEDGEMENT) == 0
+            if (allowPeerRestart && !adapterResponder && !echoFirst && state == State.NORMAL &&
+                sync != null && isPureSyn && sequence != adoptedSynSequence
+            ) {
+                resetForPeerRestart()
+            }
             if (adapterResponder) {
                 if (sync != null && isPureSyn) handleAdapterSyn(sync, payload!!, sequence, nowMillis)
             } else if (sync != null && isPureSyn && (state == State.NEGOTIATING || echoFirst)) {
@@ -441,6 +459,7 @@ class Iap2LinkEngine(
                     adoptedPeerControlSessionId = it.id
                 }
                 lastReceivedInOrder = sequence
+                adoptedSynSequence = sequence
                 // **每次** SYN 都只回一帧 SYN|ACK（不回裸 ACK）：
                 //  ① 语义完整：SYN|ACK 自带确认位与 ack 字段，裸 ACK 是冗余的
                 //     （参考实现正是只发 SYN+ACK）；
@@ -500,6 +519,19 @@ class Iap2LinkEngine(
                 reportUnknownSessionData(sessionId, payload!!.size)
             }
         }
+    }
+
+    /** Back to negotiating, with nothing left over from the old link; the SYN is answered next. */
+    private fun resetForPeerRestart() {
+        state = State.NEGOTIATING
+        unacknowledged.clear()
+        sendBacklog.clear()
+        pendingEvents.clear()
+        retransmitDeadline = null
+        lastSentAcknowledged = null
+        adoptedSynchronization = null
+        adoptedPeerControlSessionId = null
+        pendingEvents += Event.Restarted
     }
 
     private fun completeNegotiationIfPending(nowMillis: Long) {

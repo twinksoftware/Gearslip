@@ -83,7 +83,16 @@ class Iap2SenderSession(
         val advertisedFeatures: Long? = null,
     )
 
-    private val parser = Iap2Csm.Parser()
+    private var parser = Iap2Csm.Parser()
+
+    /** The [Iap2LinkChannel.restarts] count this handshake runs on. */
+    private var linkRestarts = 0
+
+    private class LinkRestarted : IOException("the car started the link over")
+
+    private fun checkNotRestarted() {
+        if (channel.restarts != linkRestarts) throw LinkRestarted()
+    }
 
     /** 刚解析、尚未分类的帧（到达顺序）。 */
     private val receivedFrames = ArrayDeque<Iap2Csm.Frame>()
@@ -184,6 +193,9 @@ class Iap2SenderSession(
          */
         const val MFI_SILENT_RETRY_WINDOW_MS = 1_500L
 
+        /** A Bolt needs one restart; more than this means the car isn't getting anywhere. */
+        const val MAX_LINK_RESTARTS = 3
+
         /** 挑战档位（长度, 首次试探窗口）：顺序与窗口由 DiPlay/Audi 双端实测决定。 */
         private val MFI_ATTEMPTS = listOf(32 to 3_000L, 20 to 6_000L, 16 to 3_000L)
 
@@ -200,6 +212,8 @@ class Iap2SenderSession(
         const val ADAPTER_LANGUAGE = "en"
     }
 
+    private fun isPlaceholderProtocol(name: String): Boolean = name.trimEnd('\u0000').endsWith(".noprotocol", ignoreCase = true)
+
     /** 从 0x1D01 提取接收端身份文本（name/model/manufacturer 小写拼接）——MFi 挑战长度选择用。 */
     private fun identityText(frame: Iap2Csm.Frame): String {
         val params = Iap2Csm.parseParams(frame.body).associateBy { it.id }
@@ -212,10 +226,40 @@ class Iap2SenderSession(
 
     fun run(timeoutMillis: Long = 60_000L): CarPlayEndpoint {
         if (channel.adapterMode) return runAdapter()
-        val deadline = System.nanoTime() + timeoutMillis * 1_000_000L
-        if (!channel.awaitReady(remainingMillis(deadline))) {
-            throw IOException("iAP2 link negotiation timed out")
+        val readyDeadline = System.nanoTime() + timeoutMillis * 1_000_000L
+        channel.allowPeerRestart(true)
+        try {
+            if (!channel.awaitReady(remainingMillis(readyDeadline))) {
+                throw IOException("iAP2 link negotiation timed out")
+            }
+            while (true) {
+                try {
+                    return runHandshake(System.nanoTime() + timeoutMillis * 1_000_000L)
+                } catch (_: LinkRestarted) {
+                    if (channel.restarts > MAX_LINK_RESTARTS) throw IOException("the car keeps starting the link over")
+                    log("iap2 the car started the link over - running the handshake again on the new link")
+                    resetForRestart()
+                }
+            }
+        } finally {
+            channel.allowPeerRestart(false)
         }
+    }
+
+    private fun resetForRestart() {
+        linkRestarts = channel.restarts
+        parser = Iap2Csm.Parser()
+        receivedFrames.clear()
+        pendingFrames.clear()
+        greetingsSent = false
+        startSessionRawLogged = false
+        lastLateStartSessionSignature = null
+        accessorySendIds = emptySet()
+        accessoryReceiveIds = emptySet()
+        receiveListDeclared = false
+    }
+
+    private fun runHandshake(deadline: Long): CarPlayEndpoint {
         log("iap2 link ready peerMaxControl=${channel.peerMaxControlPayload()}")
 
         // ---- 识别 ----
@@ -227,7 +271,12 @@ class Iap2SenderSession(
 
         // EA 协议解析（启动时机见下方 MFi 完成后——2026-10-11 DiPlay 实测：
         // 认证前发 0xEA00 会让测试台状态机停摆，不再回 0xAA01；奥迪对此不敏感）
-        val eaProtocols = parseEaProtocols(identification)
+        // GM cars list a placeholder, com.gm.noprotocol. An iPhone opens an accessory channel only
+        // when an app needs one, and no app needs this one.
+        val eaProtocols =
+            parseEaProtocols(identification).filterNot { (_, name) ->
+                isPlaceholderProtocol(name).also { if (it) log("iap2 EA protocol $name is a placeholder - not opening it") }
+            }
 
         // ---- MFi（跳过校验：0xAA05 自报成功）----
         val identityText = identityText(identification)
@@ -898,7 +947,8 @@ class Iap2SenderSession(
         var offset = 0
         while (offset < frame.size) {
             val end = minOf(offset + limit, frame.size)
-            if (!channel.sendControl(frame.copyOfRange(offset, end))) {
+            if (!channel.sendControl(frame.copyOfRange(offset, end), onRestart = linkRestarts)) {
+                checkNotRestarted()
                 throw IOException("iAP2 link closed while sending 0x${messageId.toString(16)}")
             }
             offset = end
@@ -916,7 +966,8 @@ class Iap2SenderSession(
         var offset = 0
         while (offset < frame.size) {
             val end = minOf(offset + limit, frame.size)
-            if (!channel.sendControl(frame.copyOfRange(offset, end), awaitAck = false)) {
+            if (!channel.sendControl(frame.copyOfRange(offset, end), awaitAck = false, onRestart = linkRestarts)) {
+                checkNotRestarted()
                 throw IOException("iAP2 link closed while sending 0x${messageId.toString(16)}")
             }
             offset = end
@@ -1022,6 +1073,7 @@ class Iap2SenderSession(
 
     /** 只取新帧（先已解析队列、再读 socket）；绝不返回暂存区的帧。 */
     private fun recvNewFrame(timeoutMillis: Long): Iap2Csm.Frame? {
+        checkNotRestarted()
         receivedFrames.firstOrNull()?.let {
             receivedFrames.removeFirst()
             return it
