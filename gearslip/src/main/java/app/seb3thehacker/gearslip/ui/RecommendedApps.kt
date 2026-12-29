@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.R
 import android.content.Context
 import android.content.Intent
@@ -73,6 +74,13 @@ private val recommended = listOf(
     ),
 )
 
+/** Our own apps that aren't out yet: only debug builds list them. */
+private val UNRELEASED = setOf(
+    "app.seb3thehacker.cheezer",
+    "app.seb3thehacker.cheezer.debug",
+    "app.seb3thehacker.gearslip.sample",
+)
+
 /** Opened from Settings, and from Home's card. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +148,9 @@ internal fun RecommendedAppsList(modifier: Modifier = Modifier) {
     var page by remember { mutableStateOf<PageApp?>(null) }
     val declared = remember {
         val listed = recommended.flatMap { (_, apps) -> apps.map { it.packageName } }.toSet()
-        WorksWith.installed(context).filter { it.packageName !in listed }
+        WorksWith.installed(context).filter {
+            it.packageName !in listed && (BuildConfig.DEV_BUILD || it.packageName !in UNRELEASED)
+        }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (declared.isNotEmpty()) {
