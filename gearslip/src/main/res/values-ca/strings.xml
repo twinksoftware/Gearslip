@@ -222,7 +222,7 @@
     <string name="car_skip_buttons">Omet botons</string>
     <string name="car_song_title">Títol de cançó</string>
     <string name="car_player_beside_map">Reproductor conjuntament amb al mapa</string>
-    <string name="cert_subject">Matèria</string>
+    <string name="cert_subject">Subjecte</string>
     <string name="cert_issuer">Distribuïdor</string>
     <string name="car_right">Dreta</string>
     <string name="car_left">Esquerra</string>
@@ -675,7 +675,7 @@
     <string name="dialer_call">Trucada</string>
     <string name="dialer_no_recents">Cap trucada recent.</string>
     <string name="dialer_recents_needs_permission">Gearslip necessita el permís d\'historial de trucades per llistar les trucades recents.</string>
-    <string name="dialer_missed">%1$s indica fa quant de temps, per exemple «fa 5 min.»</string>
+    <string name="dialer_missed">Perduda · %1$s</string>
     <string name="dialer_no_contacts">No s\'han trobat contactes amb número de telèfon.</string>
     <string name="dialer_search">Cerca contactes</string>
     <string name="dialer_needs_permission">Gearslip necessita els permisos de telèfon i contactes per fer trucades des d\'aquí. Concedeix-los al telèfon quan estiguis aparcat.</string>
@@ -916,7 +916,7 @@
     <string name="settings_use_as_launcher_on">Gearslip pot ser la pantalla d\'inici d\'aquest dispositiu. Selecciona-la a «Aplicació de pantalla d\'inici predeterminada».</string>
     <string name="app_all_apps">Totes les aplicacions</string>
     <string name="launcher_in_car">Aquest dispositiu està connectat a un cotxe, de manera que Gearslip apareix a la pantalla del vehicle.</string>
-    <string name="launcher_open_gearslip">Engranatge obert</string>
+    <string name="launcher_open_gearslip">Obre Gearslip</string>
     <string name="status_open_settings">Obre la configuració</string>
     <string name="status_connecting">Connectant</string>
     <string name="status_projecting">Projectant</string>
@@ -1069,7 +1069,7 @@
     <string name="logs_title">Registres en temps real</string>
     <string name="share">Comparteix</string>
     <string name="logs_earlier">Abans</string>
-    <string name="clear">Clar</string>
+    <string name="clear">Esborra</string>
     <string name="logs_jump">Vés al més recent</string>
     <string name="logs_earlier_title">Registres anteriors</string>
     <string name="loading">S\'està carregant…</string>
@@ -1109,7 +1109,7 @@
     <string name="perm_contacts">Contactes</string>
     <string name="perm_contacts_why">Mostra el nom de qui truca en lloc d\'un número.</string>
     <string name="perm_install">Instal·la les actualitzacions</string>
-    <string name="perm_install_why">Permet que Gear Slip instal·li una nova versió un cop ho hagis autoritzat.</string>
+    <string name="perm_install_why">Permet que Gearslip instal·li una nova versió un cop ho hagis autoritzat.</string>
     <string name="perm_listener">Accés a les notificacions</string>
     <string name="perm_listener_why">Deixa que Gearslip mostri els teus missatges i el que s\'està reproduint al cotxe.</string>
     <string name="shizuku_not_installed">Shizuku Sound requereix l\'aplicació gratuïta Shizuku. Instal·la-la i inicia-la; després, torna aquí.</string>
