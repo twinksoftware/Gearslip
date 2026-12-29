@@ -327,7 +327,7 @@
     <string name="help_cert">Carrega un certificat.</string>
     <string name="help_cert_detail">Sota Connexió a la pantalla d\'inici, descarrega el certificat aasdk, el qual molts cotxes accepten. Si el teu car el rebutja, importa el teu propi.</string>
     <string name="help_mic">Habilita el microfon.</string>
-    <string name="help_mic_detail">Android no deixarà que una aplicació de música usi el cotxe sense això. Gearslip escolta només quan marques el microfon o pitjes el botó per parlar .</string>
+    <string name="help_mic_detail">Android no deixarà que una aplicació de música usi el cotxe sense això. Gearslip escolta només quan marques el micròfon o pitges el botó del volant per a parlar.</string>
     <string name="help_plug_in">Connecta\'ho, o connecta-ho inal·lambricament.</string>
     <string name="help_plug_in_detail">Gearslip s\'obre a si mateix quan el cotxe es connecta. Per conexions inal·làmbriques, enllaça el telefon amb el cotxe primer, llavors pitja connectar Inal·làmbricament a l\'inici.</string>
     <string name="help_usb_data">Permet transmissió dades per USB.</string>
@@ -342,7 +342,7 @@
     <string name="help_prompt_detail">Connecta el telefon a un pc amb la depuracó USB habilitada, i executa-ho una vegada. Omet-ho i pitja Inici cada cop que es deshabiliti.</string>
     <string name="help_readable">Mantenir notificacions llegibles.</string>
     <string name="help_readable_detail">Android oculta el que les notificacions diuen mentre comparteix so. Executar això també, i Gearslip deixarà que només la música s\'escolti a través del cotxe.</string>
-    <string name="help_which_cars_body">Molts cotxes acceptes el certificat aasdk. Inicialment al voltant 2020, alguns cotxes afegeixen noves comprovacions de seguretat que rebutjen això, i en aquests cotxes, Gearslip necessita el teu propi certificat.</string>
+    <string name="help_which_cars_body">Els cotxes decideixen quins certificats accepten. Inicialment al voltant 2020, alguns cotxes van afegir noves comprovacions de seguretat que rebutgen el certificat aasdk i en aquests cotxes Gearslip necessita un certificat diferent.</string>
     <string name="update_downloaded_ask">Descarregat. Android pregunta abans d\'instal·lar això.</string>
     <string name="update_install">Instal·lar</string>
     <string name="update_download_now">Descarrega això ara. Android preguntarà abans d\'instal·lar-ho.</string>
@@ -395,7 +395,7 @@
     <string name="certsetup_continue">Continua</string>
     <string name="certsetup_failed">Descàrrega fallada</string>
     <string name="certsetup_retry">Reintentar</string>
-    <string name="certsetup_import_sub">Un fitxer .p12 amb la seva clau privada. Usa la teva pròpia clar qhan el teu cotxe rebutgi el certificat aasdk.</string>
+    <string name="certsetup_import_sub">Un fitxer .p12 amb la seva clau privada. Usa la teva pròpia clau si el teu cotxe rebutja el certificat aasdk.</string>
     <string name="certsetup_skip">Salta la configuració de connexió del cotxe</string>
     <string name="certsetup_loaded">Els cotxes només accepten certificats emesos per Google, i en teniu un de carregat.</string>
     <string name="certsetup_choose">Els cotxes només accepten certificats emesos per Google. Gearslip no n\'inclou cap; per tant, tria d\'on prové el teu.</string>
@@ -1031,8 +1031,8 @@
     <string name="setup_ready">Estàs a punt per connectar.</string>
     <string name="setup_finish_later">Acaba-ho més tard</string>
     <plurals name="setup_steps_left">
-        <item quantity="one">%1$d pas a l\'esquerra abans del teu primer recorregut.</item>
-        <item quantity="many">Queden %1$d passos abans del teu primer trajecte.</item>
+        <item quantity="one">Queda %1$d pas abans del teu primer recorregut.</item>
+        <item quantity="many">Queden %1$d de passos abans del teu primer trajecte.</item>
         <item quantity="other">Queden %1$d passos abans del teu primer trajecte.</item>
     </plurals>
     <string name="setup_page_of">%1$d de %2$d</string>
@@ -1140,4 +1140,5 @@
     <string name="passenger_unlock_warning_title">Només per a passatgers</string>
     <string name="passenger_unlock_warning_body">El conductor no l\'ha d\'utilitzar mai. Fer servir una pantalla mentre es condueix és perillós i, en molts llocs, és il·legal. Si l\'encens, ho fas sota la teva pròpia responsabilitat.</string>
     <string name="passenger_unlock_warning_confirm">Encendre</string>
+    <string name="certsetup_other_ways">Altres vies</string>
 </resources>
