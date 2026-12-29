@@ -126,8 +126,8 @@ fun HomeScreen(
                         Spacer(Modifier.height(16.dp))
                         WorkedCard(car, onSeeWhatsSent = onOpenUsageNotes)
                     }
-                    if (!live) RecommendedAppsCard(onOpenRecommendedApps)
                     WhatsNewCard()
+                    if (!live) RecommendedAppsCard(onOpenRecommendedApps)
                     Spacer(Modifier.height(16.dp))
                     UpdateCard()
                     // The preview draws the car screen on the phone, so it waits until no car is using it.
