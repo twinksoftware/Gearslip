@@ -1254,6 +1254,8 @@
     <string name="browser_share_label">Gearslip start page</string>
     <string name="summary_adblock_on">Ads blocked</string>
     <string name="summary_adblock_off">Ads not blocked</string>
+    <string name="car_see_through">See-through cards</string>
+    <string name="car_see_through_note">The map shows faintly through cards, and map buttons fade when left alone.</string>
     <string name="car_app_colors">App colors</string>
     <string name="car_app_colors_note">Nav bar buttons, the Apps page and app screens take the color of each app\'s icon.</string>
     <string name="car_nav_mic">Mic button</string>
@@ -1373,7 +1375,20 @@
     <string name="update_mode_auto">Install automatically</string>
     <string name="update_prereleases">Include pre-releases</string>
     <string name="update_prereleases_sub">Get test versions early. They may have bugs.</string>
-    <string name="update_mode_auto_sub">Three days after release, on Wi-Fi with no car connected.</string>
+    <string name="update_mode_auto_when">On Wi-Fi with no car connected, after the wait you choose.</string>
+    <string name="update_hold_title">Wait before installing</string>
+    <string name="update_hold_none">None</string>
+    <plurals name="update_hold_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="update_hold_why">If someone breaks into Gearslip\'s GitHub repository, a wait leaves time to notice and pull the release. Updates you install yourself don\'t wait.</string>
+    <string name="update_released_today">Released today</string>
+    <plurals name="update_released_days">
+        <item quantity="one">Released %d day ago</item>
+        <item quantity="other">Released %d days ago</item>
+    </plurals>
+    <string name="update_security">How updates are checked</string>
     <string name="perm_section">App permissions</string>
     <string name="perm_footer">Every permission is optional. Each one turns on only the feature it names.</string>
     <string name="perm_allowed">Allowed</string>

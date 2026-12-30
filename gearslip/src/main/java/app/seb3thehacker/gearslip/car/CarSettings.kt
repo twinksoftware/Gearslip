@@ -111,6 +111,7 @@ private const val KEY_LOCATION_WARNING = "car_location_warning"
     private const val KEY_PLAYER_TITLE = "car_player_title"
     private const val KEY_PLAYER_LEFT = "car_player_left"
     private const val KEY_NAV_MIC = "car_nav_mic"
+private const val KEY_SEE_THROUGH = "car_see_through"
 private const val KEY_APP_COLORS = "car_app_colors"
     private const val KEY_DEFAULT_HIDDEN = "car_default_hidden"
     private const val KEY_THEME = "car_app_theme"
@@ -181,6 +182,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val playerLeftFlow = MutableStateFlow(false)
     private val navMicFlow = MutableStateFlow(true)
     private val appColorsFlow = MutableStateFlow(true)
+    private val seeThroughFlow = MutableStateFlow(true)
     private val themeFlow = MutableStateFlow(AppTheme.PHONE)
     val appTheme: StateFlow<AppTheme> = themeFlow
     private val darkStyleFlow = MutableStateFlow(DarkStyle.BLACK)
@@ -503,6 +505,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Nav bar buttons, the Apps page and app screens wear the colour each app's icon is drawn on. */
     val appColors: StateFlow<Boolean> = appColorsFlow
 
+    /** Cards over the map let it show faintly, and the map buttons fade. Off makes them solid. */
+    val seeThrough: StateFlow<Boolean> = seeThroughFlow
+
     /** Lyrics from BetterLyrics and KuGou as well as LRCLIB; off sends song details to LRCLIB only. */
 
     val scale: StateFlow<Float> = scaleFlow
@@ -736,6 +741,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         playerLeftFlow.value = AppSettings.getString(app, KEY_PLAYER_LEFT, "false") == "true"
         navMicFlow.value = AppSettings.getString(app, KEY_NAV_MIC, "true") == "true"
         appColorsFlow.value = AppSettings.getString(app, KEY_APP_COLORS, "true") == "true"
+        seeThroughFlow.value = AppSettings.getString(app, KEY_SEE_THROUGH, "true") == "true"
         pipeAudioFlow.value = AppSettings.getString(app, KEY_PIPE_AUDIO, "true") == "true"
         // Until the driver sets it, on for USB audio and off for Bluetooth, where the map app's
         // own voice already reaches the car.
@@ -875,6 +881,11 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setAppColors(on: Boolean) {
         appColorsFlow.value = on
         AppSettings.putString(app, KEY_APP_COLORS, on.toString())
+    }
+
+    fun setSeeThrough(on: Boolean) {
+        seeThroughFlow.value = on
+        AppSettings.putString(app, KEY_SEE_THROUGH, on.toString())
     }
 
     fun setNavMic(on: Boolean) {

@@ -320,7 +320,7 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
     // The card and the next turn's tab under it are one shape: the tab only as wide as its words,
     // so it reads as part of this turn without widening the card or hiding more of the map.
     val outline = androidx.compose.runtime.remember { CardOutline() }
-    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = CARD_SEE_THROUGH)
+    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = cardAlpha())
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     Box(
         modifier
@@ -358,6 +358,10 @@ private const val NEXT_TURN_ID = 3
 
 /** How much of the map's colour the navigation cards cover: the route shows faintly through them. */
 private const val CARD_SEE_THROUGH = 0.88f
+
+/** [CARD_SEE_THROUGH], or solid when the driver turned see-through cards off. */
+@Composable
+internal fun cardAlpha(): Float = if (CarSettings.seeThrough.collectAsState().value) CARD_SEE_THROUGH else 1f
 
 /** Where the card ends and how wide the tab under it is, written by [FitColumn] as it lays out. */
 private class CardOutline {
@@ -399,7 +403,7 @@ private data class TabbedCardShape(val body: Int, val tab: Int, val radius: Floa
 private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.background(scheme.primaryContainer.copy(alpha = cardAlpha())).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(

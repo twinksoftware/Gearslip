@@ -56,6 +56,7 @@ import java.security.MessageDigest
  */
 object UpdateChecker {
 
+    /** [publishedAt] is when the APK last changed, see [releaseTime]. */
     data class Release(val version: String, val apkUrl: String, val size: Long, val sha256: String?, val pageUrl: String, val publishedAt: Long = 0L)
 
     sealed interface State {
@@ -92,9 +93,11 @@ object UpdateChecker {
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 4100
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+    private const val KEY_HOLD_DAYS = "hold_days"
 
-    /** Automatic installs wait this long after a release goes up, so a bad one can be pulled first. */
-    internal const val SILENT_HOLD_MS = 3 * DAY_MS
+    /** How many days an automatic install can be told to wait after a release goes up. */
+    val HOLD_CHOICES = listOf(0, 1, 3, 7, 14)
+    private const val DEFAULT_HOLD_DAYS = 3
     private const val LATEST = "https://api.github.com/repos/twinksoftware/gearslip/releases/latest"
     /** Newest first, pre-releases included. Ten covers any run of betas between two releases. */
     /** Where GitHub serves a release's files from, lowercased. */
@@ -130,6 +133,35 @@ object UpdateChecker {
     fun setSilentEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_SILENT, on).apply()
     }
+
+    /**
+     * How long an automatic install waits after a release goes up, so a bad one can be noticed
+     * and pulled first. Installs the driver starts by hand don't wait.
+     */
+    fun holdDays(context: Context): Int = prefs(context).getInt(KEY_HOLD_DAYS, DEFAULT_HOLD_DAYS)
+
+    fun setHoldDays(context: Context, days: Int) {
+        prefs(context).edit().putInt(KEY_HOLD_DAYS, days).apply()
+    }
+
+    /**
+     * When the APK a release offers last changed, as GitHub tells it: the later of the release's
+     * publication and the file's own update, so an APK swapped into an old release waits again.
+     * 0, which never installs by itself, when either time is missing or unreadable.
+     */
+    internal fun releaseTime(publishedAt: String, assetUpdatedAt: String): Long {
+        fun millis(time: String) = runCatching { java.time.Instant.parse(time).toEpochMilli() }.getOrNull()
+        val published = millis(publishedAt) ?: return 0L
+        val updated = millis(assetUpdatedAt) ?: return 0L
+        return maxOf(published, updated)
+    }
+
+    internal fun holdOver(releasedAt: Long, now: Long, days: Int): Boolean =
+        releasedAt > 0 && now - releasedAt >= days * DAY_MS
+
+    /** Whole days since [releasedAt], or null when GitHub didn't say when that was. */
+    fun ageDays(releasedAt: Long, now: Long = System.currentTimeMillis()): Int? =
+        if (releasedAt > 0) ((now - releasedAt).coerceAtLeast(0) / DAY_MS).toInt() else null
 
     /** Whether pre-releases count as updates, along with finished releases. */
     fun includePrereleases(context: Context): Boolean {
@@ -302,8 +334,8 @@ object UpdateChecker {
 
     /**
      * Downloads and installs [release] without asking, when everything allows it: the
-     * switch on, Wi-Fi, no car, Android already letting Gearslip install, and the release at least
-     * three days old. Returns false when it
+     * switch on, Wi-Fi, no car, Android already letting Gearslip install, and the release older than
+     * [holdDays]. Returns false when it
      * didn't start, so the caller tells the driver the usual way.
      */
     private fun installQuietly(app: Context, release: Release): Boolean {
@@ -311,7 +343,7 @@ object UpdateChecker {
             !carConnected && onWifi(app) &&
             app.packageManager.canRequestPackageInstalls() &&
             prefs(app).getString(KEY_SILENT_REFUSED, null) != release.version &&
-            release.publishedAt > 0 && System.currentTimeMillis() - release.publishedAt >= SILENT_HOLD_MS
+            holdOver(release.publishedAt, System.currentTimeMillis(), holdDays(app))
         if (!ok) return false
         GearslipLog.i("update: installing ${release.version} without asking")
         val current = flow.value
@@ -510,7 +542,7 @@ object UpdateChecker {
             size = apk.optLong("size", -1),
             sha256 = apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
             pageUrl = json.optString("html_url"),
-            publishedAt = runCatching { java.time.Instant.parse(json.optString("published_at")).toEpochMilli() }.getOrDefault(0L),
+            publishedAt = releaseTime(json.optString("published_at"), apk.optString("updated_at")),
         )
     }
 

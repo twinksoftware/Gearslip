@@ -1,6 +1,12 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import app.seb3thehacker.gearslip.R
 import android.content.Intent
 import android.net.Uri
@@ -74,6 +80,7 @@ fun UpdateCard() {
                     LinearProgressIndicator(progress = { s.fraction }, modifier = Modifier.fillMaxWidth())
                 }
                 is State.Ready -> {
+                    ReleaseAge(release)
                     val connected = UpdateChecker.carConnected
                     Text(
                         if (connected) stringResource(R.string.update_unplug_first) else stringResource(R.string.update_downloaded_ask),
@@ -83,6 +90,7 @@ fun UpdateCard() {
                     Button(onClick = { UpdateChecker.install(context) }, enabled = !connected) { Text(stringResource(R.string.update_install)) }
                 }
                 else -> {
+                    ReleaseAge(release)
                     Text(
                         (s as? State.Failed)?.message ?: stringResource(R.string.update_download_now),
                         style = MaterialTheme.typography.bodyMedium,
@@ -104,6 +112,17 @@ fun UpdateCard() {
     }
     // Room before whatever Home shows next; nothing when the card is hidden.
     Spacer(Modifier.height(16.dp))
+}
+
+/** "Released 2 days ago", so someone installing by hand knows how new it is. */
+@Composable
+private fun ReleaseAge(release: UpdateChecker.Release, modifier: Modifier = Modifier) {
+    val days = UpdateChecker.ageDays(release.publishedAt) ?: return
+    Text(
+        if (days == 0) stringResource(R.string.update_released_today) else pluralStringResource(R.plurals.update_released_days, days, days),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier,
+    )
 }
 
 /** What the update check found, in a line. */
@@ -158,12 +177,19 @@ private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_updates)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     stringResource(R.string.update_dialog_status, BuildConfig.VERSION_NAME, statusLine(state)),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(bottom = 12.dp),
                 )
+                val release = when (state) {
+                    is State.Available -> state.release
+                    is State.Ready -> state.release
+                    is State.Failed -> state.release
+                    else -> null
+                }
+                release?.let { ReleaseAge(it) }
+                Spacer(Modifier.height(12.dp))
                 UpdateModeChoices()
                 // Before the first check the status line above already says this.
                 if (BuildConfig.DEV_BUILD && state != State.Idle) {
@@ -174,6 +200,9 @@ private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                TextButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SECURITY_URL)))
+                }) { Text(stringResource(R.string.update_security)) }
             }
         },
         confirmButton = {
@@ -213,13 +242,14 @@ internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards
     val options = listOf(
         Triple(0, R.string.update_mode_off, offSub),
         Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
-        Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_sub),
+        Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_when),
     )
     // Setup draws them as the same cards as its sound choice; the Updates dialog keeps plain rows.
     if (cards) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             options.forEach { (value, title, sub) ->
                 AudioCard(stringResource(title), null, stringResource(sub), mode == value) { pick(value) }
+                if (value == 2 && mode == 2) HoldChoice(Modifier.padding(horizontal = 4.dp))
             }
             PrereleaseSwitch()
         }
@@ -244,8 +274,42 @@ internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards
                     )
                 }
             }
+            // Indented to line up with the option's text, past its radio button.
+            if (value == 2 && mode == 2) HoldChoice(Modifier.padding(start = 36.dp))
         }
         PrereleaseSwitch()
+    }
+}
+
+private const val SECURITY_URL = "https://github.com/twinksoftware/gearslip/blob/main/SECURITY.md"
+
+/** How long an automatic install waits after a release goes up, and why it would. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HoldChoice(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var days by remember { mutableStateOf(UpdateChecker.holdDays(context)) }
+    Column(modifier.padding(vertical = 4.dp)) {
+        Text(stringResource(R.string.update_hold_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UpdateChecker.HOLD_CHOICES.forEach { choice ->
+                FilterChip(
+                    selected = days == choice,
+                    onClick = {
+                        days = choice
+                        UpdateChecker.setHoldDays(context, choice)
+                    },
+                    label = {
+                        Text(if (choice == 0) stringResource(R.string.update_hold_none) else pluralStringResource(R.plurals.update_hold_days, choice, choice))
+                    },
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.update_hold_why),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

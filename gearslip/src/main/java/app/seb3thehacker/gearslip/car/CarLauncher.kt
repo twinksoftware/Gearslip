@@ -483,7 +483,7 @@ private fun LetterBar(
             Modifier
                 .fillMaxHeight()
                 .width(LETTER_BAR_WIDTH)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f), RoundedCornerShape(LETTER_BAR_WIDTH / 2))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (CarSettings.seeThrough.collectAsState().value) 0.85f else 1f), RoundedCornerShape(LETTER_BAR_WIDTH / 2))
                 .onSizeChanged { height = it.height.coerceAtLeast(1) }
                 .pointerInput(Unit) {
                     awaitEachGesture {

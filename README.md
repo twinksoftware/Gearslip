@@ -104,7 +104,8 @@ From then on, Gearslip connects whenever the car's Bluetooth does.
 
 Gearslip updates itself from this repository. Once a day it checks the latest release,
 downloads the APK, checks it against GitHub's SHA-256, and installs it through Android's
-own installer. Turn off automatic checks in Settings.
+own installer. Turn off automatic checks in Settings. [SECURITY.md](SECURITY.md) says how
+updates are checked and signed, and how to report a security problem.
 
 ### Verify your download
 

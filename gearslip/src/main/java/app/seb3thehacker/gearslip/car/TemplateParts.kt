@@ -119,7 +119,7 @@ internal fun ChromeSurface(
     Surface(
         shadowElevation = shadowElevation,
         // The nav bar's own container colour, so cards over the map match the rest of the car UI.
-        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = 0.88f) else it },
+        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = cardAlpha()) else it },
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = shape,
         modifier = modifier,
@@ -277,7 +277,7 @@ internal fun RightEdgeControls(
     var open by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(visible, folded) { if (!visible || !folded) open = false }
     val alpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (visible) 1f else RESTING_ALPHA,
+        targetValue = if (visible || !CarSettings.seeThrough.collectAsState().value) 1f else RESTING_ALPHA,
         animationSpec = androidx.compose.animation.core.tween(if (visible) 150 else 500),
         label = "mapControls",
     )

@@ -79,6 +79,7 @@ fun CarSettingsScreen() {
     val playerTitle by CarSettings.playerTitle.collectAsState()
     val playerLeft by CarSettings.playerLeft.collectAsState()
     val navMic by CarSettings.navMic.collectAsState()
+    val seeThrough by CarSettings.seeThrough.collectAsState()
             val appColors by CarSettings.appColors.collectAsState()
     val theme by CarSettings.appTheme.collectAsState()
     val uiTheme by CarSettings.uiTheme.collectAsState()
@@ -145,6 +146,9 @@ fun CarSettingsScreen() {
                             GsThemes.builtIn.map { it.id to it.name },
                             uiTheme,
                         ) { CarSettings.setUiTheme(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_see_through), stringResource(R.string.car_see_through_note), seeThrough) { CarSettings.setSeeThrough(it) }
                     }
                     item {
                         ChoiceRow(
