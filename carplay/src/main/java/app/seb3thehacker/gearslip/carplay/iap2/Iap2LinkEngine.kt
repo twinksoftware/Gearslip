@@ -148,8 +148,14 @@ class Iap2LinkEngine(
      * Lets the car start an established link over with a new SYN. A 2023 Chevrolet Bolt does this
      * right after authentication: it opens with control session version 1, then restarts and asks
      * for version 2. Off by default, so every other link still ignores a late SYN.
+     *
+     * A 2022 Toyota C-HR starts over with its marker alone, right after identification, and
+     * repeats it each second until the phone opens the link again.
      */
     var allowPeerRestart: Boolean = false
+
+    /** When to open the link again after the car's marker, unless its SYN comes first. */
+    private var markerRestartDeadline: Long? = null
 
     /** Sequence of the SYN the current link was built on; a resend of it isn't a restart. */
     private var adoptedSynSequence: Int? = null
@@ -316,10 +322,14 @@ class Iap2LinkEngine(
 
     fun pollEvent(): Event? = if (pendingEvents.isEmpty()) null else pendingEvents.removeFirst()
 
-    fun nextDeadlineMillis(): Long? = listOfNotNull(markerDeadline, syncDeadline, retransmitDeadline).minOrNull()
+    fun nextDeadlineMillis(): Long? = listOfNotNull(markerDeadline, syncDeadline, retransmitDeadline, markerRestartDeadline).minOrNull()
 
     fun advanceTime(nowMillis: Long) {
         if (state == State.DEAD) return
+        if (markerRestartDeadline != null && markerRestartDeadline!! <= nowMillis) {
+            markerRestartDeadline = null
+            if (followsPeerRestart()) reopenForPeerRestart(nowMillis)
+        }
         if (markerDeadline != null && markerDeadline!! <= nowMillis) {
             markerDeadline = null
             if (state == State.NEGOTIATING && appendOutput(MARKER)) {
@@ -379,6 +389,10 @@ class Iap2LinkEngine(
         while (receive.size >= 2 &&
             !(receive[0] == 0xFF.toByte() && receive[1] == 0x5A.toByte())
         ) {
+            if (followsPeerRestart() && receive.matchesStartOf(MARKER)) {
+                if (receive.size < MARKER.size) return false // the rest of the marker is on its way
+                if (markerRestartDeadline == null) markerRestartDeadline = nowMillis + MARKER_RESTART_WAIT_MILLIS
+            }
             receive.discard(1)
         }
         if (receive.size < HEADER_BYTES) return false
@@ -440,9 +454,7 @@ class Iap2LinkEngine(
             // 发起方 SYN，属于「它已应答」的信号（见下方 ACK 分支），再回一条就会形成
             // 双方互回 SYN|ACK 的无限乒乓（单测暴露：两个引擎互相喂帧时协商永不收敛）。
             val isPureSyn = (control and CONTROL_ACKNOWLEDGEMENT) == 0
-            if (allowPeerRestart && !adapterResponder && !echoFirst && state == State.NORMAL &&
-                sync != null && isPureSyn && sequence != adoptedSynSequence
-            ) {
+            if (followsPeerRestart() && sync != null && isPureSyn && sequence != adoptedSynSequence) {
                 resetForPeerRestart()
             }
             if (adapterResponder) {
@@ -521,9 +533,24 @@ class Iap2LinkEngine(
         }
     }
 
+    private fun followsPeerRestart(): Boolean = allowPeerRestart && !adapterResponder && !echoFirst && state == State.NORMAL
+
+    /** The car sent only its marker, so it is waiting for ours: open the link as [start] does. */
+    private fun reopenForPeerRestart(nowMillis: Long) {
+        resetForPeerRestart()
+        // Until the car's new SYN arrives, no ACK may finish the negotiation on the old table.
+        peerSynchronization = null
+        adoptedSynSequence = null
+        lastEchoPeerSequence = null
+        sentSequence = INITIAL_SEQUENCE
+        lastReceivedInOrder = 0
+        initiate(nowMillis)
+    }
+
     /** Back to negotiating, with nothing left over from the old link; the SYN is answered next. */
     private fun resetForPeerRestart() {
         state = State.NEGOTIATING
+        markerRestartDeadline = null
         unacknowledged.clear()
         sendBacklog.clear()
         pendingEvents.clear()
@@ -784,6 +811,7 @@ class Iap2LinkEngine(
         markerDeadline = null
         syncDeadline = null
         retransmitDeadline = null
+        markerRestartDeadline = null
         output.reset()
         pendingEvents.clear()
         sendBacklog.clear()
@@ -827,6 +855,9 @@ class Iap2LinkEngine(
             }
         }
 
+        /** The buffer begins with [pattern], or with as much of it as has arrived. */
+        fun matchesStartOf(pattern: ByteArray): Boolean = (0 until minOf(size, pattern.size)).all { this[it] == pattern[it] }
+
         fun peek(count: Int): ByteArray = bytes.copyOfRange(head, head + count)
 
         fun take(count: Int): ByteArray {
@@ -861,6 +892,9 @@ class Iap2LinkEngine(
         private const val INITIAL_SEQUENCE = 99
         private const val MARKER_RESEND_MILLIS = 1_000L
         private const val SYNC_RESEND_MILLIS = 500L
+
+        /** Long enough for a SYN sent along with the marker, well short of the car's next marker. */
+        private const val MARKER_RESTART_WAIT_MILLIS = 250L
         private const val ACK_SLACK = 10
 
         private fun sequenceDistance(

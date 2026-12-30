@@ -26,7 +26,10 @@ class Iap2LinkChannel(
     private val engine = Iap2LinkEngine().apply { adapterResponder = adapterMode }
     private val lock = Object()
     private val controls = LinkedBlockingQueue<ByteArray?>()
-    private val readyLatch = CountDownLatch(1)
+
+    /** Opens when the link is up; a new one takes its place when the car starts the link over. */
+    @Volatile
+    private var readyLatch = CountDownLatch(1)
 
     @Volatile
     private var terminated = false
@@ -239,6 +242,8 @@ class Iap2LinkChannel(
 
                 is Iap2LinkEngine.Event.Restarted -> {
                     controls.clear()
+                    readySignalled = false
+                    readyLatch = CountDownLatch(1)
                     restarts++
                     controls.offer(RESTARTED) // wakes a waiting reader
                     // Log the new link as fully as the first one

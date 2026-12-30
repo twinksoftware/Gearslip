@@ -56,6 +56,7 @@ object Iap2MessageIds {
     const val MFI_RESPONSE = 0xAA03 // 配件 → 手机（参数0=签名）
     const val MFI_AUTHENTICATION_FAILED = 0xAA04 // 手机 → 配件
     const val MFI_AUTHENTICATION_SUCCEEDED = 0xAA05 // 手机 → 配件（自报结果）
+    const val MFI_AUTHENTICATION_SERIAL = 0xAA06 // car → phone, before the certificate on some cars
 
     // ---- 配件 bring-up 期间发来的订阅请求（接收并忽略即可）----
     const val START_NOW_PLAYING_UPDATES = 0x5000
@@ -81,6 +82,7 @@ object Iap2MessageIds {
             DEVICE_TRANSPORT_IDENTIFIER -> "DeviceTransportIdentifier"
             REQUEST_ACCESSORY_WIFI_CONFIGURATION -> "RequestAccessoryWiFiConfiguration"
             ACCESSORY_WIFI_CONFIGURATION -> "AccessoryWiFiConfiguration"
+            MFI_AUTHENTICATION_SERIAL -> "AuthenticationSerialNumber"
             START_HID -> "StartHID"
             DEVICE_HID_REPORT -> "DeviceHIDReport"
             ACCESSORY_HID_REPORT -> "AccessoryHIDReport"

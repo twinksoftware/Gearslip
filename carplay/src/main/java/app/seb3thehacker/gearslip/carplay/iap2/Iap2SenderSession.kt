@@ -244,6 +244,8 @@ class Iap2SenderSession(
                     if (channel.restarts > MAX_LINK_RESTARTS) throw IOException("the car keeps starting the link over")
                     log("iap2 the car started the link over - running the handshake again on the new link")
                     resetForRestart()
+                    // Messages are cut to the size the car's new link table allows, so wait for it.
+                    if (!channel.awaitReady(SILENT_CAR_MS)) throw IOException("the car didn't open the link again")
                 }
             }
         } finally {
@@ -289,7 +291,7 @@ class Iap2SenderSession(
             log("iap2 identified as real car ($identityText) - MFi prefers 20B (real iPhone capture length; 32B unstable on real cars)")
         }
         send(Iap2MessageIds.MFI_REQUEST_CERTIFICATE)
-        val certificate = expect(Iap2MessageIds.MFI_CERTIFICATE, deadline)
+        val certificate = expectCertificate(deadline)
         log("iap2 rx=0xaa01 certificate bytes=${certificate.body.size} (verification skipped)")
         // 挑战长度按接收端身份选择（2026-10-11 奥迪字节级实测修正）：
         //  - 真车系（Audi/Delphi MIB 等）：**20B 首试**。真 iPhone 实录（carplay-wifi-extractor
@@ -967,6 +969,26 @@ class Iap2SenderSession(
         log("iap2 tx=0x${messageId.toString(16).padStart(4, '0')} (fire-and-forget)")
     }
 
+    /**
+     * Waits for the certificate. Some cars send their chip's serial number first and hold the
+     * certificate back until asked again, which an iPhone does once.
+     */
+    private fun expectCertificate(deadline: Long): Iap2Csm.Frame {
+        var askedAgain = false
+        while (true) {
+            val frame =
+                expectAnyOrNull(setOf(Iap2MessageIds.MFI_CERTIFICATE, Iap2MessageIds.MFI_AUTHENTICATION_SERIAL), deadline)
+                    ?: throw IOException("Timed out waiting for 0x${Iap2MessageIds.MFI_CERTIFICATE.toString(16)}")
+            if (frame.messageId == Iap2MessageIds.MFI_CERTIFICATE) return frame
+            // The number itself identifies the car, so it stays out of the log.
+            log("iap2 rx=0xaa06 authentication serial bytes=${frame.body.size}")
+            if (!askedAgain) {
+                askedAgain = true
+                send(Iap2MessageIds.MFI_REQUEST_CERTIFICATE)
+            }
+        }
+    }
+
     private fun expect(
         messageId: Int,
         deadline: Long,
@@ -984,8 +1006,14 @@ class Iap2SenderSession(
     private fun expectOrNull(
         messageId: Int,
         deadlineNanos: Long,
+    ): Iap2Csm.Frame? = expectAnyOrNull(setOf(messageId), deadlineNanos)
+
+    /** [expectOrNull] for whichever of [messageIds] comes first. */
+    private fun expectAnyOrNull(
+        messageIds: Set<Int>,
+        deadlineNanos: Long,
     ): Iap2Csm.Frame? {
-        pendingFrames.firstOrNull { it.messageId == messageId }?.let {
+        pendingFrames.firstOrNull { it.messageId in messageIds }?.let {
             pendingFrames.remove(it)
             return it
         }
@@ -997,7 +1025,7 @@ class Iap2SenderSession(
                 if (!channel.isAlive) return null
                 continue
             }
-            if (frame.messageId == messageId) return frame
+            if (frame.messageId in messageIds) return frame
             log(
                 "iap2 rx=0x${frame.messageId.toString(16).padStart(4, '0')} " +
                     "(${Iap2MessageIds.nameOf(frame.messageId)}), unexpected, stashed for later",

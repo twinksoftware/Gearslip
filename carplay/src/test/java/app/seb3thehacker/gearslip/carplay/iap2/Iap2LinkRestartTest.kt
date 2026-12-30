@@ -72,4 +72,54 @@ class Iap2LinkRestartTest {
         assertEquals(null, engine.pollEvent())
         assertEquals(0, engine.takeOutput().size)
     }
+
+    @Test
+    fun aMarkerAloneOpensTheLinkAgain() {
+        val engine = establishedLink(allowRestart = true)
+        engine.sendControl(byteArrayOf(1, 2, 3), 30)
+        engine.takeOutput()
+
+        // In two pieces, as Bluetooth may deliver it
+        engine.feed(bytes("ff5502"), 40)
+        engine.feed(bytes("00ee10"), 41)
+        assertEquals(null, engine.pollEvent())
+        engine.advanceTime(291)
+        assertTrue(engine.pollEvent() is Iap2LinkEngine.Event.Restarted)
+        assertEquals(Iap2LinkEngine.State.NEGOTIATING, engine.state)
+        val opening = engine.takeOutput()
+        assertArrayEquals(Iap2LinkEngine.MARKER, opening.copyOf(6))
+        assertEquals(0x80, opening[10].toInt() and 0xFF)
+
+        // An ACK can't finish the negotiation before the car's new SYN, and more markers change nothing
+        engine.feed(ackOfEcho, 300)
+        engine.feed(Iap2LinkEngine.MARKER, 310)
+        assertEquals(Iap2LinkEngine.State.NEGOTIATING, engine.state)
+        engine.feed(synVersion2, 320)
+        val echo = engine.takeOutput()
+        engine.feed(ack(0xE3, echo[5].toInt() and 0xFF), 330)
+        assertEquals(Iap2LinkEngine.State.NORMAL, engine.state)
+        assertEquals(null, engine.pollEvent())
+    }
+
+    @Test
+    fun aSynRightAfterTheMarkerIsOneRestart() {
+        val engine = establishedLink(allowRestart = true)
+        engine.feed(Iap2LinkEngine.MARKER + synVersion2, 40)
+        assertTrue(engine.pollEvent() is Iap2LinkEngine.Event.Restarted)
+        val echo = engine.takeOutput()
+        assertEquals(0xC0, echo[4].toInt() and 0xFF)
+        engine.feed(ack(0xE3, echo[5].toInt() and 0xFF), 50)
+        engine.advanceTime(400)
+        assertEquals(Iap2LinkEngine.State.NORMAL, engine.state)
+        assertEquals(null, engine.pollEvent())
+    }
+
+    @Test
+    fun withoutPermissionALateMarkerIsIgnored() {
+        val engine = establishedLink(allowRestart = false)
+        engine.feed(Iap2LinkEngine.MARKER, 30)
+        engine.advanceTime(400)
+        assertEquals(Iap2LinkEngine.State.NORMAL, engine.state)
+        assertEquals(0, engine.takeOutput().size)
+    }
 }

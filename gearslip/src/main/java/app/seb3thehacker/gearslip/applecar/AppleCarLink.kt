@@ -16,6 +16,7 @@ import app.seb3thehacker.gearslip.car.CarBluetooth
 import app.seb3thehacker.gearslip.car.CarKeys
 import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.car.CarSettings
+import app.seb3thehacker.gearslip.SessionReport
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
 import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
@@ -228,6 +229,7 @@ object AppleCarLink {
         }
         log.i("connecting to a CarPlay car")
         CarCallNotice.clear(app)
+        SessionReport.beginCarPlay()
         SessionStatus.setRoute(SessionStatus.Route.CARPLAY_WIFI)
         SessionStatus.connecting("Connecting to $name over Bluetooth")
         // Now, while Gearslip is most likely on screen: see MicKeepAlive.
@@ -257,10 +259,14 @@ object AppleCarLink {
                         CarPlaySession.Phase.PROJECTING -> {
                             AppSettings.putString(app, KEY_KNOWN_CAR, device.address)
                             knownCarFlow.value = device.address
+                            SessionReport.carPlayConnected()
                             SessionStatus.projecting()
                             onProjecting?.invoke(device)
                         }
-                        CarPlaySession.Phase.FAILED -> SessionStatus.failed("CarPlay connection failed", detail)
+                        CarPlaySession.Phase.FAILED -> {
+                            SessionReport.carPlayFailed(detail, "Wi-Fi")
+                            SessionStatus.failed("CarPlay connection failed", detail)
+                        }
                         CarPlaySession.Phase.ENDED -> SessionStatus.disconnected()
                     }
                 }
@@ -321,6 +327,8 @@ object AppleCarLink {
                 ) {
                     CarKeys.onKey(keyCode, down, longPress = false)
                 }
+
+                override fun onSignInFailed(reason: String) = SessionReport.carPlayFailed(reason, "Bluetooth sign-in")
 
                 override fun onSilentCar() = SessionStatus.stillConnecting(SessionStatus.Link.CARPLAY_SILENT)
 

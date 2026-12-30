@@ -102,6 +102,9 @@ class CarPlaySession(
         /** The car has said nothing on any Bluetooth connection for [SILENT_PATIENCE_MS]. */
         fun onSilentCar() {}
 
+        /** A Bluetooth sign-in failed for [reason]. The session keeps trying, so it isn't [Phase.FAILED]. */
+        fun onSignInFailed(reason: String) {}
+
         /** The screen stream ended (the car went away or [stop] ran). Stop drawing. */
         fun onScreenStopped()
 
@@ -196,6 +199,10 @@ class CarPlaySession(
         listener.onPhase(phase, detail)
     }
 
+    private fun signInFailed(reason: String) {
+        if (!cancelled && !isProjecting) listener.onSignInFailed(reason)
+    }
+
     // --- Start and stop ----------------------------------------------------------------------
 
     /**
@@ -245,6 +252,7 @@ class CarPlaySession(
                     btClient?.restAfterSilence()
                     countSilence()
                 },
+                onSessionFailed = ::signInFailed,
             )
         btClient =
             Iap2BluetoothClient(
@@ -258,6 +266,7 @@ class CarPlaySession(
                     btServer?.republish()
                     countSilence()
                 },
+                onSessionFailed = ::signInFailed,
                 knownCarSsid = { boundSsid },
                 onGeneration = onGeneration,
                 targetProvider = target,

@@ -44,6 +44,8 @@ class Iap2BluetoothServer(
     private val onCarCalled: () -> Unit = {},
     /** The car called in and then said nothing. */
     private val onSilentCar: () -> Unit = {},
+    /** A Bluetooth session ended before the car handed over its Wi-Fi; the car may call again. */
+    private val onSessionFailed: (String) -> Unit = {},
 ) {
     companion object {
         /**
@@ -234,6 +236,7 @@ class Iap2BluetoothServer(
             )
         } catch (error: IOException) {
             log("SESSION failed: ${error.message}")
+            onSessionFailed(error.message ?: error.javaClass.simpleName)
             if (error is Iap2SenderSession.SilentCarException) onSilentCar()
         } finally {
             activeChannel = null

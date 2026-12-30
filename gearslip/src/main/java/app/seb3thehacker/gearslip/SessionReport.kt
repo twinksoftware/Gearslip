@@ -26,6 +26,7 @@ object SessionReport {
         SERVICE_DISCOVERY("service discovery failed"),
         VIDEO("video stream failed"),
         BYEBYE("head unit ended the session"),
+        CARPLAY("CarPlay connection failed"),
         CRASH("app crash"),
         UNKNOWN("unclassified"),
     }
@@ -100,6 +101,27 @@ object SessionReport {
         headUnit = ""; profile = ""; video = ""; lastStream = ""; lastState = ""
         printed = false
     }
+
+    /**
+     * Starts the report over for a CarPlay session. It only heads the exported log: the usage note
+     * describes Android Auto sessions, so [print] leaves this one alone.
+     */
+    fun beginCarPlay() {
+        begin(wireless = true)
+        link = "carplay"
+        audioMode = ""
+        printed = true
+    }
+
+    /** The car's screen came up over CarPlay, so the tries that failed before it don't count. */
+    fun carPlayConnected() {
+        category = Category.NONE
+        failure = ""; lastState = ""; failCode = ""; failedAfter = 0
+    }
+
+    /** Records a CarPlay failure. Quoted names, like the car's Wi-Fi network, are left out. */
+    fun carPlayFailed(detail: String, state: String) =
+        fail(Category.CARPLAY, detail.replace(Regex("\"[^\"]*\""), "(name left out)"), state)
 
     /** Moves the session's furthest stage on; never back. */
     private fun reached(next: Stage) { if (next > stage) stage = next }
@@ -194,6 +216,7 @@ object SessionReport {
             append(row("detail", failure))
             append(row("failed in state", lastState))
             append(row("duration", "${seconds}s"))
+            append(row("connection", link))
             append("\n")
             append(row("gearslip", "$appVersion (code $appCode)"))
             append(row("phone", "${Build.MANUFACTURER} ${Build.MODEL}"))

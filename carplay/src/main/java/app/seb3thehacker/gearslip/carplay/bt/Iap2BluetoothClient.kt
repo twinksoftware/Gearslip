@@ -36,6 +36,8 @@ class Iap2BluetoothClient(
     private val onEndpointUpdate: (Iap2SenderSession.CarPlayEndpoint) -> Unit = {},
     /** The car took the connection and said nothing; called before the wait ahead of the next try. */
     private val onSilentCar: () -> Unit = {},
+    /** A Bluetooth session ended before the car handed over its Wi-Fi; another try follows. */
+    private val onSessionFailed: (String) -> Unit = {},
     /** 发送端链路断开（保活泵退出）时通知主控（释放僵尸轮次，见 SessionController.onSenderLinkClosed）。 */
     private val onLinkClosed: () -> Unit = {},
     /** 本进程已知的车机热点 SSID（本轮无新凭据时沿用，避免每轮 8 秒拆链）。 */
@@ -407,6 +409,7 @@ class Iap2BluetoothClient(
             return true
         } catch (error: IOException) {
             log("BT-C: SESSION failed - ${error.message}")
+            onSessionFailed(error.message ?: error.javaClass.simpleName)
             return error !is Iap2SenderSession.SilentCarException
         } finally {
             activeChannel = null
