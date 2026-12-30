@@ -94,7 +94,7 @@
     <string name="recommended_podcasts">Pòdcasts</string>
     <string name="recommended_other">Altres aplicacions interessants</string>
     <string name="recommended_about_organic">Mapes i rutes fora de línia.</string>
-    <string name="recommended_about_vela">Navegació gir-a-gir sense Google.</string>
+    <string name="recommended_about_vela">Navegació gir-a-gir amb tràfic en temps real.</string>
     <string name="recommended_about_ytm">Reproductor de música de Youtube.</string>
     <string name="recommended_about_antennapod">Pòdcasts, capítols i tot.</string>
     <string name="usage_debug_build">Construcció de depuració: Les notes seran mantingudes separades i mai seran contades com a estats</string>
@@ -130,7 +130,7 @@
     <string name="cert_download">Descàrrega des de assdk</string>
     <string name="cert_downloaded">Certificat descarregat.</string>
     <string name="cert_download_failed">Error de descàrrega: %1$s</string>
-    <string name="cert_download_sub">El certificat del projecte de codi lliure aasdk està publicat a GitHub. Molts cotxes ho accepten, però alguns cotxes del 2020 ho rebutgen</string>
+    <string name="cert_download_sub">El certificat del projecte de codi lliure aasdk està publicat a GitHub. Alguns cotxes d\'a partir del 2020 el rebutgen</string>
     <string name="cert_import">Importa el meu propi fitxer</string>
     <string name="cert_import_sub">Un fitxer .p12 amb clau privada. Usa la teva pròpia clau quan el teu cotxe rebutgi el certificat aasdk</string>
     <string name="cert_remove_imported">Esborra certificats importats</string>
@@ -325,7 +325,7 @@
     <string name="help_aa_off">Apaga Android Auto.</string>
     <string name="help_aa_off_detail">Deshabilita o desinstal·la l\'aplicació Android Auto, per a que el cotxe parli amb Gearslip.</string>
     <string name="help_cert">Carrega un certificat.</string>
-    <string name="help_cert_detail">Sota Connexió a la pantalla d\'inici, descarrega el certificat aasdk, el qual molts cotxes accepten. Si el teu car el rebutja, importa el teu propi.</string>
+    <string name="help_cert_detail">Sota Connexió a la pantalla d\'inici, tria d\'on ve el teu certificat: el projecte aasdk, un enllaç, o un arxiu.</string>
     <string name="help_mic">Habilita el microfon.</string>
     <string name="help_mic_detail">Android no deixarà que una aplicació de música usi el cotxe sense això. Gearslip escolta només quan marques el micròfon o pitges el botó del volant per a parlar.</string>
     <string name="help_plug_in">Connecta\'ho, o connecta-ho inal·lambricament.</string>
@@ -396,7 +396,7 @@
     <string name="certsetup_failed">Descàrrega fallada</string>
     <string name="certsetup_retry">Reintentar</string>
     <string name="certsetup_import_sub">Un fitxer .p12 amb la seva clau privada. Usa la teva pròpia clau si el teu cotxe rebutja el certificat aasdk.</string>
-    <string name="certsetup_skip">Salta la configuració de connexió del cotxe</string>
+    <string name="certsetup_skip">Salta per ara</string>
     <string name="certsetup_loaded">Els cotxes només accepten certificats emesos per Google, i en teniu un de carregat.</string>
     <string name="certsetup_choose">Els cotxes només accepten certificats emesos per Google. Gearslip no n\'inclou cap; per tant, tria d\'on prové el teu.</string>
     <string name="certsetup_aasdk_sub">El projecte de codi obert aasdk publica aquest certificat a github.com/opencardev/aasdk. La majoria de cotxes l\'accepten. Alguns, a partir del 2020 aproximadament, el rebutgen; en aquests casos, cal que importeu el vostre propi certificat.</string>
@@ -1141,4 +1141,16 @@
     <string name="passenger_unlock_warning_body">El conductor no l\'ha d\'utilitzar mai. Fer servir una pantalla mentre es condueix és perillós i, en molts llocs, és il·legal. Si l\'encens, ho fas sota la teva pròpia responsabilitat.</string>
     <string name="passenger_unlock_warning_confirm">Encendre</string>
     <string name="certsetup_other_ways">Altres vies</string>
+    <string name="certsetup_skip_note">Android Auto no es connectarà sense un certificat.</string>
+    <string name="cert_unreachable">No s\'ha pogut connectar amb GitHub. Comprova la teva connexió i torna-ho a provar.</string>
+    <string name="certsetup_none">No s\'ha carregat cap certificat encara.</string>
+    <string name="certsetup_loaded_aasdk">Ara carregat: descàrrega aasdk</string>
+    <string name="certsetup_loaded_imported">Ara carregat: certificat importat</string>
+    <string name="certsetup_loaded_adb">Ara carregat: certificat enviat per adb</string>
+    <string name="certsetup_loaded_generated">Ara carregat: certificat generat</string>
+    <string name="certsetup_keep">Mantè aquest</string>
+    <string name="setup_cert_needed">Necessari per a Android Auto.</string>
+    <string name="cert_needed_title">Configura un certificat</string>
+    <string name="cert_needed_set_up">Configura</string>
+    <string name="certsetup_ready">Gearslip ho fa servir a partir de la següent connexió.</string>
 </resources>
