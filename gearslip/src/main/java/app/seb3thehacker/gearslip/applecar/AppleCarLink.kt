@@ -198,6 +198,17 @@ object AppleCarLink {
         quietSeenAt = SystemClock.elapsedRealtime()
     }
 
+    /**
+     * True while the driver's Disconnect still holds, so the car's Bluetooth coming back doesn't
+     * undo it. It holds until they connect again or the car has been gone for [SAME_VISIT_MS].
+     */
+    fun heldByDisconnect(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (quiet && now - quietSeenAt > SAME_VISIT_MS) quiet = false
+        if (quiet) quietSeenAt = now
+        return quiet
+    }
+
     /** Connects to [device], a car paired in Android's Bluetooth settings. */
     fun start(
         context: Context,

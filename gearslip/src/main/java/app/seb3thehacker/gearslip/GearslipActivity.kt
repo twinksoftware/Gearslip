@@ -280,6 +280,9 @@ class GearslipActivity : ComponentActivity(), Projection {
             GearslipTheme {
                 GearslipApp(onDisconnect = {
                     app.seb3thehacker.gearslip.applecar.AppleCarLink.disconnectedByHand()
+                    // Or the wait for a cable would end by connecting again.
+                    cableWait?.let(mainHandler::removeCallbacks)
+                    cableWait = null
                     closeAccessory("Disconnect was pressed on the phone")
                 }, onRequestCallScreening = ::requestCallScreeningRole)
                 val offer by offerBluetooth.collectAsState()
@@ -637,6 +640,10 @@ class GearslipActivity : ComponentActivity(), Projection {
         nearbyCar = address
         if (!AppSettings.wirelessAutoConnect(this)) {
             GearslipLog.i("auto-connect: wireless auto-connect is off - leaving the car's Bluetooth alone")
+            return
+        }
+        if (app.seb3thehacker.gearslip.car.CarSettings.carPlay && app.seb3thehacker.gearslip.applecar.AppleCarLink.heldByDisconnect()) {
+            GearslipLog.i("auto-connect: Disconnect was pressed - not connecting")
             return
         }
         if (descriptor != null) {
