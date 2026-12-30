@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.carplay.iap2
 
 import app.seb3thehacker.gearslip.carplay.transport.Iap2LinkChannel
+import app.seb3thehacker.gearslip.carplay.util.phoneLanguage
 import java.io.IOException
 import java.security.SecureRandom
 
@@ -204,9 +205,6 @@ class Iap2SenderSession(
 
         /** Adapter-mode MFi challenge order: the smartBox answers 20 B (reference field result). */
         private val ADAPTER_MFI_ORDER = listOf(20, 32, 16)
-
-        /** 0x4E0A value the reference sent to the smartBox (its 0x1D01 lists en/ko). */
-        const val ADAPTER_LANGUAGE = "en"
     }
 
     private fun isPlaceholderProtocol(name: String): Boolean = name.trimEnd('\u0000').endsWith(".noprotocol", ignoreCase = true)
@@ -663,7 +661,8 @@ class Iap2SenderSession(
     /** Adapter-mode device-state burst after 0x5703, in the reference/iPhone order. */
     private fun sendAdapterBurst() {
         val transportId = AdapterTransportId.get(context)
-        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, ADAPTER_LANGUAGE))
+        val language = phoneLanguage()
+        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, language))
         val nowMillis = System.currentTimeMillis()
         val timezoneMinutes =
             java.util.TimeZone
@@ -683,7 +682,7 @@ class Iap2SenderSession(
             Iap2Csm.group(1, Iap2Csm.u8(0, 1), Iap2Csm.string(1, bluetoothMac)),
         )
         log(
-            "ADAPTER: tx burst 0x4e0a(lang=$ADAPTER_LANGUAGE) 0x4e0b(tz=${timezoneMinutes}min) 0x4e0d(available=1) " +
+            "ADAPTER: tx burst 0x4e0a(lang=$language) 0x4e0b(tz=${timezoneMinutes}min) 0x4e0d(available=1) " +
                 "0x4e0e(bt=$bluetoothMac udid=$transportId) 0x4300",
         )
     }
@@ -896,7 +895,7 @@ class Iap2SenderSession(
         if (greetingsSent && !force) return
         greetingsSent = true
         send(Iap2MessageIds.WIRELESS_CARPLAY_UPDATE, Iap2Csm.u8(0, 1))
-        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, java.util.Locale.getDefault().language.ifBlank { "en" }))
+        send(Iap2MessageIds.DEVICE_LANGUAGE_UPDATE, Iap2Csm.string(0, phoneLanguage()))
         send(Iap2MessageIds.DEVICE_INFORMATION_UPDATE, Iap2Csm.string(0, deviceName))
         val epochSeconds = System.currentTimeMillis() / 1000L
         val timezoneMinutes =

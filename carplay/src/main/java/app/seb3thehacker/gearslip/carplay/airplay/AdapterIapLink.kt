@@ -9,6 +9,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
 import app.seb3thehacker.gearslip.carplay.iap2.NowPlayingFeed
 import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
+import app.seb3thehacker.gearslip.carplay.util.phoneLanguage
 import java.security.SecureRandom
 import java.util.Locale
 
@@ -41,7 +42,7 @@ class AdapterIapLink(
     /** Pacer thread runs while this is true (false in unit tests: drive with [tick]). */
     private val alive: () -> Boolean,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val language: String = Locale.getDefault().language.ifBlank { "en" },
+    private val language: String = phoneLanguage(),
     private val deviceName: String = "iPhone",
     /** A Carlinkit-style box. A car with the same receiver gets [introducePhoneLocked] instead of the box's order. */
     private val wirelessAdapter: Boolean = true,

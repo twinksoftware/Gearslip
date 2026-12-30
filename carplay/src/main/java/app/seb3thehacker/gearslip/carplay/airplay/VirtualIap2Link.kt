@@ -8,6 +8,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.MfiLengthMemory
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
 import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
+import app.seb3thehacker.gearslip.carplay.util.phoneLanguage
 import java.security.SecureRandom
 import java.util.TimeZone
 import java.util.UUID
@@ -701,7 +702,7 @@ class VirtualIap2Link(
         sendCsmLocked(AUX_STATUS_NOTIFICATION, Iap2Csm.param(0x0006, ByteArray(0)))
         sendCsmLocked(
             DEVICE_LANGUAGE,
-            Iap2Csm.param(0, "zh".toByteArray(Charsets.UTF_8)),
+            Iap2Csm.param(0, phoneLanguage().toByteArray(Charsets.UTF_8)),
         )
         sendCsmLocked(DEVICE_TIME, mib3DeviceTimeParams())
         sendCsmLocked(
