@@ -7,6 +7,7 @@ import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarText
 import androidx.car.app.model.Distance
+import app.seb3thehacker.gearslip.car.UnitSystem
 import androidx.car.app.model.InputCallbackDelegate
 import androidx.car.app.model.OnClickDelegate
 import app.seb3thehacker.gearslip.car.DrivingLock
@@ -234,15 +235,14 @@ fun CarColor?.color(dark: Boolean, default: Color): Color = when (this?.type) {
 }
 
 /**
- * "500 ft", "2.4 mi". The app picks the unit and its rounding; when that's the other system from
- * the one chosen in Gearslip's settings, the distance is converted and rounded here instead.
+ * "500 ft", "300 yd", "2.4 mi". The app picks the unit and its rounding; when that isn't one the
+ * units chosen in Gearslip's settings use (km for miles, or feet where the UK wants yards), the
+ * distance is converted and rounded here instead.
  */
 fun Distance?.display(): String {
     val distance = this ?: return ""
-    val appImperial = displayUnit in setOf(Distance.UNIT_MILES, Distance.UNIT_MILES_P1, Distance.UNIT_FEET, Distance.UNIT_YARDS)
-    val appMetric = displayUnit in setOf(Distance.UNIT_METERS, Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1)
-    val imperial = app.seb3thehacker.gearslip.car.CarSettings.imperial()
-    if ((imperial && appMetric) || (!imperial && appImperial)) return convertDistance(distance.meters(), imperial)
+    val units = app.seb3thehacker.gearslip.car.CarSettings.unitSystem()
+    if (displayUnit !in acceptedUnits(units)) return convertDistance(distance.meters(), units)
     val unit = when (displayUnit) {
         Distance.UNIT_METERS -> "m"
         Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1 -> "km"
@@ -259,6 +259,13 @@ fun Distance?.display(): String {
     return "%.${decimals}f $unit".format(distance.displayDistance)
 }
 
+/** The app's own units that can be shown as they are under [units]. */
+private fun acceptedUnits(units: UnitSystem): Set<Int> = when {
+    !units.miles -> setOf(Distance.UNIT_METERS, Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1)
+    units.yards -> setOf(Distance.UNIT_MILES, Distance.UNIT_MILES_P1, Distance.UNIT_YARDS)
+    else -> setOf(Distance.UNIT_MILES, Distance.UNIT_MILES_P1, Distance.UNIT_FEET)
+}
+
 internal fun Distance.meters(): Double = displayDistance * when (displayUnit) {
     Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1 -> 1000.0
     Distance.UNIT_MILES, Distance.UNIT_MILES_P1 -> 1609.344
@@ -268,13 +275,15 @@ internal fun Distance.meters(): Double = displayDistance * when (displayUnit) {
 }
 
 /**
- * Rounded the way a nav app would: feet in steps of 50 under a tenth of a mile, metres in steps
- * of 10 (50 past 300) under a kilometre, one decimal under 10 miles or km, whole numbers above.
+ * Rounded the way a nav app would: feet in steps of 50 under a tenth of a mile, yards in steps of
+ * 10 under a quarter mile (as UK sat navs and road signs do), metres in steps of 10 (50 past 300)
+ * under a kilometre, one decimal under 10 miles or km, whole numbers above.
  */
-private fun convertDistance(meters: Double, imperial: Boolean): String {
-    if (imperial) {
+internal fun convertDistance(meters: Double, units: UnitSystem): String {
+    if (units.miles) {
         val miles = meters / 1609.344
-        if (miles < 0.1) return "${(meters / 0.3048 / 50).roundToInt() * 50} ft"
+        if (units.yards && miles < 0.25) return "${(meters / 0.9144 / 10).roundToInt() * 10} yd"
+        if (!units.yards && miles < 0.1) return "${(meters / 0.3048 / 50).roundToInt() * 50} ft"
         return if (miles < 10) "%.1f mi".format(miles) else "%.0f mi".format(miles)
     }
     if (meters < 1000) {
