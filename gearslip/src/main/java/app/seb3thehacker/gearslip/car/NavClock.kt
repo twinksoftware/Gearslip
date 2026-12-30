@@ -1,5 +1,9 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.filled.DoNotDisturbOn
+import androidx.compose.material.icons.Icons
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -67,6 +71,7 @@ internal fun NavClock(navigator: CarNavigator) {
     val side by CarSettings.navBarPosition.collectAsState()
     val vertical = side != NavBarPosition.BOTTOM
     val link by rememberPhoneLink()
+    val quiet by CarSettings.doNotDisturb.collectAsState()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     // Big digits and no AM/PM: the driver knows which half of the day it is.
@@ -91,24 +96,38 @@ internal fun NavClock(navigator: CarNavigator) {
                     .background(accent),
             )
         }
-        // The same card in either bar: the time, with the connection and battery under it.
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val time = @Composable { size: Int ->
             Text(
                 "$hours:$minutes",
-                style = TextStyle(fontSize = 21.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontSize = size.sp, lineHeight = (size + 1).sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+        val status = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (quiet) Icon(Icons.Filled.DoNotDisturbOn, stringResource(R.string.notif_dnd), Modifier.size(14.dp))
                 // A side bar is too narrow for the network's name.
                 PhoneLinkIcon(link, label = !vertical)
                 if (battery.percent >= 0) BatteryIcon(battery)
             }
         }
+        // One row along the bottom, with the time at the end. A side bar stacks them.
+        if (vertical) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                time(21)
+                status()
+            }
+        } else {
+            Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                status()
+                time(26)
+            }
+        }
     }
 }
 
-/** The phone's battery, filled to its level, the percentage inside and a bolt beside it while charging. */
+/** The phone's battery, filled to its level, with a bolt inside while charging. */
 @Composable
 private fun BatteryIcon(battery: CarEnvironment.Battery) {
     val surface = MaterialTheme.colorScheme.surface
@@ -137,21 +156,12 @@ private fun BatteryIcon(battery: CarEnvironment.Battery) {
                     CornerRadius(2.dp.toPx()),
                 )
             }
-            Text(
-                "${battery.percent}",
+            if (battery.charging) {
                 // Centred in the body, not counting the nub.
-                Modifier.padding(end = 3.dp),
-                style = TextStyle(fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        if (battery.charging) {
-            Canvas(Modifier.size(width = 8.dp, height = 12.dp)) {
-                val w = size.width
-                val h = size.height
-                drawPath(
-                    Path().apply {
+                Canvas(Modifier.padding(end = 3.dp).size(width = 9.dp, height = 13.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val bolt = Path().apply {
                         moveTo(w * 0.6f, 0f)
                         lineTo(0f, h * 0.58f)
                         lineTo(w * 0.45f, h * 0.58f)
@@ -159,9 +169,11 @@ private fun BatteryIcon(battery: CarEnvironment.Battery) {
                         lineTo(w, h * 0.4f)
                         lineTo(w * 0.55f, h * 0.4f)
                         close()
-                    },
-                    on,
-                )
+                    }
+                    // Edged in the background's colour, so it shows over the fill and beyond it.
+                    drawPath(bolt, surface, style = Stroke(2.dp.toPx()))
+                    drawPath(bolt, on)
+                }
             }
         }
     }
