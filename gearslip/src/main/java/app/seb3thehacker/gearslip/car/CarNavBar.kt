@@ -97,13 +97,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
 // The nav bar along the bottom of the car screen: home, apps, the assistant, running apps,
 // the next turn or a call, the player, and the clock. Split out of CarUi.kt.
@@ -281,75 +278,6 @@ internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
     }
 }
 
-/** The time, the phone's battery and the temperature; opens the dashboard. */
-@Composable
-private fun NavClock(navigator: CarNavigator) {
-    val battery by CarEnvironment.battery.collectAsState()
-    val now by rememberNow()
-    val weather by Weather.state.collectAsState()
-    val weatherData = (weather as? WeatherState.Ready)?.data
-    val side by CarSettings.navBarPosition.collectAsState()
-    val vertical = side != NavBarPosition.BOTTOM
-                // Weather no longer has its own chip - the temperature alone (no icon, no room
-                // for one) sits where "Night"/"Day" used to, freeing a whole chip's width for the
-                // Home button above.
-                // The clock is also the notifications button: the dashboard lists them under the
-                // calendar and weather, and a dot here marks anything unread.
-                val unread by CarNotifications.unread.collectAsState()
-                NavChip(
-                    padding = if (vertical) 3.dp else 10.dp,
-                    selected = navigator.current == CarScreen.Dashboard || navigator.current is CarScreen.Notifications,
-                    onClick = { navigator.dashboard() },
-                ) {
-                    if (unread > 0) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 8.dp, y = (-2).dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                    Column(horizontalAlignment = if (vertical) Alignment.CenterHorizontally else Alignment.End) {
-                        Text(
-                            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)),
-                            style = if (vertical) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            if (battery.percent >= 0) {
-                                Text(
-                                    "${battery.percent}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                if (battery.charging) {
-                                    ChargingGlyph(Modifier.size(13.dp))
-                                }
-                            }
-                            // A side bar is too narrow for both on one line.
-                            if (!vertical) weatherData?.let { w ->
-                                Text(
-                                    "  ·  ${w.temp}°",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (vertical) weatherData?.let { w ->
-                            Text(
-                                "${w.temp}°",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-}
-
 /**
  * Home: the map, with the player or lyrics beside it. While a map app runs, the button wears that
  * app's icon and a long press offers to close it, so the app needs no icon of its own on the bar.
@@ -463,7 +391,7 @@ private fun NavAppIcon(
 
 /** A tappable group in the bar that stays highlighted while its screen is open, like [NavItem]. */
 @Composable
-private fun NavChip(selected: Boolean, onClick: () -> Unit, padding: Dp = 10.dp, content: @Composable BoxScope.() -> Unit) {
+internal fun NavChip(selected: Boolean, onClick: () -> Unit, padding: Dp = 10.dp, content: @Composable BoxScope.() -> Unit) {
     GsIconBox(onClick, colors = navColors(selected), latched = selected) {
         Box(Modifier.padding(horizontal = padding, vertical = 2.dp)) { content() }
     }
@@ -803,28 +731,5 @@ private fun DockedPill(navigator: CarNavigator, now: app.seb3thehacker.gearslip.
                 )
             }
         }
-    }
-}
-
-/**
- * A filled lightning bolt, next to the battery percentage instead of the word "charging" - the
- * core Material icon set this project ships (no extended pack, to keep the app small) has no
- * bolt, so this is drawn rather than a vector asset.
- */
-@Composable
-private fun ChargingGlyph(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val bolt = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.58f, 0f)
-            lineTo(w * 0.12f, h * 0.58f)
-            lineTo(w * 0.46f, h * 0.58f)
-            lineTo(w * 0.42f, h)
-            lineTo(w * 0.88f, h * 0.40f)
-            lineTo(w * 0.54f, h * 0.40f)
-            close()
-        }
-        drawPath(bolt, tint)
     }
 }
