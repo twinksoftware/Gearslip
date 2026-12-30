@@ -45,7 +45,10 @@ object ServerAssistant : Assistant {
     // gets round to answering.
     private val requests = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override suspend fun ask(heard: String): Answer {
+    /** It is the driver's own, so "call mum" may come back as a command and dial. */
+    override val mayCall get() = true
+
+    override suspend fun ask(heard: String, isReply: Boolean): Answer {
         val request = requests.async { post(heard) }
         return try {
             request.await()

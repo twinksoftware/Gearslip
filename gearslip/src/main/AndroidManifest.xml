@@ -110,7 +110,8 @@
 
     <!--
       A Gearslip app's service requires this, so only an app signed with Gearslip's own key can
-      bind it and read what it shows (docs/BUILDING_APPS.md, "Gearslip apps").
+      bind it and read what it shows (docs/BUILDING_APPS.md, "Gearslip apps"). A voice
+      assistant's service requires it too.
     -->
     <permission
         android:name="app.seb3thehacker.gearslip.permission.BIND_APP"
@@ -131,6 +132,10 @@
     <!-- Apps written for Gearslip's own app protocol (docs/BUILDING_APPS.md, "Gearslip apps"). -->
     <intent>
         <action android:name="app.seb3thehacker.gearslip.APP" />
+    </intent>
+    <!-- Apps that answer what the driver says when Gearslip has no command for it. -->
+    <intent>
+        <action android:name="app.seb3thehacker.gearslip.ASSISTANT" />
     </intent>
     <intent>
         <action android:name="android.intent.action.MAIN" />

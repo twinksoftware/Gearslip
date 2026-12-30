@@ -24,6 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Checkbox
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.material.icons.filled.Add
@@ -63,6 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.car.AppTheme
+import app.seb3thehacker.gearslip.car.AssistantApps
+import app.seb3thehacker.gearslip.car.AssistantChoice
+import app.seb3thehacker.gearslip.host.GearslipAppInfo
 import app.seb3thehacker.gearslip.car.CarApps
 import app.seb3thehacker.gearslip.car.LauncherMode
 import app.seb3thehacker.gearslip.car.CarSettings
@@ -194,8 +200,9 @@ private fun ServerRow(
     example: String,
     server: CarSettings.Server,
     onSave: (CarSettings.Server) -> Unit,
+    startOpen: Boolean = false,
 ) {
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startOpen) }
     SettingsRow(
         title,
         Modifier.clickable { editing = true },
@@ -252,6 +259,127 @@ private fun ServerRow(
             }
         },
     )
+}
+
+/** Who answers what Gearslip has no command for: nobody, the driver's AI server, or another app. */
+@Composable
+private fun VoiceAssistantRows() {
+    val context = LocalContext.current
+    val choice by CarSettings.voiceAssistant.collectAsState()
+    val aiServer by CarSettings.aiServer.collectAsState()
+    var apps by remember { mutableStateOf<List<GearslipAppInfo>>(emptyList()) }
+    var picking by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<GearslipAppInfo?>(null) }
+    var serverPicked by remember { mutableStateOf(false) }
+    // Again each time the window opens, for an app installed or removed since.
+    LaunchedEffect(picking) {
+        val saved = CarSettings.voiceAssistant.value
+        val usable = withContext(Dispatchers.IO) {
+            apps = AssistantApps.installed(context)
+            saved !is AssistantChoice.App || AssistantApps.status(context, saved) == AssistantApps.Status.OK
+        }
+        if (!usable && CarSettings.voiceAssistant.value == saved) CarSettings.setVoiceAssistant(AssistantChoice.None)
+    }
+
+    val none = stringResource(R.string.assistant_none)
+    val server = stringResource(R.string.car_ai_server)
+    SettingsRow(
+        stringResource(R.string.car_voice_assistant),
+        Modifier.clickable { picking = true },
+        subtitle = stringResource(R.string.car_voice_assistant_note),
+        trailing = {
+            Text(
+                when (val c = choice) {
+                    AssistantChoice.None -> none
+                    AssistantChoice.Server -> server
+                    is AssistantChoice.App -> c.label
+                },
+                Modifier.widthIn(max = 140.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+            )
+        },
+    )
+    if (choice == AssistantChoice.Server) {
+        SettingsDivider()
+        ServerRow(
+            server, stringResource(R.string.car_ai_server_note), stringResource(R.string.ai_server_hint), "http://192.168.1.20:11434", aiServer,
+            onSave = {
+                CarSettings.setAiServer(it)
+                if (!it.on) CarSettings.setVoiceAssistant(AssistantChoice.None)
+            },
+            startOpen = serverPicked && !aiServer.on,
+        )
+    }
+
+    if (picking) {
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.car_voice_assistant)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    AssistantOption(none, null, choice == AssistantChoice.None) {
+                        CarSettings.setVoiceAssistant(AssistantChoice.None)
+                        picking = false
+                    }
+                    AssistantOption(server, null, choice == AssistantChoice.Server) {
+                        serverPicked = true
+                        CarSettings.setVoiceAssistant(AssistantChoice.Server)
+                        picking = false
+                    }
+                    apps.forEach { info ->
+                        val current = (choice as? AssistantChoice.App)?.component == info.component.flattenToString()
+                        AssistantOption(info.label, info, current) {
+                            if (!current) asking = info
+                            picking = false
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    asking?.let { info ->
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            icon = { AssistantIcon(info, 48) },
+            title = { Text(stringResource(R.string.assistant_app_title, info.label)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Any app can take any name; the package is harder to pass off as another's.
+                    Text(info.component.packageName, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.assistant_app_body))
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    AssistantApps.choice(context, info)?.let(CarSettings::setVoiceAssistant)
+                    asking = null
+                }) { Text(stringResource(R.string.assistant_app_turn_on)) }
+            },
+            dismissButton = { TextButton({ asking = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun AssistantOption(label: String, app: GearslipAppInfo?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick).heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        RadioButton(selected, onClick = null)
+        app?.let { AssistantIcon(it, 32) }
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun AssistantIcon(app: GearslipAppInfo, size: Int) {
+    val icon = remember(app) { app.icon?.toBitmap(144, 144)?.asImageBitmap() } ?: return
+    Image(icon, contentDescription = null, Modifier.size(size.dp))
 }
 
 @Composable
@@ -556,7 +684,6 @@ val appColors by CarSettings.appColors.collectAsState()
     val videoBitrate by CarSettings.videoBitrate.collectAsState()
     val touchScale by CarSettings.touchScale.collectAsState()
     val speechServer by CarSettings.speechServer.collectAsState()
-    val aiServer by CarSettings.aiServer.collectAsState()
     val appCommands by CarSettings.appCommands.collectAsState()
 
     when (group) {
@@ -653,7 +780,7 @@ val appColors by CarSettings.appColors.collectAsState()
             SettingsDivider()
             ServerRow(stringResource(R.string.car_speech_server), stringResource(R.string.car_speech_server_note), stringResource(R.string.speech_server_hint), "http://192.168.1.20:8080", speechServer, CarSettings::setSpeechServer)
             SettingsDivider()
-            ServerRow(stringResource(R.string.car_ai_server), stringResource(R.string.car_ai_server_note), stringResource(R.string.ai_server_hint), "http://192.168.1.20:11434", aiServer, CarSettings::setAiServer)
+            VoiceAssistantRows()
             SettingsDivider()
             Toggle(stringResource(R.string.car_app_commands), appCommands, CarSettings::setAppCommands, note = stringResource(R.string.car_app_commands_note))
         }

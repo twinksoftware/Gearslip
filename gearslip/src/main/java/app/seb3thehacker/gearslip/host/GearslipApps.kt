@@ -38,12 +38,15 @@ object GearslipAppCatalog {
     private const val META_LABEL = "app.seb3thehacker.gearslip.label"
     private const val META_ICON = "app.seb3thehacker.gearslip.icon"
 
-    fun installed(context: Context): List<GearslipAppInfo> {
+    fun installed(context: Context): List<GearslipAppInfo> = find(context, ACTION)
+
+    /** Services answering [action] that only Gearslip can bind and that name a version. */
+    internal fun find(context: Context, action: String): List<GearslipAppInfo> {
         val pm = context.packageManager
         val found = runCatching {
             // The flags-object overload is API 33; the int one still works and is all 12 has.
             @Suppress("DEPRECATION")
-            pm.queryIntentServices(Intent(ACTION), PackageManager.GET_META_DATA)
+            pm.queryIntentServices(Intent(action), PackageManager.GET_META_DATA)
         }.getOrDefault(emptyList())
         return found.mapNotNull { info ->
             val service = info.serviceInfo ?: return@mapNotNull null
@@ -64,7 +67,9 @@ object GearslipAppCatalog {
                     is Int -> runCatching { res?.getString(value) }.getOrNull()
                     else -> value.toString()
                 }
-            }?.trim()?.takeIf { it.isNotEmpty() }?.take(40) ?: app.loadLabel(pm).toString()
+            }?.trim()?.takeIf { it.isNotEmpty() }?.take(40) 
+                // An app with a screen and an assistant names the assistant on its service.
+                ?: (if (action == ACTION) app.loadLabel(pm) else service.loadLabel(pm)).toString().trim().take(40)
             val iconRes = meta.getInt(META_ICON, 0)
             val icon = (if (iconRes != 0) runCatching { pm.getDrawable(service.packageName, iconRes, app) }.getOrNull() else null)
                 ?: runCatching { app.loadIcon(pm) }.getOrNull()

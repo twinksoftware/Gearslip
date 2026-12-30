@@ -143,6 +143,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_SPEECH_SERVER = "speech_server_url"
     private const val KEY_SPEECH_SERVER_MODEL = "speech_server_model"
     private const val KEY_SPEECH_SERVER_KEY = "speech_server_key"
+    private const val KEY_VOICE_ASSISTANT = "voice_assistant"
     private const val KEY_AI_SERVER = "ai_server_url"
     private const val KEY_AI_SERVER_MODEL = "ai_server_model"
     private const val KEY_AI_SERVER_KEY = "ai_server_key"
@@ -308,6 +309,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         AppSettings.putString(app, KEY_AI_SERVER, server.url.trim())
         AppSettings.putString(app, KEY_AI_SERVER_MODEL, server.model.trim())
         AppSettings.putString(app, KEY_AI_SERVER_KEY, server.key.trim())
+    }
+
+    private val voiceAssistantFlow = MutableStateFlow<AssistantChoice>(AssistantChoice.None)
+
+    /** Who gets the phrases Gearslip has no command for. */
+    val voiceAssistant: StateFlow<AssistantChoice> = voiceAssistantFlow
+
+    fun setVoiceAssistant(choice: AssistantChoice) {
+        voiceAssistantFlow.value = choice
+        AppSettings.putString(app, KEY_VOICE_ASSISTANT, choice.encode())
     }
 
     private val appCommandsFlow = MutableStateFlow(false)
@@ -802,6 +813,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
             AppSettings.getString(app, KEY_AI_SERVER_MODEL, ""),
             AppSettings.getString(app, KEY_AI_SERVER_KEY, ""),
         )
+        // A driver who set up an AI server before there was a choice keeps it.
+        voiceAssistantFlow.value = AssistantChoice.decode(AppSettings.getString(app, KEY_VOICE_ASSISTANT, ""))
+            ?: if (aiServerFlow.value.on) AssistantChoice.Server else AssistantChoice.None
         shizukuAudioFlow.value = AppSettings.getString(app, KEY_SHIZUKU_AUDIO, "false") == "true"
         appCommandsFlow.value = AppSettings.getString(app, KEY_APP_COMMANDS, "false") == "true"
         whatsNewFlow.value = AppSettings.getString(app, KEY_WHATS_NEW, "true") == "true"

@@ -45,8 +45,11 @@ object CarAssistant {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
-    /** A command to act on; [fromApp] when another app sent it rather than the driver saying it. */
-    data class Pending(val text: String, val fromApp: Boolean = false)
+    /**
+     * A command to act on; [fromApp] when another app sent it rather than the driver saying it,
+     * [isReply] when it answers the assistant's question.
+     */
+    data class Pending(val text: String, val fromApp: Boolean = false, val isReply: Boolean = false)
 
     /** Set once a recognition result comes in; [reply] clears it once handled. */
     private val _pendingCommand = MutableStateFlow<Pending?>(null)
@@ -90,10 +93,10 @@ object CarAssistant {
      * rather than asking every caller to remember to.
      */
     fun start() {
-        if (Looper.myLooper() == Looper.getMainLooper()) startOnMainThread() else mainHandler.post(::startOnMainThread)
+        if (Looper.myLooper() == Looper.getMainLooper()) startOnMainThread() else mainHandler.post { startOnMainThread() }
     }
 
-    private fun startOnMainThread() {
+    private fun startOnMainThread(isReply: Boolean = false) {
         val context = appContext ?: return
         if (_state.value.phase == Phase.LISTENING || _state.value.phase == Phase.THINKING) return
 
@@ -116,7 +119,7 @@ object CarAssistant {
             onHeard = { _state.value = _state.value.copy(phase = Phase.THINKING) },
             onResult = { text ->
                 _state.value = _state.value.copy(phase = Phase.THINKING, heard = text)
-                _pendingCommand.value = Pending(text)
+                _pendingCommand.value = Pending(text, isReply = isReply)
             },
             onError = { message -> _state.value = State(Phase.ERROR, reply = message) },
         )
@@ -132,9 +135,10 @@ object CarAssistant {
 
     /**
      * Called once [pendingCommand] has been turned into an answer - from [CarUi], the one place
-     * that actually has a [CarNavigator] to have acted on it with.
+     * that actually has a [CarNavigator] to have acted on it with. [listenAgain] opens the
+     * microphone once [text] has been spoken, because it asked the driver something.
      */
-    fun reply(text: String) {
+    fun reply(text: String, listenAgain: Boolean = false) {
         _pendingCommand.value = null
         _state.value = _state.value.copy(phase = Phase.SPEAKING, reply = text)
 
@@ -147,8 +151,16 @@ object CarAssistant {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                VoiceFocus.release()
-                _state.value = _state.value.copy(phase = Phase.IDLE)
+                if (!listenAgain) {
+                    VoiceFocus.release()
+                    _state.value = _state.value.copy(phase = Phase.IDLE)
+                    return
+                }
+                mainHandler.post {
+                    // Closed, or busy with something newer, in the meantime.
+                    if (_state.value.phase == Phase.SPEAKING) startOnMainThread(isReply = true)
+                    VoiceFocus.release()
+                }
             }
             @Deprecated("Deprecated in Java, no replacement on this API level")
             override fun onError(utteranceId: String?) {

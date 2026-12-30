@@ -7,8 +7,12 @@ Last updated: December 29, 2026
 
 ## What stays on your phone
 
-- **Your voice.** Speech turns into text on the phone. Gearslip never records or sends what
-  you say.
+- **Your voice.** Speech turns into text on the phone, and what you say stays there unless you
+  choose otherwise under Sound and voice. If you set up your own speech server, it gets a
+  recording of each phrase. If you pick a voice assistant, either your own AI server or
+  another app, it gets the text of any phrase Gearslip has no command for. If you choose the
+  phone's own speech recognition, its maker may get your voice. Gearslip turns that on by
+  itself only when the phone understands speech offline.
 - **Messages, calls, and contacts.** Gearslip reads them to show and speak them in the car,
   and it never sends them anywhere.
 - **The certificate.** It stays on your phone. Gearslip never uploads, backs up, or logs it.

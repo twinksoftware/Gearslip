@@ -22,7 +22,8 @@ object AssistantCommands {
 
     /**
      * [fromApp] is a command another app sent ([AssistantLink]): those never place a call, since
-     * that would let any app on the phone dial out without the phone permission.
+     * that would let any app on the phone dial out without the phone permission. [isReply] is the
+     * driver answering the assistant's question; a command of ours still wins over it.
      */
     suspend fun handle(
         context: Context,
@@ -30,16 +31,19 @@ object AssistantCommands {
         frame: CarEnvironment.Frame,
         heardRaw: String,
         fromApp: Boolean = false,
-    ): String = handle(context, navigator, frame, heardRaw, fromApp, Assistant.current)
+        isReply: Boolean = false,
+    ): Assistant.Answer.Say =
+        handle(context, navigator, frame, heardRaw, fromApp, isReply, Assistant.current(context))
 
-    private suspend fun handle(
+    internal suspend fun handle(
         context: Context,
         navigator: CarNavigator,
         frame: CarEnvironment.Frame,
         heardRaw: String,
         fromApp: Boolean,
+        isReply: Boolean,
         assistant: Assistant?,
-    ): String {
+    ): Assistant.Answer.Say {
         VoiceHelp.hide()
         for (command in VoiceCommand.candidates(heardRaw)) {
             val reply = when (command) {
@@ -61,18 +65,22 @@ object AssistantCommands {
                 is VoiceCommand.Open -> openAppCommand(context, navigator, frame, command.name)
                     ?: if (assistant == null) "I couldn't find an app called ${command.name}." else null
             }
-            if (reply != null) return reply
+            if (reply != null) return Assistant.Answer.Say(reply)
         }
 
         // Not one of ours: the assistant, when there is one, gets a go. A command it hands back
-        // runs once, and isn't sent back to it, so the two can't bounce forever.
+        // runs once, and isn't sent back to it, so the two can't bounce forever. One from another
+        // app counts as that app's, so it can't place a call.
         if (assistant != null) {
-            return when (val answer = assistant.ask(heardRaw)) {
-                is Assistant.Answer.Say -> answer.text
-                is Assistant.Answer.Run -> handle(context, navigator, frame, answer.command, fromApp, assistant = null)
+            return when (val answer = assistant.ask(heardRaw, isReply)) {
+                is Assistant.Answer.Say -> answer
+                is Assistant.Answer.Run -> handle(
+                    context, navigator, frame, answer.command,
+                    fromApp = fromApp || !assistant.mayCall, isReply = false, assistant = null,
+                )
             }
         }
-        return "I don't know how to do that yet."
+        return Assistant.Answer.Say("I don't know how to do that yet.")
     }
 
     private suspend fun allEntries(context: Context): List<Entry> {

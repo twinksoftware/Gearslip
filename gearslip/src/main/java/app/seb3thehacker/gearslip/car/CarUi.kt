@@ -175,9 +175,14 @@ fun CarUi() {
             // Latest: cancelling clears the command, which also stops the wait for an answer.
             CarAssistant.pendingCommand.collectLatest { pending ->
                 if (pending != null) {
-                    val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, pending.text, pending.fromApp)
+                    val reply = AssistantCommands.handle(
+                        appContext, navigator, frameForAssistant, pending.text, pending.fromApp, pending.isReply,
+                    )
                     // The answer can arrive in the same moment as the cancel.
-                    if (CarAssistant.pendingCommand.value === pending) CarAssistant.reply(reply)
+                    if (CarAssistant.pendingCommand.value === pending) {
+                        // Another app's command never opens the microphone.
+                        CarAssistant.reply(reply.text, listenAgain = reply.expectsReply && !pending.fromApp)
+                    }
                 }
             }
         } finally {

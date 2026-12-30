@@ -13,6 +13,9 @@ Write a templated app when your app fits the Car App Library's templates, becaus
 and it also runs on Android Auto. Write a media app when you ship audio. Write a Gearslip app
 when you want a screen the Car App Library cannot describe.
 
+An app can also answer what the driver says when Gearslip has no command for it. See
+[Gearslip assistants](#gearslip-assistants).
+
 Gearslip's package name is `app.seb3thehacker.gearslip`. It declares
 `android.car.permission.TEMPLATE_RENDERER`.
 
@@ -489,6 +492,111 @@ than a final answer.
 Version 1 lends no surface, so no Gearslip app draws its own pixels. It carries no images beyond
 the built-in glyphs. It places apps only in the launcher; contributing a dashboard card or a
 home-screen pane comes later. Anything that needs its own rendering belongs in a templated app.
+
+---
+
+## Gearslip assistants
+
+This section specifies assistant protocol version 1. It counts separately from the version of
+the screen protocol above.
+
+An assistant answers what Gearslip's own voice commands can't. Gearslip turns speech into text
+on the phone and tries its own commands first. When none match, it sends the text to the one
+assistant the driver picked, then speaks the answer or runs it as a command. An app can have a
+screen, an assistant, or both.
+
+The [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk) does the work below for you:
+extend `GearslipAssistantService` and override one method.
+
+### Declaring an assistant
+
+Export a service with the assistant action, require Gearslip's bind permission, and declare the
+protocol version:
+
+```xml
+<service
+    android:name=".MyAssistant"
+    android:exported="true"
+    android:permission="app.seb3thehacker.gearslip.permission.BIND_APP">
+    <intent-filter>
+        <action android:name="app.seb3thehacker.gearslip.ASSISTANT" />
+    </intent-filter>
+    <meta-data
+        android:name="app.seb3thehacker.gearslip.version"
+        android:value="1" />
+</service>
+```
+
+The driver sees the service's label and icon, or your application's if the service has none.
+The `label` and `icon` entries described under [Discovery](#discovery-1) override both.
+
+The driver picks an assistant under Voice assistant in Sound and voice. Before turning yours on,
+Gearslip shows its name and package and says that your app will receive the text. Gearslip
+remembers the certificate your app is signed with. If a copy signed with another key replaces
+it, Gearslip turns the assistant off until the driver turns it on again.
+
+### The binder interface
+
+```
+interface IGearslipAssistant {
+    int negotiate(int hostVersion);
+    oneway void ask(String requestId, String requestJson, IAssistantCallback callback);
+    oneway void cancel(String requestId);
+}
+
+oneway interface IAssistantCallback {
+    void onAnswer(String requestId, String answerJson);
+    void onError(String requestId);
+}
+```
+
+Both live in the package `app.seb3thehacker.gearslip.api`. Gearslip calls `negotiate` first, as
+it does for screens. `cancel` means Gearslip no longer wants the answer. `onError` carries no
+reason, because a reason could repeat the driver's words.
+
+The request:
+
+```json
+{
+  "protocol": 1,
+  "text": "is the garage open",
+  "language": "en",
+  "conversationId": "c1",
+  "canRunCommands": true
+}
+```
+
+- `text` is what the driver said. You never get audio, location, contacts, or car data.
+- `language` is a BCP 47 tag.
+- `conversationId` is the one from your last answer. Gearslip sends it only when the driver is
+  replying to your question.
+- `canRunCommands` says whether you may answer with `run`.
+
+The answer holds either `say` or `run`:
+
+```json
+{ "protocol": 1, "say": "Which door?", "conversationId": "c1", "expectsReply": true }
+```
+
+```json
+{ "protocol": 1, "run": "next song" }
+```
+
+- `say` is spoken to the driver. Gearslip cuts it at 1,000 characters.
+- `run` is a Gearslip command, worded as the driver would say it, in 200 characters at most.
+  Gearslip runs it once and never sends it back to you.
+- `expectsReply` opens the microphone once more after `say`. If the driver replies with one of
+  Gearslip's own commands, Gearslip runs it, and you don't hear the reply.
+
+### Limits
+
+- You have 20 seconds to answer, starting your app included. After that, or if your app crashes
+  or calls `onError`, Gearslip tells the driver that your app didn't answer.
+- Gearslip drops a late answer, and one that holds both `say` and `run`.
+- Gearslip never places a call for an assistant.
+- Gearslip binds your service when it has a phrase for you and unbinds it about 30 seconds after
+  your answer. Keep no state that a rebind cannot rebuild.
+- The driver's words are private. Don't log them.
 
 ---
 

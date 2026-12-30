@@ -279,6 +279,14 @@
     <string name="audio_shizuku_missing">Install the free Shizuku app and start it first. Until then, Gearslip asks to share the screen as usual.</string>
     <string name="car_speech_server">Your own speech server</string>
     <string name="car_speech_server_note">Hears your voice on a server you run, such as whisper.cpp or faster-whisper, so the phone loads no speech model.</string>
+    <!-- Which app or server answers what Gearslip's own voice commands can't. -->
+    <string name="car_voice_assistant">Voice assistant</string>
+    <string name="car_voice_assistant_note">Answers what Gearslip has no command for.</string>
+    <string name="assistant_none">None</string>
+    <!-- %1$s is the name of the app the driver picked. -->
+    <string name="assistant_app_title">Use %1$s?</string>
+    <string name="assistant_app_body">When Gearslip has no command for what you say, it will send the text to this app. The app never gets a recording. What it does with the text is up to its maker.</string>
+    <string name="assistant_app_turn_on">Turn on</string>
     <string name="car_ai_server">Your own AI server</string>
     <string name="car_ai_server_note">Answers questions and works out commands Gearslip doesn\'t know, on a server you run, such as Ollama.</string>
     <string name="server_off">Off</string>
