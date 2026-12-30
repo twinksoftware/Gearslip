@@ -1264,4 +1264,31 @@
     <string name="update_mode_auto_when">Sotto rete Wi-Fi ma senza l\'auto collegata, dopo il periodo di attesa che scegli tu.</string>
     <string name="update_hold_title">Attendi prima di installare</string>
     <string name="update_hold_none">Nessuno</string>
+    <plurals name="update_released_days">
+        <item quantity="one">Rilasciato %d giorno fa</item>
+        <item quantity="many">Rilasciato %d giorni fa</item>
+        <item quantity="other">Rilasciato %d giorni fa</item>
+    </plurals>
+    <string name="update_security">Come gli aggiornamenti vengono controllati</string>
+    <string name="perm_section">Autorizzazioni app</string>
+    <string name="perm_footer">Ogni autorizzazione è facoltativa. Ognuna abilita esclusivamente la funzionalità a cui fa riferimento.</string>
+    <string name="perm_allowed">Permesso consentito</string>
+    <string name="perm_allow">Autorizza</string>
+    <string name="perm_open_settings">Apri le impostazioni</string>
+    <string name="perm_location">Posizione</string>
+    <string name="perm_location_why">Ti posiziona sulla mappa e comunica all\'auto la tua velocità.</string>
+    <string name="perm_location_always">Posizione sempre attiva</string>
+    <string name="perm_location_always_why">Consente alle funzionalità della mappa e del viaggio di continuare a funzionare a schermo spento.</string>
+    <plurals name="update_hold_days">
+        <item quantity="one">%d giorno</item>
+        <item quantity="many">%d giorni</item>
+        <item quantity="other">%d giorni</item>
+    </plurals>
+    <string name="update_hold_why">Se qualcuno dovesse violare la repository GitHub di Gearslip, un periodo di attesa offre il tempo necessario per accorgersi dell\'accaduto e rimuovere la versione rilasciata. Gli aggiornamenti che installi personalmente, invece, non prevedono alcuna attesa.</string>
+    <string name="update_released_today">Rilasciato oggi</string>
+    <string name="perm_nearby">Dispositivi nelle vicinanze</string>
+    <string name="perm_nearby_why">Individua la tua auto tramite Bluetooth e Wi-Fi.</string>
+    <string name="perm_notifications">Notifiche</string>
+    <string name="perm_notifications_why">Ti avvisa degli aggiornamenti e ti mostra quello che permette di proseguire con il viaggio.</string>
+    <string name="perm_microphone">Microfono</string>
 </resources>
