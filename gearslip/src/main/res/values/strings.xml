@@ -381,26 +381,26 @@
 
     <!--  -->
     <string name="help_aa_off">Turn off Android Auto.</string>
-    <string name="help_aa_off_detail">Disable or uninstall the Android Auto app, so the car talks to Gearslip instead.</string>
+    <string name="help_aa_off_detail">Disable or uninstall it.</string>
     <string name="help_cert">Load a certificate.</string>
-    <string name="help_cert_detail">Under Connection on the home screen, choose where your certificate comes from. Download the one from the aasdk project, add one from a link or a file of your own, or generate one. A generated certificate suits LIVI, and cars reject it.</string>
+    <string name="help_cert_detail">In Connection, download, link, import, or generate one. Cars reject generated ones, which are for LIVI.</string>
     <string name="help_mic">Allow the microphone.</string>
-    <string name="help_mic_detail">Android won\'t let an app pass music to the car without it. Gearslip listens only when you tap the mic or press the talk button on your wheel.</string>
+    <string name="help_mic_detail">Music needs it. Gearslip listens only when you start voice or a car app asks.</string>
     <string name="help_plug_in">Plug in, or connect wirelessly.</string>
-    <string name="help_plug_in_detail">Gearslip opens by itself when the car connects. With a car on the cable, the button on Home says Connect with cable. For wireless, pair the phone with the car first, then tap Connect wirelessly on Home.</string>
+    <string name="help_plug_in_detail">A cable connects by itself. For wireless, pair first, then tap Connect wirelessly on Home.</string>
     <string name="help_usb_data">Allow USB data.</string>
-    <string name="help_usb_data_detail">GrapheneOS can block data on the USB port. If USB-C port control is set to Charging-only, the car never sees the phone, even with a data cable. Set it to allow data.</string>
+    <string name="help_usb_data_detail">In GrapheneOS, set USB-C port control to allow data.</string>
     <string name="help_pair">Pair over Bluetooth for calls.</string>
-    <string name="help_pair_detail">Calls play through the car once your phone and the car are paired. Gearslip offers to pair the first time you plug in.</string>
+    <string name="help_pair_detail">Gearslip offers to pair the first time you plug in.</string>
     <string name="help_bluetooth_first">Connect Bluetooth before the cable.</string>
-    <string name="help_bluetooth_first_detail">If music over Bluetooth won\'t connect, let the car find the phone over Bluetooth first, then plug in. Some cars get confused when the cable comes first.</string>
+    <string name="help_bluetooth_first_detail">Only if Bluetooth music won\'t connect.</string>
     <string name="help_answer">Answer calls from the car screen.</string>
-    <string name="help_answer_detail">Set Gearslip as your caller ID and spam app. Without it, calls still ring, but only the phone can answer them.</string>
+    <string name="help_answer_detail">Make Gearslip your caller ID and spam app.</string>
     <string name="help_prompt">Stop the audio prompt each drive.</string>
-    <string name="help_prompt_detail">Connect the phone to a computer with USB debugging on, and run this once. Skip it and you tap Start each time you set off.</string>
+    <string name="help_prompt_detail">Run this once from a computer, with USB debugging on.</string>
     <string name="help_readable">Keep notifications readable.</string>
-    <string name="help_readable_detail">Android hides what notifications say while it shares audio. Run this too, and Gearslip lifts that only while music goes to the car.</string>
-    <string name="help_which_cars_body">Cars decide which certificates they accept. Starting around 2020, some added newer security checks that reject the aasdk certificate, and in those cars Gearslip needs a different one.</string>
+    <string name="help_readable_detail">Run this too. Android otherwise hides them while sharing audio.</string>
+    <string name="help_which_cars_body">Some cars from about 2020 on reject the aasdk certificate and need another.</string>
 
     <!-- Updates -->
     <string name="update_downloaded_ask">Downloaded. Android asks before it installs.</string>
@@ -1453,12 +1453,12 @@
     <string name="connection_help">Connection help</string>
 
     <!-- Help, with CarPlay chosen -->
-    <string name="help_carplay_which_cars_body">CarPlay in Gearslip is experimental and wireless only. It is unfinished and doesn\'t work in every car.</string>
-    <string name="help_carplay_mic_detail">Gearslip listens only when you tap the mic on the car screen.</string>
+    <string name="help_carplay_which_cars_body">CarPlay is experimental, wireless only, and doesn\'t work in every car.</string>
+    <string name="help_carplay_mic_detail">Gearslip listens only when you start voice or a car app asks.</string>
     <string name="help_carplay_pair">Pair over Bluetooth.</string>
-    <string name="help_carplay_pair_detail">In Bluetooth settings, tap Pair new device. Then add a phone from your car\'s Bluetooth menu, and choose this phone. If a car paired before won\'t connect, forget each on the other and pair again.</string>
+    <string name="help_carplay_pair_detail">Tap Pair new device in Bluetooth settings, then add this phone from your car. If an old pairing fails, forget it on both and pair again.</string>
     <string name="help_carplay_connect">Connect wirelessly.</string>
-    <string name="help_carplay_connect_detail">Turn on Wi-Fi and Bluetooth, then tap Connect wirelessly on Home. Allow nearby devices and precise location when Android asks.</string>
+    <string name="help_carplay_connect_detail">Gearslip connects after pairing. If it doesn\'t, turn on Wi-Fi and Bluetooth, then tap Connect wirelessly on Home.</string>
 
     <!-- Make an app for Gearslip -->
     <string name="make_app_title">Make an app for Gearslip</string>
