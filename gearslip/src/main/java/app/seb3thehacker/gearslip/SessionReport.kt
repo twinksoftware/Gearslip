@@ -52,6 +52,8 @@ object SessionReport {
     private var appCode = 0L
 
     @Volatile private var startedAt = 0L
+    /** When the car's screen came up, or 0 before it has. A CarPlay session can wait long for its car. */
+    @Volatile private var screenAt = 0L
     @Volatile var category = Category.NONE; private set
     @Volatile private var failure = ""
     @Volatile var stage = Stage.USB; private set
@@ -96,6 +98,7 @@ object SessionReport {
 
     fun begin(wireless: Boolean) {
         startedAt = System.currentTimeMillis()
+        screenAt = 0
         carPlay = false
         link = if (wireless) "wireless" else "usb"
         audioMode = if (app.seb3thehacker.gearslip.car.CarSettings.pipeAudio.value) "usb" else "bluetooth"
@@ -136,7 +139,7 @@ object SessionReport {
         category = Category.NONE
         failure = ""; lastState = ""; failCode = ""; failedAfter = 0
         headUnitInfo = info
-        carScreen = screen; carDpi = dpi
+        carScreen(screen, dpi)
     }
 
     /** Records a CarPlay failure. Quoted names, like the car's Wi-Fi network, are left out. */
@@ -159,7 +162,11 @@ object SessionReport {
     /** The car screen's usable size once its margins are cropped, and its density; blank before video starts. */
     @Volatile var carScreen = ""; private set
     @Volatile var carDpi = 0; private set
-    fun carScreen(size: String, dpi: Int) { carScreen = size; carDpi = dpi; reached(Stage.VIDEO) }
+    fun carScreen(size: String, dpi: Int) {
+        carScreen = size; carDpi = dpi
+        if (screenAt == 0L) screenAt = System.currentTimeMillis()
+        reached(Stage.VIDEO)
+    }
     fun profile(name: String?) { profile = name ?: "none matched" }
     fun video(summary: String) { video = summary }
     fun audio(summary: String) { audio = summary }
@@ -278,11 +285,13 @@ object SessionReport {
             runCatching {
                 UsageStats.recordSession(context, headUnitInfo, protocolVersion, outcome, carScreen, carDpi, sessionNote(), link, audioMode)
             }
-            // The prompts and the update that follow a drive are still for Android Auto only.
+            if (outcome == "connected") runCatching {
+                app.seb3thehacker.gearslip.ui.DonatePrompt.onDriveWorked(context, (System.currentTimeMillis() - screenAt) / 1000)
+            }
+            // The offer to share a car that worked, and the update after a drive, are still for Android Auto only.
             if (carPlay) return@let
             if (outcome == "connected") runCatching {
                 app.seb3thehacker.gearslip.stats.WorkedPrompt.onDriveWorked(context, headUnitInfo, protocolVersion, carScreen, carDpi)
-                app.seb3thehacker.gearslip.ui.DonatePrompt.onDriveWorked(context)
             }
             runCatching { app.seb3thehacker.gearslip.update.UpdateChecker.onDriveEnded(context) }
         }
