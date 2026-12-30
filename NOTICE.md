@@ -39,3 +39,7 @@ SOFTWARE.
 The module also uses [Bouncy Castle](https://www.bouncycastle.org/) under its MIT-style license, for Curve25519 and Ed25519.
 
 Gearslip works out sunrise and sunset with [commons-suncalc](https://codeberg.org/shred/commons-suncalc), under the Apache License 2.0.
+
+## App icons
+
+The recommended apps list shows the icons of Vela Maps, Organic Maps, ViVi Music, Metrolist, AntennaPod, and RF Sentinel (`app_icon_*.webp`). Each icon belongs to its own project and keeps that project's license. Gearslip's commercial license does not cover them.

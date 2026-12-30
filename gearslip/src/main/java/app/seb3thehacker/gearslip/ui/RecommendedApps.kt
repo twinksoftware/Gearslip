@@ -1,9 +1,11 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.R
@@ -56,22 +58,28 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 
 /** A free app that runs on Gearslip's car screen, and where to get it. */
-private class RecommendedApp(val name: String, val packageName: String, val url: String, @param:StringRes val about: Int)
+private class RecommendedApp(
+    val name: String,
+    val packageName: String,
+    val url: String,
+    @param:StringRes val about: Int,
+    @param:DrawableRes val icon: Int,
+)
 
 private val recommended = listOf(
     R.string.recommended_maps to listOf(
-        RecommendedApp("Vela Maps", "app.vela", "https://github.com/PimpinPumpkin/Vela", R.string.recommended_about_vela),
-        RecommendedApp("Organic Maps", "app.organicmaps", "https://github.com/organicmaps/organicmaps", R.string.recommended_about_organic),
+        RecommendedApp("Vela Maps", "app.vela", "https://github.com/PimpinPumpkin/Vela", R.string.recommended_about_vela, R.drawable.app_icon_vela),
+        RecommendedApp("Organic Maps", "app.organicmaps", "https://github.com/organicmaps/organicmaps", R.string.recommended_about_organic, R.drawable.app_icon_organicmaps),
     ),
     R.string.recommended_music to listOf(
-        RecommendedApp("ViVi Music", "com.vivi.vivimusic", "https://github.com/vivizzz007/vivi-music", R.string.recommended_about_ytm),
-        RecommendedApp("Metrolist", "com.metrolist.music", "https://github.com/MetrolistGroup/Metrolist", R.string.recommended_about_ytm),
+        RecommendedApp("ViVi Music", "com.vivi.vivimusic", "https://github.com/vivizzz007/vivi-music", R.string.recommended_about_ytm, R.drawable.app_icon_vivimusic),
+        RecommendedApp("Metrolist", "com.metrolist.music", "https://github.com/MetrolistGroup/Metrolist", R.string.recommended_about_ytm, R.drawable.app_icon_metrolist),
     ),
     R.string.recommended_podcasts to listOf(
-        RecommendedApp("AntennaPod", "de.danoeh.antennapod", "https://github.com/AntennaPod/AntennaPod", R.string.recommended_about_antennapod),
+        RecommendedApp("AntennaPod", "de.danoeh.antennapod", "https://github.com/AntennaPod/AntennaPod", R.string.recommended_about_antennapod, R.drawable.app_icon_antennapod),
     ),
     R.string.recommended_other to listOf(
-        RecommendedApp("RF Sentinel", "com.rfsentinel.app", "https://github.com/CIS-C0/RFSentinel", R.string.recommended_about_rfsentinel),
+        RecommendedApp("RF Sentinel", "com.rfsentinel.app", "https://github.com/CIS-C0/RFSentinel", R.string.recommended_about_rfsentinel, R.drawable.app_icon_rfsentinel),
     ),
 )
 
@@ -193,7 +201,7 @@ private fun AppRow(name: String, packageName: String, about: String?, onPage: ()
     val icon = remember(packageName) { installedIcon(context, packageName) }
     val declares = remember(packageName) { WorksWith.declares(context, packageName) }
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onPage), verticalAlignment = Alignment.CenterVertically) {
-        AppCircle(name, icon, MaterialTheme.colorScheme.surfaceContainerHigh)
+        AppCircle(name, icon, bundledIcon(packageName), MaterialTheme.colorScheme.surfaceContainerHigh)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             // Colours set outright: the setup guide draws this on its own background, with no
             // Surface to hand down a content colour, and unset text came out dark on dark.
@@ -222,12 +230,19 @@ private fun AppRow(name: String, packageName: String, about: String?, onPage: ()
     }
 }
 
-/** The app's own icon when it's installed, otherwise its first letter on [ground]. */
+/** The icon Gearslip carries for a listed app, to show while the app isn't installed; null for any other app. */
+@DrawableRes
+internal fun bundledIcon(packageName: String): Int? =
+    recommended.firstNotNullOfOrNull { (_, apps) -> apps.firstOrNull { it.packageName == packageName }?.icon }
+
+/** The app's own icon when it's installed, then the one in the list, otherwise its first letter on [ground]. */
 @Composable
-private fun AppCircle(name: String, icon: Drawable?, ground: Color) {
+private fun AppCircle(name: String, icon: Drawable?, @DrawableRes bundled: Int?, ground: Color) {
     Box(Modifier.size(44.dp).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
         if (icon != null) {
             Image(icon.toBitmap(96, 96).asImageBitmap(), contentDescription = null, Modifier.fillMaxSize())
+        } else if (bundled != null) {
+            Image(painterResource(bundled), contentDescription = null, Modifier.fillMaxSize())
         } else {
             Text(name.take(1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
@@ -266,7 +281,7 @@ internal fun RecommendedAppsCard(onOpen: () -> Unit) {
             Row(Modifier.padding(start = 56.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (app in recommended.flatMap { it.second }.take(5)) {
                     val icon = remember(app.packageName) { installedIcon(context, app.packageName) }
-                    AppCircle(app.name, icon, MaterialTheme.colorScheme.surfaceContainerHighest)
+                    AppCircle(app.name, icon, app.icon, MaterialTheme.colorScheme.surfaceContainerHighest)
                 }
             }
         }
