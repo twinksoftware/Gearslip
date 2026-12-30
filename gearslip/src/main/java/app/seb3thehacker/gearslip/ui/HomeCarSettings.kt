@@ -611,6 +611,7 @@ private fun FavouriteRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
     val people by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
+    val confirm by app.seb3thehacker.gearslip.call.Favourites.confirm.collectAsState()
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -647,6 +648,12 @@ private fun FavouriteRows() {
             icon = androidx.compose.material.icons.Icons.Filled.Add,
         )
     }
+    SettingsDivider()
+    Toggle(
+        stringResource(R.string.favourites_confirm), confirm,
+        { app.seb3thehacker.gearslip.call.Favourites.setConfirm(context, it) },
+        stringResource(R.string.favourites_confirm_note),
+    )
 }
 
 @Composable

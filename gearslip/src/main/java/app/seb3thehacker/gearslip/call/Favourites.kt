@@ -24,6 +24,7 @@ object Favourites {
     const val MAX = 8
     private const val PREFS = "favourites"
     private const val KEY = "list"
+    private const val KEY_CONFIRM = "confirm"
 
     data class Person(val name: String, val number: String)
 
@@ -31,10 +32,15 @@ object Favourites {
     val list: StateFlow<List<Person>> = _list.asStateFlow()
     private var loaded = false
 
+    /** Whether tapping a favourite in the car asks before it calls. */
+    private val _confirm = MutableStateFlow(false)
+    val confirm: StateFlow<Boolean> = _confirm.asStateFlow()
+
     fun load(context: Context): List<Person> {
         if (!loaded) {
             loaded = true
             _list.value = read(context)
+            _confirm.value = prefs(context).getBoolean(KEY_CONFIRM, false)
         }
         return _list.value
     }
@@ -52,6 +58,11 @@ object Favourites {
         people.forEach { array.put(JSONObject().put("name", it.name).put("number", it.number)) }
         prefs(context).edit().putString(KEY, array.toString()).apply()
         _list.value = people
+    }
+
+    fun setConfirm(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CONFIRM, on).apply()
+        _confirm.value = on
     }
 
     /** Adds the phone number the contact picker returned. False when the list is full or it's already there. */

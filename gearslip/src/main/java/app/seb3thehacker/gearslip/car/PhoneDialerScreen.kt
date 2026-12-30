@@ -197,7 +197,7 @@ fun PhoneDialerScreen() {
             return@Column
         }
 
-        // Favourites ride above the recent calls: one tap calls.
+        // Favourites ride above the recent calls: one tap calls, or asks first if set to.
         if (tab == TAB_RECENTS) FavouriteBubbles(context)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
@@ -223,6 +223,7 @@ private val BUBBLE_FILLS = listOf(
 private fun FavouriteBubbles(context: Context) {
     val people by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
+    val confirm by app.seb3thehacker.gearslip.call.Favourites.confirm.collectAsState()
     if (people.isEmpty()) return
     val photos by produceState(emptyMap<String, androidx.compose.ui.graphics.ImageBitmap>(), people) {
         value = withContext(Dispatchers.IO) {
@@ -234,7 +235,10 @@ private fun FavouriteBubbles(context: Context) {
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         items(people) { person ->
             Column(
-                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable { placeCall(context, person.number) },
+                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable {
+                    if (confirm) CallPrompt.ask(person.name.ifBlank { person.number }, person.number)
+                    else placeCall(context, person.number)
+                },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

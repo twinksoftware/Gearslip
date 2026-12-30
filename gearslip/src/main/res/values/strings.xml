@@ -1347,6 +1347,8 @@
     <string name="favourites_add_note">Pick a number from your contacts. Room for %1$d more.</string>
     <string name="favourites_remove">Remove %1$s</string>
     <string name="favourites_move_up">Move %1$s earlier</string>
+    <string name="favourites_confirm">Confirm before calling</string>
+    <string name="favourites_confirm_note">Ask first when you tap a favourite in the car</string>
     <string name="preview_is_home">Gearslip is this device\'s home screen, so the car UI is already showing there.</string>
     <string name="preview_leave">Leave the car preview</string>
     <string name="logs_title">Live logs</string>
