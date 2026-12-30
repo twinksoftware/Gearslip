@@ -383,11 +383,11 @@
     <string name="help_aa_off">Turn off Android Auto.</string>
     <string name="help_aa_off_detail">Disable or uninstall the Android Auto app, so the car talks to Gearslip instead.</string>
     <string name="help_cert">Load a certificate.</string>
-    <string name="help_cert_detail">Under Connection on the home screen, choose where your certificate comes from: the aasdk project, a link, or a file of your own.</string>
+    <string name="help_cert_detail">Under Connection on the home screen, choose where your certificate comes from. Download the one from the aasdk project, add one from a link or a file of your own, or generate one. A generated certificate suits LIVI, and cars reject it.</string>
     <string name="help_mic">Allow the microphone.</string>
     <string name="help_mic_detail">Android won\'t let an app pass music to the car without it. Gearslip listens only when you tap the mic or press the talk button on your wheel.</string>
     <string name="help_plug_in">Plug in, or connect wirelessly.</string>
-    <string name="help_plug_in_detail">Gearslip opens by itself when the car connects. For wireless, pair the phone with the car first, then tap Connect wirelessly on Home.</string>
+    <string name="help_plug_in_detail">Gearslip opens by itself when the car connects. With a car on the cable, the button on Home says Connect with cable. For wireless, pair the phone with the car first, then tap Connect wirelessly on Home.</string>
     <string name="help_usb_data">Allow USB data.</string>
     <string name="help_usb_data_detail">GrapheneOS can block data on the USB port. If USB-C port control is set to Charging-only, the car never sees the phone, even with a data cable. Set it to allow data.</string>
     <string name="help_pair">Pair over Bluetooth for calls.</string>
@@ -588,7 +588,6 @@
     <string name="voice_downloading">Downloading, %1$d%%</string>
 
     <!-- Home -->
-    <string name="home_help">Help</string>
     <string name="home_preview">Preview</string>
     <string name="home_logs">Logs</string>
     <string name="home_apps_title">Apps for your car</string>
@@ -597,7 +596,6 @@
     <string name="home_preview_sub">See the car screen on your phone</string>
     <string name="home_general">General</string>
     <string name="home_general_sub">Language, updates, certificate, usage notes, about</string>
-    <string name="home_help_sub">How to connect, and which cars work</string>
     <string name="home_logs_sub">See what happened, and send a log with a bug report</string>
     <string name="home_disconnect">Disconnect</string>
     <string name="home_bt_title">Bluetooth isn\'t connected</string>
@@ -1437,4 +1435,36 @@
     <string name="vpn_title">A VPN is blocking the car</string>
     <string name="vpn_body">Gearslip joined %1$s\'s Wi-Fi, but a VPN on this phone won\'t let it reach the car. Turn the VPN off, or exclude Gearslip in the VPN app\'s settings, then try again.</string>
     <string name="vpn_settings">VPN settings</string>
+    <string name="connection_help">Connection help</string>
+
+    <!-- Help, with CarPlay chosen -->
+    <string name="help_carplay_which_cars_body">CarPlay in Gearslip is experimental and wireless only. It is unfinished and doesn\'t work in every car.</string>
+    <string name="help_carplay_mic_detail">Gearslip listens only when you tap the mic on the car screen.</string>
+    <string name="help_carplay_pair">Pair over Bluetooth.</string>
+    <string name="help_carplay_pair_detail">In Bluetooth settings, tap Pair new device. Then add a phone from your car\'s Bluetooth menu, and choose this phone. If a car paired before won\'t connect, forget each on the other and pair again.</string>
+    <string name="help_carplay_connect">Connect wirelessly.</string>
+    <string name="help_carplay_connect_detail">Turn on Wi-Fi and Bluetooth, then tap Connect wirelessly on Home. Allow nearby devices and precise location when Android asks.</string>
+
+    <!-- Make an app for Gearslip -->
+    <string name="make_app_title">Make an app for Gearslip</string>
+    <string name="make_app_sub">A small library or a prompt for your AI agent</string>
+    <string name="make_app_intro">Add a small library, describe each screen, and Gearslip draws it in the car\'s own style.</string>
+    <string name="make_app_sdk_title">Add the SDK</string>
+    <string name="make_app_sdk_body">One line from JitPack. Free to use in closed or open apps.</string>
+    <string name="make_app_screen_title">Describe a screen</string>
+    <string name="make_app_screen_body">A list, a grid, a pane, or a message. Apps can\'t draw their own pixels. Test it in the car preview.</string>
+    <string name="make_app_badge_title">Add the badge</string>
+    <string name="make_app_badge_body">Put it in your README. Gearslip marks your app on its own.</string>
+    <string name="make_app_badge_description">Works with Gearslip</string>
+    <string name="make_app_badge_wide_note">Wide, for a website or the top of your README.</string>
+    <string name="make_app_badge_flat_note">Flat, for a row of README badges.</string>
+    <string name="make_app_links">Read more</string>
+    <string name="make_app_guide">App developer guide</string>
+    <string name="make_app_sdk_link">Gearslip SDK</string>
+    <string name="make_app_template">App template</string>
+    <string name="make_app_agent">Prompt for your AI agent</string>
+    <string name="make_app_prompt_show">Show the prompt</string>
+    <string name="make_app_prompt_hide">Hide the prompt</string>
+    <string name="make_app_prompt_copy">Copy prompt</string>
+    <string name="make_app_prompt_copied">Prompt copied</string>
 </resources>

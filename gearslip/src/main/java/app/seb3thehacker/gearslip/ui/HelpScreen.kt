@@ -81,6 +81,21 @@ private fun inTheCar(grapheneOs: Boolean, onRequestCallScreening: () -> Unit) = 
     ),
 )
 
+private val CARPLAY_FIRST_DRIVE = listOf(
+    Step(R.string.help_mic, R.string.help_carplay_mic_detail),
+)
+
+private fun inTheCarPlayCar(onRequestCallScreening: () -> Unit) = listOf(
+    Step(R.string.help_carplay_pair, R.string.help_carplay_pair_detail),
+    Step(R.string.help_carplay_connect, R.string.help_carplay_connect_detail),
+    Step(
+        R.string.help_answer,
+        R.string.help_answer_detail,
+        buttonLabel = R.string.guide_set_up,
+        onClick = onRequestCallScreening,
+    ),
+)
+
 private val USB_AUDIO = listOf(
     Step(
         R.string.help_prompt,
@@ -100,7 +115,10 @@ private val USB_AUDIO = listOf(
 fun HelpScreen(onBack: () -> Unit, onRequestCallScreening: () -> Unit) {
     val context = LocalContext.current
     val car = remember(onRequestCallScreening) { inTheCar(UsageStats.isGrapheneOs(context), onRequestCallScreening) }
+    val carPlayCar = remember(onRequestCallScreening) { inTheCarPlayCar(onRequestCallScreening) }
     val usb by CarSettings.pipeAudio.collectAsState()
+    val system by CarSettings.carSystem.collectAsState()
+    val carPlay = system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -126,18 +144,21 @@ fun HelpScreen(onBack: () -> Unit, onRequestCallScreening: () -> Unit) {
             Spacer(Modifier.height(0.dp))
             SettingsSection(stringResource(R.string.help_which_cars)) {
                 Text(
-                    stringResource(R.string.help_which_cars_body),
+                    stringResource(if (carPlay) R.string.help_carplay_which_cars_body else R.string.help_which_cars_body),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (carPlay) 16.dp else 0.dp),
                 )
-                FilledTonalButton(
-                    onClick = { GearslipLinks.open(context, GearslipLinks.CARS) },
-                    modifier = Modifier.padding(16.dp),
-                ) { Text(stringResource(R.string.help_full_list)) }
+                // The list is of cars tried over Android Auto.
+                if (!carPlay) {
+                    FilledTonalButton(
+                        onClick = { GearslipLinks.open(context, GearslipLinks.CARS) },
+                        modifier = Modifier.padding(16.dp),
+                    ) { Text(stringResource(R.string.help_full_list)) }
+                }
             }
-            Steps(stringResource(R.string.help_first_drive), FIRST_DRIVE)
-            Steps(stringResource(R.string.help_in_car), car)
-            if (usb) Steps(stringResource(R.string.help_usb_audio), USB_AUDIO)
+            Steps(stringResource(R.string.help_first_drive), if (carPlay) CARPLAY_FIRST_DRIVE else FIRST_DRIVE)
+            Steps(stringResource(R.string.help_in_car), if (carPlay) carPlayCar else car)
+            if (usb && !carPlay) Steps(stringResource(R.string.help_usb_audio), USB_AUDIO)
             Spacer(Modifier.height(16.dp))
         }
     }

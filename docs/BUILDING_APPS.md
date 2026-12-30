@@ -380,7 +380,7 @@ Apache-2.0, so a closed-source app can use it too. Add it from JitPack:
 
 ```kotlin
 // settings.gradle.kts: repositories { maven("https://jitpack.io") }
-implementation("com.github.twinksoftware:gearslip-sdk:1.0.0")
+implementation("com.github.twinksoftware:gearslip-sdk:1.1.0")
 ```
 
 Then extend `GearslipAppService` and return a screen from `onGetScreen`. The SDK's sample app

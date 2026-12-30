@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +48,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -72,6 +73,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +93,7 @@ fun HomeScreen(
     onDisconnect: () -> Unit,
     onOpenCarGroup: (CarGroup) -> Unit,
     onOpenRecommendedApps: () -> Unit,
+    onOpenMakeApp: () -> Unit,
     onReplaySetup: () -> Unit = {},
 ) {
     val status by SessionStatus.state.collectAsStateWithLifecycle()
@@ -118,7 +122,7 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    StatusCard(status, onOpenCarGroup)
+                    StatusCard(status, onOpenCarGroup, onOpenHelp)
                     if (live) BluetoothMissingCard()
                     CableNeedsCertCard(status, onOpenCarGroup)
                     if (live) BackgroundLocationCard()
@@ -158,16 +162,8 @@ fun HomeScreen(
                         footer = stringResource(R.string.settings_support_footer),
                     ) { DonateRows() }
                     Spacer(Modifier.height(24.dp))
-                    // Everything that was behind the gear: Gearslip's own settings, help and logs.
+                    // Everything that was behind the gear: logs and setup.
                     SettingsCard {
-                        SettingsRow(
-                            stringResource(R.string.home_help),
-                            Modifier.clickable(onClick = onOpenHelp),
-                            subtitle = stringResource(R.string.home_help_sub),
-                            icon = Icons.Filled.Info,
-                            trailing = { Arrow() },
-                        )
-                        SettingsDivider()
                         SettingsRow(
                             stringResource(R.string.home_logs),
                             Modifier.clickable(onClick = onOpenLogs),
@@ -181,6 +177,16 @@ fun HomeScreen(
                             Modifier.clickable(onClick = onReplaySetup),
                             subtitle = stringResource(R.string.settings_replay_sub),
                             icon = Icons.Filled.Refresh,
+                            trailing = { Arrow() },
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    SettingsCard {
+                        SettingsRow(
+                            stringResource(R.string.make_app_title),
+                            Modifier.clickable(onClick = onOpenMakeApp),
+                            subtitle = stringResource(R.string.make_app_sub),
+                            icon = Icons.Filled.Build,
                             trailing = { Arrow() },
                         )
                     }
@@ -252,22 +258,36 @@ private fun WhatsNewCard() {
 private fun HomeHeader() {
     val debug = BuildConfig.DEV_BUILD
     val content = if (debug) OnDebugYellow else MaterialTheme.colorScheme.onBackground
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val version = "v${LocalContext.current.appVersionName()}"
+    val name: @Composable (Modifier) -> Unit = { modifier ->
+        Text(
+            "Gearslip",
+            style = if (landscape) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            modifier = modifier,
+        )
+    }
+    val versionLine: @Composable (Modifier) -> Unit = { modifier ->
+        Text(
+            if (debug) stringResource(R.string.home_debug_build, version) else version,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (debug) content else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier,
+        )
+    }
     Surface(color = if (debug) DebugYellow else Color.Transparent, contentColor = content) {
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Gearslip",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                )
+        if (landscape) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                name(Modifier.alignByBaseline())
+                Spacer(Modifier.width(12.dp))
+                versionLine(Modifier.alignByBaseline())
             }
-            val version = "v${LocalContext.current.appVersionName()}"
-            Text(
-                if (debug) stringResource(R.string.home_debug_build, version) else version,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (debug) content else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        } else {
+            Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
+                name(Modifier.padding(vertical = 4.dp))
+                versionLine(Modifier)
+            }
         }
     }
 }
@@ -482,7 +502,7 @@ private fun Arrow() = Icon(
 )
 
 @Composable
-private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit) {
+private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup) -> Unit, onOpenHelp: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (status.phase) {
         SessionStatus.Phase.PROJECTING -> scheme.primaryContainer to scheme.onPrimaryContainer
@@ -582,7 +602,10 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
         }
         // A car that wouldn't connect may have turned the certificate down; it's set up under Connection.
         // CarPlay uses none.
-        if ((status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null) && status.route != SessionStatus.Route.CARPLAY_WIFI) {
+        val trouble = status.phase == SessionStatus.Phase.FAILED || status.stuckOn != null
+        if (trouble && status.route != SessionStatus.Route.CARPLAY_WIFI &&
+            (!carPlay || status.route == SessionStatus.Route.ANDROID_AUTO_USB)
+        ) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.status_cert_hint), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
@@ -603,13 +626,13 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             Spacer(Modifier.height(20.dp))
             ConnectControls(ready, carPlay)
         }
-        // The longer advice waits behind a link, below the buttons, so a new driver sees one line and a button.
+        // The longer advice waits behind a button, below the others, so a new driver sees one line and a button.
         if (quiet && !off && !needCert) {
             var tips by rememberSaveable { mutableStateOf(false) }
-            androidx.compose.material3.TextButton(onClick = { tips = !tips }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(stringResource(R.string.status_not_working))
-            }
+            Spacer(Modifier.height(8.dp))
+            CardButton(onClick = { tips = !tips }) { CardButtonText(R.string.status_not_working) }
             if (tips) {
+                Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(
                         when {
@@ -629,7 +652,13 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                 }
+                Spacer(Modifier.height(8.dp))
+                CardButton(onClick = onOpenHelp) { CardButtonText(R.string.connection_help) }
             }
+        } else if (trouble || (needCert && !off)) {
+            // Failed, stuck, or no certificate yet: help is one tap away.
+            Spacer(Modifier.height(8.dp))
+            CardButton(onClick = onOpenHelp) { CardButtonText(R.string.connection_help) }
         }
       }
     }
@@ -739,8 +768,10 @@ private fun ConnectControls(ready: ConnectReady, carPlay: Boolean) {
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (ready.onCable) {
-            androidx.compose.material3.TextButton(onClick = { wireless++ }) { Text(stringResource(R.string.connect_wireless_instead)) }
+            Spacer(Modifier.height(8.dp))
+            CardButton(onClick = { wireless++ }) { CardButtonText(R.string.connect_wireless_instead) }
         } else {
+            Spacer(Modifier.height(8.dp))
             WirelessUsesMenu(carPlay)
             // With a car plugged in, CableNeedsCertCard says this louder.
             if (carPlay && !ready.cert && ready.cableOn && !ready.plugged) {
@@ -759,13 +790,30 @@ private fun ConnectControls(ready: ConnectReady, carPlay: Boolean) {
     CableButton(request = cable, showButton = false)
 }
 
+/** The connect card's second-rank button: full width and easy to hit, but quieter than Connect. */
+@Composable
+private fun CardButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    androidx.compose.material3.FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun CardButtonText(text: Int) =
+    Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+
 /** What a wireless connection speaks: Android Auto or the CarPlay protocol. The same choice as under Connection. */
 @Composable
 private fun WirelessUsesMenu(carPlay: Boolean) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        androidx.compose.material3.TextButton(onClick = { menu = true }) {
-            Text(stringResource(R.string.connect_wireless_uses, stringResource(if (carPlay) R.string.apple_connect else R.string.setup_system_aa)))
+        CardButton(onClick = { menu = true }) {
+            Text(
+                stringResource(R.string.connect_wireless_uses, stringResource(if (carPlay) R.string.apple_connect else R.string.setup_system_aa)),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            )
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
         androidx.compose.material3.DropdownMenu(menu, onDismissRequest = { menu = false }) {

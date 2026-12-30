@@ -540,6 +540,30 @@ private fun connectionSummary(context: android.content.Context, gearslipEnabled:
     }
 }
 
+/**
+ * The certificate settings, hidden while CarPlay is chosen, which uses none. A cable is always
+ * Android Auto, so they stay for a car on the cable that is waiting for one, or one that failed.
+ */
+@Composable
+private fun ConnectionCertificate() {
+    val context = LocalContext.current
+    val system by CarSettings.carSystem.collectAsState()
+    val status by app.seb3thehacker.gearslip.SessionStatus.state.collectAsState()
+    fun cableWaits() = app.seb3thehacker.gearslip.AppSettings.usbWaitsForCert(context) &&
+        app.seb3thehacker.gearslip.CableLink.attached(context) != null
+    // Once shown it stays, so it doesn't vanish as soon as the certificate it asked for loads.
+    var forCable by remember(system) { mutableStateOf(cableWaits()) }
+    LaunchedEffect(system) {
+        while (!forCable) {
+            kotlinx.coroutines.delay(2_000)
+            forCable = cableWaits()
+        }
+    }
+    if (system != app.seb3thehacker.gearslip.car.CarSystem.CARPLAY || forCable ||
+        status.route == app.seb3thehacker.gearslip.SessionStatus.Route.ANDROID_AUTO_USB
+    ) CertificateSection()
+}
+
 /** One group of the car's settings, on a screen of its own. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -575,7 +599,7 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                     )
                 }
                 CarGroup.SCREEN -> CarScreenSection()
-                CarGroup.CONNECTION -> CertificateSection()
+                CarGroup.CONNECTION -> ConnectionCertificate()
                 CarGroup.PERMISSIONS -> PermissionsSection(titled = false)
                 CarGroup.USAGE -> {
                     val context = androidx.compose.ui.platform.LocalContext.current
