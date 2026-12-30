@@ -42,7 +42,7 @@
     <string name="guide_set_up">Configura</string>
     <string name="guide_voice_downloading">Download, %1$d%%. Puoi andare avanti, continua da solo.</string>
     <string name="guide_voice_ready">La voce è pronta.</string>
-    <string name="guide_voice_failed">Il download non è finito. Tocca Scarica la voce per riprovare.</string>
+    <string name="guide_voice_failed">Il download non è stato completato. Tocca Scarica la voce per riprovare.</string>
     <string name="guide_audio_bluetooth">Bluetooth</string>
     <string name="guide_recommended">Consigliato</string>
     <string name="guide_audio_bluetooth_body">Nessuna richiesta a ogni viaggio, e la voce dell’app di navigazione arriva all’auto.</string>
@@ -197,7 +197,7 @@
     <string name="car_spoken_directions">Indicazioni vocali</string>
     <string name="car_spoken_directions_note">Disattivale se la voce della tua app di navigazione si sente già in auto.</string>
     <string name="car_phone_speech">Usa il riconoscimento vocale del telefono</string>
-    <string name="car_phone_speech_note">Sulla maggior parte dei telefoni è quello di Google, che può inviare la tua voce a Google.</string>
+    <string name="car_phone_speech_note">Gearslip attiva questa funzione quando il telefono è in grado di comprendere il parlato offline: in questo modo, la tua voce rimane all\'interno del dispositivo e i modelli vocali proprietari di Gearslip non vengono mai caricati. In caso contrario, il servizio del telefono potrebbe inviare la tua voce al relativo fornitore, ad esempio Google.</string>
     <string name="car_warn_bluetooth">Avvisa quando il Bluetooth non è connesso</string>
     <string name="car_warn_location">Avvisa quando la posizione è disattivata</string>
     <string name="car_experimental">Funzioni sperimentali</string>
@@ -934,4 +934,27 @@
     <string name="usb_audio_grant_done">%1$s: fatto</string>
     <string name="usb_audio_grants_done">Entrambi i comandi sono stati eseguiti: Android non te lo chiederà ulteriormente e le notifiche rimangono leggibili.</string>
     <string name="usb_audio_grants_shizuku">Con Shizuku in esecuzione, un solo tocco svolge entrambe le funzioni.</string>
+    <string name="setup_nearby_body">Individua la tua auto tramite Bluetooth, per stabilire una connessione wireless ed effettuare l\'abbinamento, in modo che le chiamate vengano riprodotte attraverso l\'auto.</string>
+    <string name="setup_location_precise">Android ha fornito a Gearslip solo la tua posizione approssimativa. La mappa dell\'auto necessita della tua posizione precisa per seguirti.</string>
+    <string name="setup_location_precise_action">Usa posizione esatta</string>
+    <string name="summary_cable_first">Prima via cavo</string>
+    <string name="summary_wireless_first">Prima wireless</string>
+    <string name="car_map_size_note">Il testo e pulsanti che vengono generati dalle app di mappe stesse. Automatico li rimpicciolisce su uno schermo di dimensioni ridotte e lascia invariati gli altri.</string>
+    <string name="choice_map_size_percent">%1$d%%</string>
+    <string name="car_video_bitrate">Dettagli video</string>
+    <string name="car_nav_bar_position">Posizione della barra di navigazione</string>
+    <string name="car_nav_bar_position_note">Con la barra posizionata lateralmente, il lettore rimane accanto alla mappa mentre viene riprodotto un contenuto.</string>
+    <string name="car_nav_bar_size">Dimensioni della barra di navigazione</string>
+    <string name="car_video_bitrate_note">Una maggiore quantità di dati per immagine evita che le mappe su tema scuro appaiano frammentate in blocchi. Sotto rete Wi-Fi, un\'impostazione più elevata può causare blocchi nella visualizzazione; in tal caso, il sistema riduce automaticamente la qualità se la connessione non è sufficientemente veloce. La modifica diventa effettiva dalla prossima connessione.</string>
+    <string name="choice_bitrate_auto">Automatico</string>
+    <string name="choice_bitrate_highest">Molto Alti</string>
+    <string name="choice_bitrate_higher">Alti</string>
+    <string name="audio_shizuku_only">Solo Shizuku</string>
+    <string name="audio_shizuku_only_note">Se Shizuku non è pronta, resta in silenzio invece di chiedere di condividere lo schermo. Il log spiega il perché.</string>
+    <string name="car_touch_scale_note">Modifica questa impostazione se i tocchi avvengono nel punto sbagliato o se raggiungono solo una parte dello schermo.</string>
+    <string name="choice_touch_auto">Auto</string>
+    <string name="choice_touch_as_sent">Come li invia l\'auto</string>
+    <string name="choice_touch_scaled">Adattato allo schermo</string>
+    <string name="audio_shizuku">Attraverso Gearslip con Shizuku</string>
+    <string name="audio_shizuku_sub">Tutte le app si collegano all\'impianto audio dell\'auto, Spotify incluso, senza bisogno di alcun input a ogni avvio. Anche la voce dell\'app di navigazione viene riprodotta. È necessario che l\'app gratuita Shizuku sia in esecuzione.</string>
 </resources>
