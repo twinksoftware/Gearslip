@@ -37,6 +37,12 @@ jobs:
           keyPassword=${{ secrets.KEYSTORE_KEY_PASSWORD }}
           EOF
 
+      - name: Build the speech library for the F-Droid APK
+        run: |
+          ndk=$(sed -nE 's/^ *ndkVersion = "(.*)"/\1/p' gearslip/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null || true
+          ANDROID_NDK="$ANDROID_HOME/ndk/$ndk" fdroid/build-sherpa.sh
+
       - name: Build release APK
         run: ./gradlew :gearslip:assembleGithubRelease :gearslip:assembleFdroidRelease
 

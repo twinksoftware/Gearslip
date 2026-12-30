@@ -63,6 +63,9 @@ layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("gearslip"))
 android {
     namespace = "app.seb3thehacker.gearslip"
     compileSdk = 37
+    // Strips the native libraries and, for F-Droid, builds the speech one. Their build has to match
+    // ours exactly, so it can't be left to the default.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "app.seb3thehacker.gearslip"
@@ -114,6 +117,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Otherwise the APK records the commit, which depends on how the source was fetched.
+            vcsInfo.include = false
         }
         // Its own package, so a debug build installs beside the release one instead of over it.
         // Signed with the release key when it's here: both builds declare the car template
@@ -178,15 +183,29 @@ android {
     }
 
     defaultConfig {
-        // Speech-to-text (sherpa-onnx 1.13.8, static-link-onnxruntime build, in jniLibs) is the
-        // only native code. One APK for all three, since the updater takes the release's only APK;
-        // 32-bit x86 is left out, nothing that drives a car runs it.
+        // Speech-to-text (sherpa-onnx 1.13.8) is the only native code we add. "github" ships its
+        // prebuilt static-link-onnxruntime libraries, in src/github/jniLibs. "fdroid" may not ship
+        // prebuilt ones: fdroid/build-sherpa.sh builds them from source. One APK for all three,
+        // since the updater takes the release's only APK; 32-bit x86 is left out, nothing that
+        // drives a car runs it.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Compressed, the three copies cost a 33 MB download instead of 75 MB; the phone unpacks
     // only its own at install.
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // ONNX Runtime's own Java bindings. sherpa-onnx calls it from C++.
+            excludes += "**/libonnxruntime4j_jni.so"
+        }
+    }
+
+    // A block of dependency data that only Google Play can read. F-Droid rejects APKs with it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     testOptions {
         // GearslipLog calls android.util.Log, which is a stub on the local JVM.
@@ -219,6 +238,12 @@ tasks.register("renameApk") {
 }
 tasks.matching { it.name.startsWith("assemble") }.configureEach { finalizedBy("renameApk") }
 
+// Without the speech library the F-Droid build would still succeed, then crash on the first command.
+tasks.matching { it.name == "preFdroidReleaseBuild" }.configureEach {
+    val library = file("src/fdroid/jniLibs/arm64-v8a/libsherpa-onnx-jni.so")
+    doFirst { check(library.exists()) { "Run fdroid/build-sherpa.sh first: no $library" } }
+}
+
 dependencies {
     // Only for the XML window theme (Theme.Material3.DynamicColors); every screen is Compose.
     implementation(libs.google.material)
@@ -250,6 +275,8 @@ dependencies {
     implementation(libs.commons.suncalc)
     // Wireless CarPlay, phone side (beta): ported from CarDeck (MIT), see NOTICE.md.
     implementation(project(":carplay"))
+    // What the F-Droid build's sherpa-onnx runs on; the GitHub one has it linked in.
+    "fdroidImplementation"(libs.onnxruntime.android)
     testImplementation(libs.junit)
     // Android's own org.json is a stub in unit tests; the real one parses Gearslip app screens there.
     testImplementation(libs.org.json)
