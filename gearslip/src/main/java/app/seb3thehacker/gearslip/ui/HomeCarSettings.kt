@@ -68,6 +68,7 @@ import app.seb3thehacker.gearslip.car.LauncherMode
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.car.LauncherCache
 import app.seb3thehacker.gearslip.car.NavBarMode
+import app.seb3thehacker.gearslip.car.NavBarPosition
 import app.seb3thehacker.gearslip.car.NightMode
 import app.seb3thehacker.gearslip.car.Units
 import app.seb3thehacker.gearslip.car.TouchScale
@@ -267,6 +268,16 @@ private fun nightChoices() = listOf(NightMode.AUTO to stringResource(R.string.ch
 @Composable
 private fun unitChoices() = listOf(Units.AUTO to stringResource(R.string.choice_auto), Units.IMPERIAL to stringResource(R.string.choice_units_imperial), Units.METRIC to stringResource(R.string.choice_units_metric))
 @Composable
+private fun navPositionChoices() = listOf(
+    NavBarPosition.BOTTOM to stringResource(R.string.choice_nav_bottom),
+    NavBarPosition.LEFT to stringResource(R.string.car_left),
+    NavBarPosition.RIGHT to stringResource(R.string.car_right),
+)
+
+@Composable
+private fun navSizeChoices() = listOf(CarSettings.SIZE_AS_SCREEN to stringResource(R.string.choice_size_same)) + sizeChoices()
+
+@Composable
 private fun navBarChoices() = listOf(
     NavBarMode.SHOW to stringResource(R.string.choice_nav_show),
     NavBarMode.HIDE_NAVIGATING to stringResource(R.string.choice_nav_hide_navigating),
@@ -289,6 +300,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val scale by CarSettings.scale.collectAsState()
     val open by CarSettings.openOnConnect.collectAsState()
     val navBar by CarSettings.navBarMode.collectAsState()
+    val navBarPosition by CarSettings.navBarPosition.collectAsState()
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
     val shizukuAudio by CarSettings.shizukuAudio.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
@@ -309,6 +321,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val sizes = sizeChoices()
     val themes = themeChoices()
     val navBars = navBarChoices()
+    val navPositions = navPositionChoices()
     fun str(id: Int) = context.getString(id)
     // Read again each time Home shows, so a place saved a moment ago is listed.
     val places = androidx.compose.runtime.remember { app.seb3thehacker.gearslip.car.SavedPlaces.all(context) }
@@ -319,7 +332,11 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
         CarGroup.FAVOURITES -> favourites.map { it.name.substringBefore(' ').ifBlank { it.number } }
             .ifEmpty { listOf(str(R.string.favourites_sub)) }
         CarGroup.SCREEN -> listOf(opens.label(open), sizes.label(scale), themes.label(theme))
-        CarGroup.NAV_BAR -> listOf(navBars.label(navBar), str(if (playerLeft) R.string.summary_player_left else R.string.summary_player_right))
+        CarGroup.NAV_BAR -> listOf(
+            navBars.label(navBar),
+            if (navBarPosition != NavBarPosition.BOTTOM) navPositions.label(navBarPosition)
+            else str(if (playerLeft) R.string.summary_player_left else R.string.summary_player_right),
+        )
         CarGroup.SOUND -> listOf(
             str(
                 when (CarSettings.audioRoute(pipeAudio, shizukuAudio)) {
@@ -513,6 +530,8 @@ private fun GroupRows(group: CarGroup) {
     val night by CarSettings.nightMode.collectAsState()
     val units by CarSettings.units.collectAsState()
     val navBar by CarSettings.navBarMode.collectAsState()
+    val navBarPosition by CarSettings.navBarPosition.collectAsState()
+    val navBarSize by CarSettings.navBarSize.collectAsState()
     val pipeAudio by CarSettings.pipeAudio.collectAsState()
     val directionsOverMusic by CarSettings.directionsOverMusic.collectAsState()
     val speakDirections by CarSettings.speakDirections.collectAsState()
@@ -589,14 +608,23 @@ val appColors by CarSettings.appColors.collectAsState()
         CarGroup.NAV_BAR -> {
             Choice(stringResource(R.string.car_nav_bar), navBarChoices(), navBar, CarSettings::setNavBarMode)
             SettingsDivider()
+            Choice(
+                stringResource(R.string.car_nav_bar_position), navPositionChoices(), navBarPosition, CarSettings::setNavBarPosition,
+                note = if (navBarPosition != NavBarPosition.BOTTOM) stringResource(R.string.car_nav_bar_position_note) else null,
+            )
+            SettingsDivider()
+            Choice(stringResource(R.string.car_nav_bar_size), navSizeChoices(), navBarSize, CarSettings::setNavBarSize)
+            SettingsDivider()
             Toggle(stringResource(R.string.car_app_colors), appColors, CarSettings::setAppColors, note = stringResource(R.string.car_app_colors_note))
             SettingsDivider()
             Toggle(stringResource(R.string.car_nav_mic), navMic, CarSettings::setNavMic, note = stringResource(R.string.car_nav_mic_note))
             SettingsDivider()
-            Choice(stringResource(R.string.car_player_nav_bar), listOf(false to stringResource(R.string.car_skip_buttons), true to stringResource(R.string.car_song_title)), playerTitle, CarSettings::setPlayerTitle)
-            SettingsDivider()
-            Choice(stringResource(R.string.car_player_beside_map), listOf(false to stringResource(R.string.car_right), true to stringResource(R.string.car_left)), playerLeft, CarSettings::setPlayerLeft, note = stringResource(R.string.car_player_beside_map_note))
-            SettingsDivider()
+            if (navBarPosition == NavBarPosition.BOTTOM) {
+                Choice(stringResource(R.string.car_player_nav_bar), listOf(false to stringResource(R.string.car_skip_buttons), true to stringResource(R.string.car_song_title)), playerTitle, CarSettings::setPlayerTitle)
+                SettingsDivider()
+                Choice(stringResource(R.string.car_player_beside_map), listOf(false to stringResource(R.string.car_right), true to stringResource(R.string.car_left)), playerLeft, CarSettings::setPlayerLeft, note = stringResource(R.string.car_player_beside_map_note))
+                SettingsDivider()
+            }
             Toggle(stringResource(R.string.car_autoplay), autoplay, CarSettings::setAutoplay, note = stringResource(R.string.car_autoplay_note))
         }
         CarGroup.SOUND -> {

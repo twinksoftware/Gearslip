@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -93,6 +95,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
@@ -155,11 +158,6 @@ private fun BreadcrumbBar(navigator: CarNavigator) {
  */
 @Composable
 internal fun CarNavBar(navigator: CarNavigator) {
-    val battery by CarEnvironment.battery.collectAsState()
-    val now by rememberNow()
-    val weather by Weather.state.collectAsState()
-    val weatherData = (weather as? WeatherState.Ready)?.data
-
     val pinnedIds by CarSettings.pinnedApps.collectAsState()
     val entries = rememberAllEntries()
     val pinnedEntries = remember(entries, pinnedIds) {
@@ -218,6 +216,80 @@ internal fun CarNavBar(navigator: CarNavigator) {
                     }
                 }
 
+                NavClock(navigator)
+            }
+        }
+    }
+}
+
+/**
+ * The nav bar stood up along the left or right edge (#256): the clock at the top, then the same
+ * buttons as the bottom bar. The player has no place in it; on Home it stays beside the map.
+ */
+@Composable
+internal fun CarNavRail(navigator: CarNavigator) {
+    val pinnedIds by CarSettings.pinnedApps.collectAsState()
+    val entries = rememberAllEntries()
+    val pinnedEntries = remember(entries, pinnedIds) {
+        pinnedIds.mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
+    }
+    val frame by CarEnvironment.frame.collectAsState()
+    val running = rememberRunningApps()
+    val navMic by CarSettings.navMic.collectAsState()
+    val overPlayer = navigator.current == CarScreen.Media
+    Surface(color = if (overPlayer) Color.Transparent else MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.width(NAV_RAIL_WIDTH).fillMaxHeight().padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            NavClock(navigator)
+            // Scrolls, so a short screen with many apps open still reaches them all.
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                NavHomeButton(navigator, entries, running)
+                NavItem(MediaIcons.Apps, navigator.current == CarScreen.Apps) { navigator.apps() }
+                if (navMic) NavAssistantIcon()
+                val runningEntries = running.keys
+                    .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
+                    .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
+                val shown = pinnedEntries.filter { running[it.componentId] != RunningSlot.NAV } + runningEntries
+                if (shown.isNotEmpty()) {
+                    Box(Modifier.size(width = 28.dp, height = 1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
+                shown.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
+            }
+        }
+    }
+}
+
+/**
+ * The next turn and the call under way, floating over the top of the screen while the bar is at
+ * the side and has no room for them.
+ */
+@Composable
+internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
+    // Off the map only, unless the turn comes from the phone and the car has no map for it.
+    val turn = rememberNextTurn()?.takeIf { it.fromPhone || navigator.current != CarScreen.Home }
+    val call = CarCalls.state.collectAsState().value as? CallUiState.Active
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        turn?.let { NavTurnPill(it) { if (!it.fromPhone) navigator.home() } }
+        call?.let { NavCallPill(it, Modifier.widthIn(max = 360.dp)) }
+    }
+}
+
+/** The time, the phone's battery and the temperature; opens the dashboard. */
+@Composable
+private fun NavClock(navigator: CarNavigator) {
+    val battery by CarEnvironment.battery.collectAsState()
+    val now by rememberNow()
+    val weather by Weather.state.collectAsState()
+    val weatherData = (weather as? WeatherState.Ready)?.data
+    val side by CarSettings.navBarPosition.collectAsState()
+    val vertical = side != NavBarPosition.BOTTOM
                 // Weather no longer has its own chip - the temperature alone (no icon, no room
                 // for one) sits where "Night"/"Day" used to, freeing a whole chip's width for the
                 // Home button above.
@@ -225,8 +297,9 @@ internal fun CarNavBar(navigator: CarNavigator) {
                 // calendar and weather, and a dot here marks anything unread.
                 val unread by CarNotifications.unread.collectAsState()
                 NavChip(
-                    navigator.current == CarScreen.Dashboard || navigator.current is CarScreen.Notifications,
-                    { navigator.dashboard() },
+                    padding = if (vertical) 3.dp else 10.dp,
+                    selected = navigator.current == CarScreen.Dashboard || navigator.current is CarScreen.Notifications,
+                    onClick = { navigator.dashboard() },
                 ) {
                     if (unread > 0) {
                         Box(
@@ -238,11 +311,13 @@ internal fun CarNavBar(navigator: CarNavigator) {
                                 .background(MaterialTheme.colorScheme.primary),
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = if (vertical) Alignment.CenterHorizontally else Alignment.End) {
                         Text(
                             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = if (vertical) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             if (battery.percent >= 0) {
@@ -255,7 +330,8 @@ internal fun CarNavBar(navigator: CarNavigator) {
                                     ChargingGlyph(Modifier.size(13.dp))
                                 }
                             }
-                            weatherData?.let { w ->
+                            // A side bar is too narrow for both on one line.
+                            if (!vertical) weatherData?.let { w ->
                                 Text(
                                     "  ·  ${w.temp}°",
                                     style = MaterialTheme.typography.labelMedium,
@@ -263,11 +339,15 @@ internal fun CarNavBar(navigator: CarNavigator) {
                                 )
                             }
                         }
+                        if (vertical) weatherData?.let { w ->
+                            Text(
+                                "${w.temp}°",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
-            }
-        }
-    }
 }
 
 /**
@@ -383,9 +463,9 @@ private fun NavAppIcon(
 
 /** A tappable group in the bar that stays highlighted while its screen is open, like [NavItem]. */
 @Composable
-private fun NavChip(selected: Boolean, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+private fun NavChip(selected: Boolean, onClick: () -> Unit, padding: Dp = 10.dp, content: @Composable BoxScope.() -> Unit) {
     GsIconBox(onClick, colors = navColors(selected), latched = selected) {
-        Box(Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) { content() }
+        Box(Modifier.padding(horizontal = padding, vertical = 2.dp)) { content() }
     }
 }
 

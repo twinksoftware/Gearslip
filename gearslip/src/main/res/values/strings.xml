@@ -238,6 +238,11 @@
     <string name="car_map_day_night">Map day/night</string>
     <string name="car_units">Units</string>
     <string name="car_nav_bar">Nav bar</string>
+    <string name="car_nav_bar_position">Nav bar position</string>
+    <string name="car_nav_bar_position_note">With the bar at the side, the player stays beside the map while something plays.</string>
+    <string name="choice_nav_bottom">Bottom</string>
+    <string name="car_nav_bar_size">Nav bar size</string>
+    <string name="choice_size_same">Same as Size</string>
     <string name="car_player_nav_bar">Player in the nav bar</string>
     <string name="car_skip_buttons">Skip buttons</string>
     <string name="car_song_title">Song title</string>

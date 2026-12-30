@@ -78,6 +78,9 @@ enum class TouchScale { AUTO, AS_SENT, SCALED }
 /** When the nav bar gets out of the way: never, during a route, or whenever the map is up. */
 enum class NavBarMode { SHOW, HIDE_NAVIGATING, HIDE }
 
+/** Which edge of the car screen the nav bar runs along. */
+enum class NavBarPosition { BOTTOM, LEFT, RIGHT }
+
 /**
  * Settings changed from the car screen itself. Held as flows so the car UI reacts the moment a
  * button is tapped, and persisted through [AppSettings] so they survive the next connection.
@@ -125,6 +128,8 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_SEEN_SAFETY_WARNING = "car_seen_safety_warning"
     private const val KEY_UNITS = "car_units"
     private const val KEY_NAV_BAR = "car_nav_bar"
+    private const val KEY_NAV_BAR_POSITION = "car_nav_bar_position"
+    private const val KEY_NAV_BAR_SIZE = "car_nav_bar_size"
     private const val KEY_SCREEN_SIZE = "car_screen_size"
     private const val KEY_SCREEN_FIT = "car_screen_fit"
     private const val KEY_PREVIEW_SIZE = "preview_size"
@@ -390,6 +395,26 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setNavBarMode(mode: NavBarMode) {
         navBarFlow.value = mode
         AppSettings.putString(app, KEY_NAV_BAR, mode.name)
+    }
+
+    private val navBarPositionFlow = MutableStateFlow(NavBarPosition.BOTTOM)
+    val navBarPosition: StateFlow<NavBarPosition> = navBarPositionFlow
+
+    fun setNavBarPosition(position: NavBarPosition) {
+        navBarPositionFlow.value = position
+        AppSettings.putString(app, KEY_NAV_BAR_POSITION, position.name)
+    }
+
+    /** [navBarSize] when the bar follows the Size setting. */
+    const val SIZE_AS_SCREEN = 0f
+    private val navBarSizeFlow = MutableStateFlow(SIZE_AS_SCREEN)
+
+    /** The nav bar's own size, in the same steps as [scale], for a bar bigger than the rest (#166). */
+    val navBarSize: StateFlow<Float> = navBarSizeFlow
+
+    fun setNavBarSize(size: Float) {
+        navBarSizeFlow.value = size
+        AppSettings.putString(app, KEY_NAV_BAR_SIZE, size.toString())
     }
 
 
@@ -739,6 +764,10 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         navBarFlow.value = runCatching {
             NavBarMode.valueOf(AppSettings.getString(app, KEY_NAV_BAR, NavBarMode.SHOW.name))
         }.getOrDefault(NavBarMode.SHOW)
+        navBarPositionFlow.value = runCatching {
+            NavBarPosition.valueOf(AppSettings.getString(app, KEY_NAV_BAR_POSITION, NavBarPosition.BOTTOM.name))
+        }.getOrDefault(NavBarPosition.BOTTOM)
+        navBarSizeFlow.value = AppSettings.getString(app, KEY_NAV_BAR_SIZE, "").toFloatOrNull() ?: SIZE_AS_SCREEN
         videoQualityFlow.value = runCatching {
             VideoQuality.valueOf(AppSettings.getString(app, KEY_VIDEO_QUALITY, VideoQuality.STANDARD.name))
         }.getOrDefault(VideoQuality.STANDARD)
