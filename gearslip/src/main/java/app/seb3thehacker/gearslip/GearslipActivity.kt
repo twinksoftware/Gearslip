@@ -358,6 +358,7 @@ class GearslipActivity : ComponentActivity(), Projection {
     override fun onResume() {
         super.onResume()
         shownOnPhone = true
+        app.seb3thehacker.gearslip.speech.MicKeepAlive.retry(this)
         // A certificate set up or removed since, or the car system changed: the cable follows.
         AppSettings.applyGearslipEnabled(this)
         askAboutNewCar()

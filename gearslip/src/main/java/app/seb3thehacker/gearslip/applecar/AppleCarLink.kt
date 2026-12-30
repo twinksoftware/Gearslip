@@ -25,6 +25,7 @@ import app.seb3thehacker.gearslip.carplay.bt.PairingWatcher
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
 import app.seb3thehacker.gearslip.carplay.bt.WaitingCall
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
+import app.seb3thehacker.gearslip.speech.MicKeepAlive
 import app.seb3thehacker.gearslip.wireless.WirelessAuto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -229,6 +230,9 @@ object AppleCarLink {
         CarCallNotice.clear(app)
         SessionStatus.setRoute(SessionStatus.Route.CARPLAY_WIFI)
         SessionStatus.connecting("Connecting to $name over Bluetooth")
+        // Now, while Gearslip is most likely on screen: see MicKeepAlive.
+        MicKeepAlive.hold(app)
+        var current: CarPlaySession? = null
         val listener =
             object : CarPlaySession.Listener {
                 override fun log(line: String) = log.i(line)
@@ -237,6 +241,14 @@ object AppleCarLink {
                     phase: CarPlaySession.Phase,
                     detail: String,
                 ) {
+                    // A session that was replaced or stopped has no say over the microphone.
+                    if (session === current) {
+                        when (phase) {
+                            CarPlaySession.Phase.PROJECTING -> MicKeepAlive.hold(app)
+                            CarPlaySession.Phase.FAILED, CarPlaySession.Phase.ENDED -> MicKeepAlive.releaseSoon(app)
+                            else -> Unit
+                        }
+                    }
                     when (phase) {
                         CarPlaySession.Phase.BLUETOOTH,
                         CarPlaySession.Phase.WIFI,
@@ -293,6 +305,10 @@ object AppleCarLink {
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
                 }
 
+                override fun onVoiceButton() {
+                    CarKeys.onKey(KeyEvent.KEYCODE_VOICE_ASSIST, down = true, longPress = false)
+                }
+
                 override fun onCarReadings(readings: CarReadings) {
                     carReadingsFlow.value = readings
                 }
@@ -326,6 +342,7 @@ object AppleCarLink {
                 }
             }
         val created = CarPlaySession(app, TargetDevicePrefs.Target(device.address, name), listener)
+        current = created
         val call =
             synchronized(this) {
                 session = created
@@ -383,6 +400,7 @@ object AppleCarLink {
         oneFingerScreen = false
         log.i("stopping: $why")
         current.stop()
+        appContext?.let(MicKeepAlive::release)
         appContext?.let(::listenForCar)
     }
 

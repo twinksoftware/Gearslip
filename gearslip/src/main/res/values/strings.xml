@@ -1482,4 +1482,6 @@
     <string name="make_app_prompt_hide">Hide the prompt</string>
     <string name="make_app_prompt_copy">Copy prompt</string>
     <string name="make_app_prompt_copied">Prompt copied</string>
+    <string name="mic_keep_alive_channel">Voice in the car</string>
+    <string name="mic_keep_alive_title">Gearslip can use the phone\'s microphone for voice in the car</string>
 </resources>

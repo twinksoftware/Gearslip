@@ -51,7 +51,20 @@ internal object Microphones {
         recorder.startRecording()
         GearslipLog.i("speech: listening through the phone's microphone")
         return object : Mic {
-            override fun read(frame: ShortArray) = recorder.read(frame, 0, frame.size)
+            private var checked = false
+
+            override fun read(frame: ShortArray): Int {
+                val n = recorder.read(frame, 0, frame.size)
+                if (!checked) {
+                    checked = true
+                    // Android doesn't refuse an app it won't let listen; it hands back silence.
+                    if (recorder.activeRecordingConfiguration?.isClientSilenced == true) {
+                        GearslipLog.w("speech: Android is silencing the phone's microphone for Gearslip")
+                    }
+                }
+                return n
+            }
+
             override fun close() {
                 runCatching { recorder.stop() }
                 recorder.release()

@@ -375,6 +375,12 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- Lets voice hear the driver through the phone on a CarPlay drive with the phone locked. -->
+        <service
+            android:name=".speech.MicKeepAlive"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!--
           Holds the capture session that carries a media app's audio to the car. It also claims
           the microphone, so voice replies can hear the driver with the phone locked.

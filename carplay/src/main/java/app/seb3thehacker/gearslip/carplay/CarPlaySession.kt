@@ -21,6 +21,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
 import app.seb3thehacker.gearslip.carplay.input.ConsumerKeys
 import app.seb3thehacker.gearslip.carplay.input.KnobReports
 import app.seb3thehacker.gearslip.carplay.input.TouchReports
+import app.seb3thehacker.gearslip.carplay.input.VoiceButton
 import app.seb3thehacker.gearslip.carplay.net.AirPlayFeatures
 import app.seb3thehacker.gearslip.carplay.net.CarPlayCtrlAdvertiser
 import app.seb3thehacker.gearslip.carplay.net.CarPlayServiceBrowser
@@ -81,6 +82,9 @@ class CarPlaySession(
 
         /** A media key from the car (steering wheel or panel), as an Android KeyEvent code. */
         fun onMediaKey(keyCode: Int)
+
+        /** The car's voice button was pressed. */
+        fun onVoiceButton() {}
 
         /** The car said something new about itself; see [CarReadings]. */
         fun onCarReadings(readings: CarReadings) {}
@@ -153,6 +157,7 @@ class CarPlaySession(
     @Volatile private var modesEpoch = 0L
 
     private val touches = TouchTracker()
+    private val voiceButton = VoiceButton()
 
     // Diagnostics for the first car tests: what the car sends on the event channel.
     private val seenCommandTypes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -788,6 +793,11 @@ class CarPlaySession(
             }
             "forceKeyFrame" -> video?.requestKeyFrame()
             "changeModes" -> airplay.assertModes()
+            "requestSiri" -> {
+                val press = voiceButton.onRequest(SystemClock.elapsedRealtime())
+                log("CARPLAY: voice button ${VoiceButton.describe(command["params"])} - ${if (press) "a press" else "part of the last press"}")
+                if (press) listener.onVoiceButton()
+            }
             else -> log("CARPLAY: car command ${command["type"]}")
         }
     }
