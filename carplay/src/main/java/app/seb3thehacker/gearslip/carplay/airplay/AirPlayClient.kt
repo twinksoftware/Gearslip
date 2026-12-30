@@ -14,6 +14,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.Iap2Csm
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2SenderSession
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
+import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import app.seb3thehacker.gearslip.carplay.net.EndpointHosts
 import app.seb3thehacker.gearslip.carplay.net.TcpLiveness
 import app.seb3thehacker.gearslip.carplay.util.DeviceIdentity
@@ -1205,7 +1206,7 @@ class AirPlayClient(
             for (frame in frames) {
                 // hex 格式化有成本：只在真要打日志的分支里做（此前每条消息都先算一遍）
                 if (messageCount <= 20) {
-                    val hex = bytes.joinToString(" ") { "%02x".format(it) }
+                    val hex = WifiSecrets.hex(frame.messageId, bytes)
                     log(
                         "$logPrefix: iAP2 msg #$messageCount id=0x${frame.messageId.toString(16)} " +
                             "(${Iap2MessageIds.nameOf(frame.messageId)}) body=${frame.body.size}B " +

@@ -6,6 +6,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
 import app.seb3thehacker.gearslip.carplay.iap2.MfiLengthMemory
 import app.seb3thehacker.gearslip.carplay.iap2.ReceiverProfile
+import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
 import java.security.SecureRandom
 import java.util.TimeZone
@@ -676,7 +677,7 @@ class VirtualIap2Link(
                     log(
                         "IAPLINK: unhandled CSM 0x${frame.messageId.toString(16)} " +
                             "(${Iap2MessageIds.nameOf(frame.messageId)}) ${frame.body.size}B hex=" +
-                            frame.body.joinToString(" ") { "%02x".format(it) },
+                            WifiSecrets.hex(frame.messageId, frame.body),
                     )
                 }
             }
@@ -755,7 +756,7 @@ class VirtualIap2Link(
         frameCount++
         val frames = parser.offer(bytes)
         for (frame in frames) {
-            val hex = frame.body.joinToString(" ") { "%02x".format(it) }
+            val hex = WifiSecrets.hex(frame.messageId, frame.body)
             if (frameCount <= 30 || frameCount % 100 == 0) {
                 log(
                     "IAPLINK: rx 0x${frame.messageId.toString(16)} " +

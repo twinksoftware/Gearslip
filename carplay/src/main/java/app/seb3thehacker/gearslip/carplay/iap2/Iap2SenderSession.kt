@@ -117,9 +117,6 @@ class Iap2SenderSession(
     @Volatile
     private var wifi: WifiConfiguration? = null
 
-    /** 0x4301 原始体是否已记录（每轮会话一次，避免周期补发刷屏）。 */
-    private var startSessionRawLogged = false
-
     /** 最近一次晚到 0x4301 的端点指纹（车机周期重发相同内容时不重复打详情）。 */
     private var lastLateStartSessionSignature: Int? = null
 
@@ -186,9 +183,6 @@ class Iap2SenderSession(
          * BMW iD9 实测整个 bring-up 在 10 秒量级，给 8 秒。
          */
         const val START_SESSION_WAIT_NEW_PROTOCOL_NANOS = 8_000_000_000L
-
-        /** 0x4301 原始体日志上限（Audi 实测 261B，完整记录；异常大的只截前段）。 */
-        const val START_SESSION_RAW_LOG_BYTES = 1_024
 
         /**
          * 已知「静默过」的档位重试窗口。首次试探保留原窗口（可能是慢车机），
@@ -265,7 +259,6 @@ class Iap2SenderSession(
         receivedFrames.clear()
         pendingFrames.clear()
         greetingsSent = false
-        startSessionRawLogged = false
         lastLateStartSessionSignature = null
         accessorySendIds = emptySet()
         accessoryReceiveIds = emptySet()
@@ -544,7 +537,6 @@ class Iap2SenderSession(
                 }
             }
         if (startSession != null) {
-            logStartSessionRaw(startSession)
             log(
                 "iap2 rx=0x4301 airPlayPort=${endpoint.airPlayPort} " +
                     "device=${endpoint.deviceIdentifier} publicKey=${endpoint.publicKey?.take(16)}… " +
@@ -648,7 +640,6 @@ class Iap2SenderSession(
             }
         val endpoint =
             if (startSession != null) {
-                logStartSessionRaw(startSession)
                 parseStartSession(startSession, wifiConfiguration).also {
                     log("ADAPTER: rx=0x4301 airPlayPort=${it.airPlayPort} ips=${it.ipAddresses}")
                 }
@@ -759,7 +750,6 @@ class Iap2SenderSession(
     }
 
     private fun handleLateStartSession(frame: Iap2Csm.Frame) {
-        logStartSessionRaw(frame)
         val endpoint = parseStartSession(frame, wifi)
         if (wifi == null && endpoint.ssid.isNotEmpty()) {
             wifi =
@@ -786,16 +776,6 @@ class Iap2SenderSession(
             )
         }
         onEndpointUpdate?.invoke(endpoint)
-    }
-
-    /** 0x4301 原始体只记一次：车机间端点字段差异（有无 IPv4/端口/公钥）只能靠它定谳。 */
-    private fun logStartSessionRaw(frame: Iap2Csm.Frame) {
-        if (startSessionRawLogged) return
-        startSessionRawLogged = true
-        val body = frame.body
-        val shown = if (body.size <= START_SESSION_RAW_LOG_BYTES) body else body.copyOf(START_SESSION_RAW_LOG_BYTES)
-        val truncated = if (body.size > shown.size) " (first ${shown.size}/${body.size} bytes)" else ""
-        log("iap2 0x4301 raw body$truncated=" + shown.joinToString("") { "%02x".format(it) })
     }
 
     // ---- 帧收发 ----
@@ -1159,7 +1139,8 @@ class Iap2SenderSession(
             log(
                 "iap2 0x4301 wireless group params: " +
                     wireless.joinToString(" ") { param ->
-                        "#${param.id}=" + param.value.joinToString("") { "%02x".format(it) }
+                        // Sizes only: one of these is the password.
+                        "#${param.id}(${param.value.size}B)"
                     },
             )
         }

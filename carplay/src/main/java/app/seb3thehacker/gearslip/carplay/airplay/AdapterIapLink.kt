@@ -7,6 +7,7 @@ import app.seb3thehacker.gearslip.carplay.iap2.Iap2Csm
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
 import app.seb3thehacker.gearslip.carplay.iap2.NowPlayingFeed
+import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import app.seb3thehacker.gearslip.carplay.input.HidMediaKeys
 import java.security.SecureRandom
 import java.util.Locale
@@ -482,7 +483,7 @@ class AdapterIapLink(
         if (unhandledLogged++ < 20) {
             log(
                 "ADAPTER-IAP: unhandled 0x${frame.messageId.toString(16)} at stage=$stage hex=" +
-                    frame.body.take(48).joinToString(" ") { "%02x".format(it) },
+                    WifiSecrets.hex(frame.messageId, frame.body.copyOf(minOf(frame.body.size, 48))),
             )
         }
     }

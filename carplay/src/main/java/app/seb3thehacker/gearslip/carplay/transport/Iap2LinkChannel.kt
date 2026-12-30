@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.carplay.transport
 
 import app.seb3thehacker.gearslip.carplay.bt.AdapterMode
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
+import app.seb3thehacker.gearslip.carplay.iap2.WifiSecrets
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -34,6 +35,8 @@ class Iap2LinkChannel(
     /** 原始字节转储预算（每方向每连接），真车字节级对照用。 */
     private var rxDumpBudget = RAW_DUMP_LIMIT
     private var txDumpBudget = RAW_DUMP_LIMIT_TX
+    private val rxDump = WifiSecrets.RawDump()
+    private val txDump = WifiSecrets.RawDump()
 
     /** 逐帧摘要日志预算（每方向每连接）。 */
     private var rxFrameLogs = 0
@@ -190,7 +193,7 @@ class Iap2LinkChannel(
     private fun dumpInbound(bytes: ByteArray) {
         if (bytes.isEmpty() || rxDumpBudget <= 0) return
         val shown = minOf(bytes.size, rxDumpBudget)
-        log("RAW rx: " + bytes.copyOf(shown).joinToString(" ") { "%02x".format(it) })
+        log("RAW rx: " + rxDump.hex(bytes.copyOf(shown)))
         rxDumpBudget -= shown
     }
 
@@ -270,7 +273,7 @@ class Iap2LinkChannel(
     private fun dumpOutbound(bytes: ByteArray) {
         if (txDumpBudget <= 0) return
         val shown = minOf(bytes.size, txDumpBudget)
-        log("RAW tx: " + bytes.copyOf(shown).joinToString(" ") { "%02x".format(it) })
+        log("RAW tx: " + txDump.hex(bytes.copyOf(shown)))
         txDumpBudget -= shown
     }
 
