@@ -464,29 +464,31 @@ internal fun CertificateSection() {
                 s?.issuer?.let { Detail(stringResource(R.string.cert_issuer), it) }
             }
         }
-        SettingsDivider()
-        SettingsRow(
-            stringResource(if (downloading) R.string.cert_downloading else R.string.cert_download),
-            Modifier.clickable(enabled = !downloading) {
-                downloading = true
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) { runCatching { CertProvider.downloadAndImport(context) } }
-                    downloading = false
-                    result.onSuccess {
-                        notice = resources.getString(R.string.cert_downloaded)
-                        refresh++
-                    }.onFailure {
-                        notice = if (it is app.seb3thehacker.gearslip.CertDownloader.Unreachable) {
-                            resources.getString(R.string.cert_unreachable)
-                        } else {
-                            resources.getString(R.string.cert_download_failed, it.message.toString())
+        if (!BuildConfig.FDROID) {
+            SettingsDivider()
+            SettingsRow(
+                stringResource(if (downloading) R.string.cert_downloading else R.string.cert_download),
+                Modifier.clickable(enabled = !downloading) {
+                    downloading = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { CertProvider.downloadAndImport(context) } }
+                        downloading = false
+                        result.onSuccess {
+                            notice = resources.getString(R.string.cert_downloaded)
+                            refresh++
+                        }.onFailure {
+                            notice = if (it is app.seb3thehacker.gearslip.CertDownloader.Unreachable) {
+                                resources.getString(R.string.cert_unreachable)
+                            } else {
+                                resources.getString(R.string.cert_download_failed, it.message.toString())
+                            }
                         }
                     }
-                }
-            },
-            subtitle = stringResource(R.string.cert_download_sub),
-            icon = Icons.Filled.Refresh,
-        )
+                },
+                subtitle = stringResource(R.string.cert_download_sub),
+                icon = Icons.Filled.Refresh,
+            )
+        }
         SettingsDivider()
         SettingsRow(
             stringResource(R.string.cert_link_add),

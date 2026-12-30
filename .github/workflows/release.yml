@@ -38,7 +38,7 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: ./gradlew :gearslip:assembleRelease
+        run: ./gradlew :gearslip:assembleGithubRelease :gearslip:assembleFdroidRelease
 
       - name: Locate APK
         id: apk
@@ -47,11 +47,17 @@ jobs:
           apk=build/Gearslip-release.apk
           test -f "$apk" || { echo "no APK at $apk"; ls -R build | head -50; exit 1; }
           echo "path=$apk" >> "$GITHUB_OUTPUT"
+          # F-Droid rebuilds this APK and publishes it only if the two match. It must not end in
+          # .apk: installed updaters take the release's first .apk, and this one can't update itself.
+          cp build/Gearslip-fdroid-release.apk build/Gearslip-fdroid.apk.reference
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.apk.outputs.path }}
+          files: |
+            ${{ steps.apk.outputs.path }}
+            build/Gearslip-fdroid.apk.reference
+          fail_on_unmatched_files: true
           # The hand-written notes go first; GitHub adds the full changelog link under them.
           body_path: .github/release-notes.md
           generate_release_notes: true

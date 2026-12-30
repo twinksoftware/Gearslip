@@ -476,6 +476,7 @@
     <string name="cert_needed_set_up">Set up</string>
     <string name="certsetup_retry">Retry</string>
     <string name="certsetup_import_sub">A .p12 file with its private key. Use your own when your car rejects the aasdk certificate.</string>
+    <string name="certsetup_import_plain">A .p12 file with its private key.</string>
     <string name="certsetup_skip">Skip for now</string>
 
     <!--  -->

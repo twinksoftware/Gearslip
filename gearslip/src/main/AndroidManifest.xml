@@ -9,9 +9,6 @@
       grants it, but its server only hands its binder to apps whose manifest asks for it, so
       without it Gearslip sees Shizuku as stopped while it runs.
     -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Lets an update Gearslip installed itself skip Android's prompt. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!--
       Phone mirroring. Android refuses to hand over a MediaProjection unless a foreground
@@ -355,14 +352,6 @@
         <receiver
             android:name=".car.PassengerUnlockReceiver"
             android:exported="false" />
-
-        <receiver
-            android:name=".update.UpdateReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
 
         <service
             android:name=".mirror.MirrorService"

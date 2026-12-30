@@ -606,11 +606,13 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
         },
         wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
     )
-    Step(
-        c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
-        stringResource(R.string.setup_updates_body),
-        wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
-    )
+    if (!BuildConfig.FDROID) {
+        Step(
+            c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
+            stringResource(R.string.setup_updates_body),
+            wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
+        )
+    }
 }
 
 /** A group's heading, in the same style as the "Car" heading on the home screen. */

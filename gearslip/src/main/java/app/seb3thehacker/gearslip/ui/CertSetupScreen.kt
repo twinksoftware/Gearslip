@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.AppSettings
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertDownloader
 import app.seb3thehacker.gearslip.CertProvider
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,8 @@ fun CertSetupScreen(onDone: () -> Unit) {
     val loaded by produceState<CertProvider.Kind?>(null) {
         value = withContext(Dispatchers.Default) { runCatching { CertProvider.loadSupplied(context)?.kind }.getOrNull() }
     }
-    var otherWays by rememberSaveable { mutableStateOf(false) }
+    // Without the download, the other ways are the only ones, so they start open.
+    var otherWays by rememberSaveable { mutableStateOf(BuildConfig.FDROID) }
 
     val installed = added != null || downloadState is DownloadState.Success
 
@@ -189,61 +191,63 @@ fun CertSetupScreen(onDone: () -> Unit) {
             )
             Spacer(Modifier.height(24.dp))
 
-            when (downloadState) {
-                is DownloadState.Idle -> {
-                    Button(
-                        onClick = ::download,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                    ) {
-                        Text(stringResource(R.string.cert_download))
+            if (!BuildConfig.FDROID) {
+                when (downloadState) {
+                    is DownloadState.Idle -> {
+                        Button(
+                            onClick = ::download,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                        ) {
+                            Text(stringResource(R.string.cert_download))
+                        }
+                        Text(
+                            stringResource(R.string.certsetup_aasdk_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
-                    Text(
-                        stringResource(R.string.certsetup_aasdk_sub),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
 
-                is DownloadState.Loading -> {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
-                        DownloadingRow {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text(stringResource(R.string.cert_downloading), style = MaterialTheme.typography.bodyLarge)
+                    is DownloadState.Loading -> {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                            DownloadingRow {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.cert_downloading), style = MaterialTheme.typography.bodyLarge)
+                            }
                         }
                     }
-                }
 
-                is DownloadState.Success -> Unit // handled above via `installed`
+                    is DownloadState.Success -> Unit // handled above via `installed`
 
-                is DownloadState.Error -> {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                stringResource(R.string.certsetup_failed),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Text(
-                                (downloadState as DownloadState.Error).message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Button(onClick = ::download, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.certsetup_retry))
+                    is DownloadState.Error -> {
+                        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    stringResource(R.string.certsetup_failed),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Text(
+                                    (downloadState as DownloadState.Error).message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Button(onClick = ::download, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.certsetup_retry))
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
 
-            TextButton(onClick = { otherWays = !otherWays }) {
-                Text(stringResource(R.string.certsetup_other_ways))
-                Icon(if (otherWays) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                TextButton(onClick = { otherWays = !otherWays }) {
+                    Text(stringResource(R.string.certsetup_other_ways))
+                    Icon(if (otherWays) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                }
             }
             if (otherWays) {
                 Spacer(Modifier.height(8.dp))
@@ -265,7 +269,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text(stringResource(R.string.cert_import)) }
                 Text(
-                    stringResource(R.string.certsetup_import_sub),
+                    stringResource(if (BuildConfig.FDROID) R.string.certsetup_import_plain else R.string.certsetup_import_sub),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

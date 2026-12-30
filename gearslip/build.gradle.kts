@@ -93,6 +93,21 @@ android {
         }
     }
 
+    // "github" updates itself from GitHub releases and can download a certificate. "fdroid" has
+    // neither: F-Droid does its updates.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "FDROID", "false")
+        }
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "FDROID", "true")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
@@ -180,7 +195,8 @@ android {
 
 }
 
-// Copies the produced APK to the root build/ folder (<root>/build/Gearslip-debug.apk) after the
+// Copies the produced APK to the root build/ folder (<root>/build/Gearslip-debug.apk, or
+// Gearslip-fdroid-debug.apk for the F-Droid flavor) after the
 // fact rather than fighting AGP's variant-output API across versions - simpler and doesn't break
 // when that API moves again. A copy, not a move: AGP packages incrementally into the APK it left
 // last time, and with that file gone a build came out holding nothing but classes.dex.
@@ -191,8 +207,13 @@ tasks.register("renameApk") {
             .filter { it.extension == "apk" }
             .toList()
             .forEach { apk ->
-                val renamed = File(rootBuildDir, "Gearslip-${apk.parentFile.name}.apk")
-                apk.copyTo(renamed, overwrite = true)
+                // outputs/apk/<flavor>/<type>/. Anything else is left over from before the flavors.
+                val name = when (apk.parentFile.parentFile.name) {
+                    "github" -> "Gearslip"
+                    "fdroid" -> "Gearslip-fdroid"
+                    else -> return@forEach
+                }
+                apk.copyTo(File(rootBuildDir, "$name-${apk.parentFile.name}.apk"), overwrite = true)
             }
     }
 }

@@ -14,3 +14,6 @@
 
 # Shizuku starts the shell service in its own process by class name, with no caller R8 can see.
 -keep class app.seb3thehacker.gearslip.shizuku.ShellService { <init>(...); *; }
+
+# The sun-position library (suncalc) is annotated with these, which it does not ship.
+-dontwarn edu.umd.cs.findbugs.annotations.**
