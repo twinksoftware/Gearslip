@@ -9,12 +9,19 @@ Gearslip renders four kinds of app on a car screen. This page specifies all four
 | [Messaging apps](#messaging-apps) | An app whose notifications opted in to Android Auto. | Works today |
 | [Gearslip apps](#gearslip-apps) | A native Gearslip screen, described over binder. | Works today |
 
-Write a templated app when your app fits the Car App Library's templates, because it runs today
-and it also runs on Android Auto. Write a media app when you ship audio. Write a Gearslip app
-when you want a screen the Car App Library cannot describe.
+## Which one do I write?
 
-An app can also answer what the driver says when Gearslip has no command for it. See
-[Gearslip assistants](#gearslip-assistants).
+| You want to | Write | Start from |
+| --- | --- | --- |
+| Draw a map, or build screens that also run on Android Auto | A [templated app](#templated-apps) | Google's [car app samples](https://github.com/android/car-samples/tree/main/car_app_library) |
+| Play audio | A [media app](#media-apps) | Your player's `MediaSession` |
+| Send and receive messages | A [messaging app](#messaging-apps) | Your app's notifications |
+| Put a simple screen in the car, for Gearslip only | A [Gearslip app](#gearslip-apps) | Our [app template](https://github.com/twinksoftware/gearslip-app-template) |
+| Answer what the driver says | A [Gearslip assistant](#gearslip-assistants) | The [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)'s sample |
+
+When in doubt, write a templated app. The Car App Library does more, and your app runs on Android
+Auto as well. A Gearslip app takes less code, but it draws no map, shows no pictures, and can't
+record. An app can have a screen, an assistant, or both.
 
 Gearslip's package name is `app.seb3thehacker.gearslip`. It declares
 `android.car.permission.TEMPLATE_RENDERER`.
@@ -178,10 +185,47 @@ answers "unsupported" to a request for anything else, and to a single request fo
 car hasn't sent. A subscription to such a reading stays silent until the car sends one, so never
 make a screen wait for it.
 
-Gearslip doesn't give apps the car's microphone yet.
-
 Gearslip accepts the suggestions an app pushes and discards them, because no screen shows them
 yet. Your app will not fail for offering them.
+
+### The car's microphone
+
+A templated app can record the driver with `CarAudioRecord`, from car API level 5. The audio is
+16 kHz, mono, 16-bit, from the car's microphone, or from the phone's when the car has none.
+
+`CarAudioRecord` needs the projected library beside the main one:
+
+```kotlin
+implementation("androidx.car.app:app:<version>")
+implementation("androidx.car.app:app-projected:<version>")
+```
+
+```java
+CarAudioRecord record = CarAudioRecord.create(carContext);
+record.startRecording();
+byte[] audio = new byte[CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE];
+int length;
+while ((length = record.read(audio, 0, audio.length)) >= 0) {
+    // Use the first length bytes. Call stopRecording() when you have what you need.
+}
+record.stopRecording();
+```
+
+Run the loop off the main thread, and take audio focus first, as the library's documentation
+asks. Gearslip pauses the music too.
+
+Gearslip lends the microphone only when:
+
+- your app holds `RECORD_AUDIO`, so ask the driver for it first;
+- your app is on the car screen; and
+- no phone call is active.
+
+One app listens at a time, and Gearslip's own voice comes first. When Gearslip refuses the
+microphone or takes it back, `read` returns `-1`. Don't keep or log audio the driver didn't ask
+you to.
+
+The showcase and navigation apps in Google's
+[car app samples](https://github.com/android/car-samples/tree/main/car_app_library) both record.
 
 ### While the car moves
 

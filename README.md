@@ -5,6 +5,11 @@
 Gearslip is an Android app that puts your phone's maps, music, calls, and messages on your
 car's screen, in place of Android Auto. An Android Auto alternative built for everyone.
 
+> [!TIP]
+> **You can make apps for Gearslip too.** Start from our
+> [app template](https://github.com/twinksoftware/gearslip-app-template) and put your own screen
+> in the car. No approval, no store, and no fee. [See how](#writing-apps-for-gearslip).
+
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/twinksoftware/gearslip)
 
 ![Vela Maps navigating on the car screen, with the music player beside the map](docs/screenshots/navigation.png)
@@ -214,7 +219,8 @@ Gearslip shows three kinds of app on the car screen:
 - **Gearslip apps.** Write these with the
   **[Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)**. Your app describes each
   screen as a list, a grid, a pane, or a message, and Gearslip draws it in the car's own style.
-  The SDK is licensed under Apache-2.0, so apps of any license can use it, and its sample app
+  The SDK is licensed under Apache-2.0, so apps of any license can use it. Start from the
+  [app template](https://github.com/twinksoftware/gearslip-app-template). The SDK's sample app
   shows every part.
 
 [docs/BUILDING_APPS.md](docs/BUILDING_APPS.md) specifies all three, including how an app checks
