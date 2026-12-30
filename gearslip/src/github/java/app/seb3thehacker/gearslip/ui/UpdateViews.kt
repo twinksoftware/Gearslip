@@ -4,8 +4,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import app.seb3thehacker.gearslip.R
 import android.content.Intent
@@ -23,7 +21,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -137,84 +134,82 @@ private fun statusLine(state: State): String = when (state) {
     is State.Failed -> state.message
 }
 
-/** The one Settings row for updates. Checking, pre-releases and automatic checks all sit behind it. */
+/** The Settings row for updates, which opens [UpdatePage]. */
 @Composable
-internal fun UpdateRow() {
-    val context = LocalContext.current
+internal fun UpdateRow(onOpen: () -> Unit) {
     val state by UpdateChecker.state.collectAsStateWithLifecycle()
     SessionStatus.state.collectAsStateWithLifecycle().value
-    var open by remember { mutableStateOf(false) }
     SettingsRow(
         stringResource(R.string.settings_updates),
-        Modifier.clickable { open = true },
+        Modifier.clickable(onClick = onOpen),
         subtitle = statusLine(state),
         icon = Icons.Filled.CheckCircle,
-        trailing = {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
+        trailing = { Arrow() },
     )
-    if (open) UpdateDialog(state = state, onDismiss = { open = false })
 }
 
 @Composable
-private fun UpdateDialog(state: State, onDismiss: () -> Unit) {
+private fun Arrow() = Icon(
+    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/** The Updates screen: what the last check found, how to update, and how updates are checked. */
+@Composable
+internal fun UpdatePage() {
     val context = LocalContext.current
+    val state by UpdateChecker.state.collectAsStateWithLifecycle()
+    SessionStatus.state.collectAsStateWithLifecycle().value // redraw when the car comes or goes
     val actionLabels = listOf(R.string.update_download, R.string.update_install, R.string.update_try_again, R.string.update_check_now).map { stringResource(it) }
-    val action: Pair<String, () -> Unit>? = when (state) {
+    val action: Pair<String, () -> Unit>? = when (val s = state) {
         State.Checking, is State.Downloading -> null
-        is State.Available -> actionLabels[0] to { UpdateChecker.download(context, state.release) }
+        is State.Available -> actionLabels[0] to { UpdateChecker.download(context, s.release) }
         is State.Ready -> if (UpdateChecker.carConnected) null else actionLabels[1] to { UpdateChecker.install(context) }
         is State.Failed -> actionLabels[2] to {
-            state.release?.let { UpdateChecker.download(context, it) } ?: UpdateChecker.check(context)
+            s.release?.let { UpdateChecker.download(context, it) } ?: UpdateChecker.check(context)
         }
         else -> actionLabels[3] to { UpdateChecker.check(context) }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_updates)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+    val release = when (val s = state) {
+        is State.Available -> s.release
+        is State.Ready -> s.release
+        is State.Failed -> s.release
+        else -> null
+    }
+    SettingsCard {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.update_dialog_status, BuildConfig.VERSION_NAME, statusLine(state)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            release?.let { ReleaseAge(it) }
+            // Before the first check the status line above already says this.
+            if (BuildConfig.DEV_BUILD && state != State.Idle) {
                 Text(
-                    stringResource(R.string.update_dialog_status, BuildConfig.VERSION_NAME, statusLine(state)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    stringResource(R.string.update_debug_manual),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val release = when (state) {
-                    is State.Available -> state.release
-                    is State.Ready -> state.release
-                    is State.Failed -> state.release
-                    else -> null
-                }
-                release?.let { ReleaseAge(it) }
-                Spacer(Modifier.height(12.dp))
-                UpdateModeChoices()
-                // Before the first check the status line above already says this.
-                if (BuildConfig.DEV_BUILD && state != State.Idle) {
-                    Text(
-                        stringResource(R.string.update_debug_manual),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SECURITY_URL)))
-                }) { Text(stringResource(R.string.update_security)) }
             }
-        },
-        confirmButton = {
-            action?.let { (label, run) -> TextButton(onClick = run) { Text(label) } }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.guide_done)) } },
-    )
+            action?.let { (label, run) -> Button(onClick = run) { Text(label) } }
+        }
+    }
+    SettingsCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { UpdateModeChoices() }
+    }
+    SettingsCard {
+        SettingsRow(
+            stringResource(R.string.update_security),
+            Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SECURITY_URL))) },
+            trailing = { Arrow() },
+        )
+    }
 }
 
 /**
- * Off, tell me first, or install on its own, then the switch for pre-releases; silent installs ride on the automatic check. In the
- * Updates dialog and on setup's Sharing data page, which passes [offSub] since it has no Check now
+ * Off, tell me first, or install on its own, then the switch for pre-releases; silent installs ride on the automatic check. On the
+ * Updates screen and on setup's Sharing data page, which passes [offSub] since it has no Check now
  * button, and [onChange] to tick the step off.
  */
 @Composable
@@ -244,7 +239,7 @@ internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards
         Triple(1, R.string.update_mode_ask, R.string.update_mode_ask_sub),
         Triple(2, R.string.update_mode_auto, R.string.update_mode_auto_when),
     )
-    // Setup draws them as the same cards as its sound choice; the Updates dialog keeps plain rows.
+    // Setup draws them as the same cards as its sound choice; the Updates screen keeps plain rows.
     if (cards) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             options.forEach { (value, title, sub) ->

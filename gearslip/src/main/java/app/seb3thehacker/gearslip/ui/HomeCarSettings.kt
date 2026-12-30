@@ -102,12 +102,13 @@ enum class CarGroup(@param:StringRes val title: Int) {
     MORE(R.string.car_group_more),
 
     // Gearslip's own settings, listed in Home's App card rather than the Car one.
+    UPDATES(R.string.settings_updates),
     PERMISSIONS(R.string.perm_section),
     USAGE(R.string.settings_usage_notes),
     ABOUT(R.string.settings_about),
     ;
 
-    val isApp: Boolean get() = this == PERMISSIONS || this == USAGE || this == ABOUT
+    val isApp: Boolean get() = this == UPDATES || this == PERMISSIONS || this == USAGE || this == ABOUT
 }
 
 /** The icon beside each group on Home. */
@@ -124,6 +125,7 @@ private val CarGroup.icon: androidx.compose.ui.graphics.vector.ImageVector
         CarGroup.BROWSER -> HomeIcons.Web
         CarGroup.WARNINGS -> androidx.compose.material.icons.Icons.Filled.Warning
         CarGroup.MORE -> HomeIcons.Tune
+        CarGroup.UPDATES -> androidx.compose.material.icons.Icons.Filled.CheckCircle
         CarGroup.PERMISSIONS -> androidx.compose.material.icons.Icons.Filled.Lock
         CarGroup.USAGE, CarGroup.ABOUT -> androidx.compose.material.icons.Icons.Filled.Info
     }
@@ -498,7 +500,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             if (browserEngine == app.seb3thehacker.gearslip.browser.SearchEngine.CUSTOM) str(R.string.browser_search_custom) else browserEngine.label,
             str(if (browserAdBlock) R.string.summary_adblock_on else R.string.summary_adblock_off),
         )
-        CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> emptyList()
+        CarGroup.UPDATES, CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> emptyList()
         CarGroup.MORE -> listOf(
             str(if (experimental) R.string.summary_experimental_shown else R.string.summary_experimental_hidden),
         )
@@ -602,6 +604,7 @@ internal fun CarGroupScreen(group: CarGroup, onBack: () -> Unit, onOpenRecommend
                 }
                 CarGroup.SCREEN -> CarScreenSection()
                 CarGroup.CONNECTION -> ConnectionCertificate()
+                CarGroup.UPDATES -> UpdatePage()
                 CarGroup.PERMISSIONS -> PermissionsSection(titled = false)
                 CarGroup.USAGE -> {
                     val context = androidx.compose.ui.platform.LocalContext.current
@@ -832,7 +835,7 @@ val appColors by CarSettings.appColors.collectAsState()
             val autoSend by CarSettings.autoSendReplies.collectAsState()
             Toggle(stringResource(R.string.car_auto_send), autoSend, CarSettings::setAutoSendReplies, note = stringResource(R.string.car_auto_send_note))
         }
-        CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
+        CarGroup.UPDATES, CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
         CarGroup.CONNECTION -> {
             // CarPlay or Android Auto, as chosen in setup. Only wireless can use either.
             androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {

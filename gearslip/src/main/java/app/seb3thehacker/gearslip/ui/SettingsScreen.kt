@@ -91,8 +91,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Gearslip's own settings, as a card on Home beside the car's groups: What's new, language and
- * updates sit in it, and the bigger pieces open a group screen of their own.
+ * Gearslip's own settings, as a card on Home beside the car's groups: What's new and language
+ * sit in it, and updates and the bigger pieces open a screen of their own.
  */
 @Composable
 internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Modifier) {
@@ -118,7 +118,7 @@ internal fun HomeAppSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                 )
                 SettingsDivider()
             }
-            UpdateRow()
+            UpdateRow { onOpen(CarGroup.UPDATES) }
             LanguageRow()
             listOf(
                 CarGroup.PERMISSIONS to Icons.Filled.Lock,

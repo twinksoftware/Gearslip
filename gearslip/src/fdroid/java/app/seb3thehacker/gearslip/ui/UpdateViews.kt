@@ -8,7 +8,10 @@ import app.seb3thehacker.gearslip.R
 fun UpdateCard() = Unit
 
 @Composable
-internal fun UpdateRow() = Unit
+internal fun UpdateRow(onOpen: () -> Unit) = Unit
+
+@Composable
+internal fun UpdatePage() = Unit
 
 @Composable
 internal fun UpdateModeChoices(offSub: Int = R.string.update_mode_off_sub, cards: Boolean = false, onChange: () -> Unit = {}) = Unit
