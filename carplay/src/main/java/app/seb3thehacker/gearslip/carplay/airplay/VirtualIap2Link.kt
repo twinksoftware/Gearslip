@@ -663,6 +663,9 @@ class VirtualIap2Link(
 
             ids.ACCESSORY_HID_REPORT -> hidKeys.onReport(frame.body, nowMillis())
 
+            // Location: not read on this link, and never printed.
+            AdapterIapLink.LOCATION_INFORMATION -> Unit
+
             else -> {
                 // 未处理的消息也留痕：车机若用非常规 ID 下发媒体键/按键，这里能第一时间
                 // 在日志里看到对应消息号（切歌按键排查的关键观测点）。

@@ -82,6 +82,9 @@ class CarPlaySession(
         /** A media key from the car (steering wheel or panel), as an Android KeyEvent code. */
         fun onMediaKey(keyCode: Int)
 
+        /** The car said something new about itself; see [CarReadings]. */
+        fun onCarReadings(readings: CarReadings) {}
+
         /** The car's knob turned, in clicks, positive for clockwise. */
         fun onKnobTurn(steps: Int) {}
 
@@ -464,6 +467,7 @@ class CarPlaySession(
                 },
             ).also { created ->
                 created.onMediaKey = { listener.onMediaKey(it) }
+                created.onCarReadings = { listener.onCarReadings(it) }
                 created.setNowPlaying(nowPlaying)
                 created.navigating = navigating
                 created.onTunnelControlSessionComplete = { scheduleModesReclaim(created) }

@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.carplay.airplay
 
 import android.content.Context
 import android.os.SystemClock
+import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioCodec
 import app.seb3thehacker.gearslip.carplay.audio.AudioProfile
@@ -1358,6 +1359,9 @@ class AirPlayClient(
      */
     var onMediaKey: ((Int) -> Unit)? = null
 
+    /** What the car says about itself over the Wi-Fi iAP2 link. */
+    var onCarReadings: ((CarReadings) -> Unit)? = null
+
     /** 导航键（iDrive 旋钮/四向拨杆）：需要虚拟屏焦点，由会话层注入 DPAD。 */
     var onNavKey: ((Int) -> Unit)? = null
 
@@ -1600,6 +1604,7 @@ class AirPlayClient(
                 ).also { link ->
                     link.onReady = { onAdapterTunnelReady(epoch) }
                     link.onMediaKey = { keyCode -> onMediaKey?.invoke(keyCode) }
+                    link.onCarReadings = { readings -> onCarReadings?.invoke(readings) }
                     adapterIapLink = link
                     // After it is published, so a change made meanwhile is never lost.
                     link.setNowPlaying(nowPlaying)

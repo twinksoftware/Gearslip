@@ -1,6 +1,8 @@
 package app.seb3thehacker.gearslip.carplay.airplay
 
+import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
+import app.seb3thehacker.gearslip.carplay.iap2.CarReadingsParser
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2Csm
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2LinkEngine
 import app.seb3thehacker.gearslip.carplay.iap2.Iap2MessageIds
@@ -48,6 +50,13 @@ class AdapterIapLink(
 
     /** A button on the car (steering wheel or panel), as an Android KeyEvent code. */
     var onMediaKey: ((Int) -> Unit)? = null
+
+    /** The car said something new about itself: where it is, how fast, its range. */
+    var onCarReadings: ((CarReadings) -> Unit)? = null
+
+    private var readings = CarReadings()
+    private val sentencesSeen = HashSet<String>()
+    private var vehicleStatusLogged = 0
 
     enum class Stage { IDLE, IDENTIFICATION, CERTIFICATE, CHALLENGE, NETWORK, COMPLETE }
 
@@ -201,6 +210,8 @@ class AdapterIapLink(
         availabilitySent = false
         keys.reset()
         feed.unsubscribe()
+        readings = CarReadings()
+        sentencesSeen.clear()
     }
 
     private fun onMarkerLocked(now: Long) {
@@ -275,7 +286,10 @@ class AdapterIapLink(
 
     private fun handleCsmLocked(frame: Iap2Csm.Frame) {
         val id = frame.messageId
-        log("ADAPTER-IAP: rx 0x${id.toString(16)} (${Iap2MessageIds.nameOf(id)}) ${frame.body.size}B stage=$stage")
+        // Location and vehicle status repeat about once a second: they get their own, shorter lines.
+        if (id != LOCATION_INFORMATION && id != VEHICLE_STATUS_UPDATE) {
+            log("ADAPTER-IAP: rx 0x${id.toString(16)} (${Iap2MessageIds.nameOf(id)}) ${frame.body.size}B stage=$stage")
+        }
         when {
             id == IDENTIFICATION_INFORMATION && stage == Stage.IDENTIFICATION -> {
                 val params = Iap2Csm.parseParams(frame.body).associateBy { it.id }
@@ -285,6 +299,11 @@ class AdapterIapLink(
                 )
                 carReceives = params[7]?.value?.let(::ids).orEmpty().toSet()
                 log("ADAPTER-IAP: box sends [${idList(params[6]?.value)}], receives [${idList(params[7]?.value)}]")
+                // What the car says it can report: vehicle status (20) and location (22).
+                for (component in intArrayOf(VEHICLE_STATUS_COMPONENT, LOCATION_COMPONENT)) {
+                    val value = params[component]?.value ?: continue
+                    log("ADAPTER-IAP: component $component = ${value.take(96).joinToString("") { "%02x".format(it) }}")
+                }
                 sendCsmLocked(IDENTIFICATION_ACCEPTED)
                 sendCsmLocked(REQUEST_CERTIFICATE)
                 stage = Stage.CERTIFICATE
@@ -312,6 +331,7 @@ class AdapterIapLink(
                     sendCsmLocked(REQUEST_WIFI_CONFIGURATION)
                 } else {
                     introducePhoneLocked()
+                    askForCarReadingsLocked()
                 }
                 stage = Stage.NETWORK
                 if (!readyNotified) {
@@ -355,6 +375,8 @@ class AdapterIapLink(
                     START_MEDIA_LIBRARY_INFORMATION -> sendEmptyLibraryLocked()
                     START_MEDIA_LIBRARY_UPDATES -> finishLibraryLocked(frame.body)
                     STOP_MEDIA_LIBRARY_INFORMATION, STOP_MEDIA_LIBRARY_UPDATES -> Unit
+                    LOCATION_INFORMATION -> onLocationLocked(frame.body)
+                    VEHICLE_STATUS_UPDATE -> onVehicleStatusLocked(frame.body)
                     Iap2MessageIds.START_HID -> keys.onStart(frame.body)
                     Iap2MessageIds.ACCESSORY_HID_REPORT -> keys.onReport(frame.body, nowMillis())
                     Iap2MessageIds.STOP_HID -> keys.reset()
@@ -392,6 +414,44 @@ class AdapterIapLink(
             // 0x4E0E goes unacknowledged on some cars, as on Bluetooth.
             if (id in carReceives) sendCsmLocked(id, body, awaitAck = id != TRANSPORT_IDENTIFIERS)
         }
+    }
+
+    /**
+     * Asks a car that takes the requests where it is and how it is doing. Neither waits for an
+     * acknowledgement, so a car that ignores them keeps its link.
+     */
+    private fun askForCarReadingsLocked() {
+        if (START_LOCATION_INFORMATION in carReceives) {
+            // Position and time (GPGGA), course and speed (GPRMC), wheel speed (PASCD).
+            val wanted = intArrayOf(1, 2, 4).fold(ByteArray(0)) { body, id -> body + Iap2Csm.param(id, ByteArray(0)) }
+            sendCsmLocked(START_LOCATION_INFORMATION, wanted, awaitAck = false)
+        }
+        if (START_VEHICLE_STATUS_UPDATES in carReceives) {
+            // Range, outside temperature, range warning.
+            val wanted = intArrayOf(3, 4, 6).fold(ByteArray(0)) { body, id -> body + Iap2Csm.param(id, ByteArray(0)) }
+            sendCsmLocked(START_VEHICLE_STATUS_UPDATES, wanted, awaitAck = false)
+        }
+    }
+
+    private fun onLocationLocked(body: ByteArray) {
+        // Names only: the sentences hold where the car is.
+        for (name in CarReadingsParser.sentenceNames(body)) {
+            if (sentencesSeen.add(name)) log("ADAPTER-IAP: the car sends $name")
+        }
+        updateReadingsLocked(CarReadingsParser.location(body, readings))
+    }
+
+    private fun onVehicleStatusLocked(body: ByteArray) {
+        if (vehicleStatusLogged++ < 3) {
+            log("ADAPTER-IAP: vehicle status ${body.take(48).joinToString("") { "%02x".format(it) }}")
+        }
+        updateReadingsLocked(CarReadingsParser.vehicleStatus(body, readings))
+    }
+
+    private fun updateReadingsLocked(next: CarReadings) {
+        if (next == readings) return
+        readings = next
+        onCarReadings?.invoke(next)
     }
 
     /**
@@ -471,6 +531,12 @@ class AdapterIapLink(
         const val MEDIA_LIBRARY_UPDATE = 0x4C04
         const val STOP_MEDIA_LIBRARY_UPDATES = 0x4C05
         private const val LIBRARY_ID = "gearslip"
+        const val START_VEHICLE_STATUS_UPDATES = 0xA100
+        const val VEHICLE_STATUS_UPDATE = 0xA101
+        const val START_LOCATION_INFORMATION = 0xFFFA
+        const val LOCATION_INFORMATION = 0xFFFB
+        private const val VEHICLE_STATUS_COMPONENT = 20
+        private const val LOCATION_COMPONENT = 22
         const val START_CALL_STATE_UPDATES = 0x4154
         const val CALL_STATE_UPDATE = 0x4155
         const val START_COMMUNICATIONS_UPDATES = 0x4157

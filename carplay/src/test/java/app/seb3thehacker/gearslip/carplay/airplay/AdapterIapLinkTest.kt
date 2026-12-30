@@ -122,7 +122,7 @@ class AdapterIapLinkTest {
     @Test
     fun aCarLearnsWhoThePhoneIs() {
         val sent = phoneMessages(wirelessAdapter = false)
-        assertEquals(listOf(0x4E0D, 0x4E0A, 0x4E09, 0x4E0B, 0x4E0C, 0x4E0E), sent.afterAuthentication())
+        assertEquals(listOf(0x4E0D, 0x4E0A, 0x4E09, 0x4E0B, 0x4E0C, 0x4E0E, 0xFFFA, 0xA100), sent.afterAuthentication())
         val clock = Iap2Csm.parseParams(sent.single { it.messageId == 0x4E0B }.body)
         assertEquals(listOf(8, 2, 1), clock.map { it.value.size })
     }

@@ -17,6 +17,7 @@ import app.seb3thehacker.gearslip.car.CarKeys
 import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
+import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.CarCallListener
@@ -76,6 +77,11 @@ object AppleCarLink {
 
     /** The address of the CarPlay car that last showed Gearslip, or null before the first. Never log it. */
     val knownCar: StateFlow<String?> = knownCarFlow
+
+    private val carReadingsFlow = MutableStateFlow(CarReadings())
+
+    /** What the CarPlay car says about itself; empty with no car. Never log the position. */
+    val carReadings: StateFlow<CarReadings> = carReadingsFlow
 
     fun init(context: Context) {
         knownCarFlow.value = AppSettings.getString(context, KEY_KNOWN_CAR, "").ifEmpty { null }
@@ -274,6 +280,10 @@ object AppleCarLink {
                     val audio = app.getSystemService(AudioManager::class.java) ?: return
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+                }
+
+                override fun onCarReadings(readings: CarReadings) {
+                    carReadingsFlow.value = readings
                 }
 
                 override fun onKnobTurn(steps: Int) = CarKeys.onRotate(steps)
