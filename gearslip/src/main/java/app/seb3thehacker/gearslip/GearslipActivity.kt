@@ -49,6 +49,8 @@ class GearslipActivity : ComponentActivity(), Projection {
         const val ACTION_CABLE_PERMISSION = "app.seb3thehacker.gearslip.CABLE_PERMISSION"
         /** Cable first: how long a car seen over Bluetooth waits for a cable before going wireless. */
         const val CABLE_GRACE_MS = 6_000L
+        /** Wireless first: how long a cable is held back for a wireless start-up (see [takeHeldCable]). */
+        const val CABLE_HOLD_MS = 15_000L
 
         // Kept here because Android may rebuild the activity while its prompt is up.
         /** The CarPlay car waiting on a permission, while Android asks for it. */
@@ -126,14 +128,16 @@ class GearslipActivity : ComponentActivity(), Projection {
             if (intent?.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) {
                 GearslipLog.w("accessory detached")
                 deferredAccessory = null
+                mainHandler.removeCallbacks(cableHold)
                 // A wireless session has no accessory to lose; leave it running.
                 if (wirelessSocket == null) closeAccessory("the cable was unplugged", goodbye = false)
             }
         }
     }
 
-    /** A cable the car offered while wireless came first; opened if wireless gives up. */
+    /** A cable the car offered while wireless came first; opened if wireless gives up or takes too long. */
     private var deferredAccessory: UsbAccessory? = null
+    private val cableHold = Runnable { takeHeldCable() }
 
     /** The last known car seen over Bluetooth, for falling back to wireless when the cable fails. */
     private var nearbyCar: String? = null
@@ -375,6 +379,7 @@ class GearslipActivity : ComponentActivity(), Projection {
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onCarCalling = null
         app.seb3thehacker.gearslip.applecar.AppleCarLink.onProjecting = null
         CableLink.connect = null
+        mainHandler.removeCallbacks(cableHold)
         cableWait?.let(mainHandler::removeCallbacks)
         cableWait = null
         app.seb3thehacker.gearslip.wireless.WirelessAuto.showApproval = null
@@ -533,6 +538,8 @@ class GearslipActivity : ComponentActivity(), Projection {
         if (AppSettings.connectionOrder(this) == AppSettings.ConnectionOrder.WIRELESS_FIRST && wirelessActive()) {
             GearslipLog.i("wireless comes first and is on it - holding the cable back")
             deferredAccessory = accessory
+            // A car may announce the same cable again: the first announcement starts the clock.
+            if (!mainHandler.hasCallbacks(cableHold)) mainHandler.postDelayed(cableHold, CABLE_HOLD_MS)
             return
         }
         stepAsideOnVideo = !shownOnPhone
@@ -571,6 +578,18 @@ class GearslipActivity : ComponentActivity(), Projection {
         deferredAccessory = null
         GearslipLog.i("wireless gave up - trying the cable")
         openCable(accessory)
+    }
+
+    /**
+     * The wireless start-up has had [CABLE_HOLD_MS] with a cable waiting: take the cable. A car
+     * stops listening on a cable left unopened, and only a replug brought it back (issue #270).
+     */
+    private fun takeHeldCable() {
+        if (deferredAccessory == null || descriptor != null || wirelessSessionRunning()) return
+        GearslipLog.i("wireless is taking too long - stopping it for the cable")
+        app.seb3thehacker.gearslip.wireless.WirelessLink.stop(this)
+        stepAsideOnVideo = !shownOnPhone
+        fallBackToCable()
     }
 
     /** Home's Connect with cable. */
