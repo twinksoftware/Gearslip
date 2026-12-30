@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.car
 
-import androidx.compose.material.icons.filled.Contacts
+import app.seb3thehacker.gearslip.call.Favourites
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Call
 import app.seb3thehacker.gearslip.call.CarCalls
@@ -243,8 +244,9 @@ internal fun CarNavRail(navigator: CarNavigator) {
                 NavHomeButton(navigator, entries, running)
                 NavItem(MediaIcons.Apps, navigator.current == CarScreen.Apps) { navigator.apps() }
                 if (navMic) NavAssistantIcon()
-                val barItems by BarItems.items.collectAsState()
-                if (barItems.any { it.key == BarItems.CONTACTS && it.on }) NavContactsButton(navigator)
+                val favourites = rememberBarFavourites()
+                val photos = rememberFavouritePhotos(LocalContext.current, favourites)
+                favourites.forEach { NavFavourite(it, photos[it.number], navigator) }
                 val runningEntries = running.keys
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
                     .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
@@ -306,6 +308,9 @@ private fun NavPills(
     val docked = navigator.sidePanel == SidePanel.CONTROLS && navigator.current == CarScreen.Home
     val music = hasMusic && (isOn(BarItems.MUSIC) || docked)
     val cards = CarCards.ranked(rememberLiveCards(), items, cardsOn)
+    // At the side they're among the rail's own buttons instead.
+    val favourites = if (player) rememberBarFavourites() else emptyList()
+    val photos = rememberFavouritePhotos(context, favourites)
 
     // Left to right in the driver's order, the call standing where the player would.
     val order = buildList {
@@ -316,8 +321,8 @@ private fun NavPills(
                     call != null -> add(BarWant(CALL_KEY, PLAYER_MIN_WIDTH))
                     music -> add(BarWant(BarItems.MUSIC, PLAYER_MIN_WIDTH))
                 }
-                // At the side it's one of the rail's own buttons instead.
-                BarItems.CONTACTS -> if (player && item.on) add(BarWant(BarItems.CONTACTS, MUSIC_BUTTON_WIDTH))
+                // One place each, so a short bar still shows the first few.
+                BarItems.CONTACTS -> favourites.forEachIndexed { i, _ -> add(BarWant("$FAVOURITE_KEY$i", FAVOURITE_WIDTH)) }
                 else -> cards.filter { it.sender == item.key }.forEach { add(BarWant(it.key, it.minWidth)) }
             }
         }
@@ -347,8 +352,9 @@ private fun NavPills(
                     }
                     CALL_KEY -> call?.let { NavCallPill(it, if (player) share else share.widthIn(max = 360.dp)) }
                     BarItems.MUSIC -> NavNowPlaying(navigator, selected = false, modifier = share)
-                    BarItems.CONTACTS -> NavContactsButton(navigator)
-                    else -> cards.find { it.key == want.key }?.let { card ->
+                    else -> if (want.key.startsWith(FAVOURITE_KEY)) {
+                        favourites.getOrNull(want.key.removePrefix(FAVOURITE_KEY).toInt())?.let { NavFavourite(it, photos[it.number], navigator) }
+                    } else cards.find { it.key == want.key }?.let { card ->
                         // A tap opens the sender's own app, and only when it has a screen for the car.
                         val app = BarItems.packageOf(card.sender)?.let { pkg ->
                             entries.find { it.packageName == pkg && it.phoneApp == null }
@@ -367,13 +373,40 @@ private fun NavPills(
     }
 }
 
-/** Opens Phone, where the favourites ride at the top. */
+/** The favourites to put in the bar, or none while the driver has them turned off. */
 @Composable
-private fun NavContactsButton(navigator: CarNavigator) {
-    GsIconBox({ navigator.open("dialer") }, colors = navColors(false)) {
-        Icon(Icons.Filled.Contacts, stringResource(R.string.bar_item_contacts), Modifier.padding(NAV_ITEM_PADDING).size(28.dp))
+private fun rememberBarFavourites(): List<Favourites.Person> {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Favourites.load(context) }
+    val people by Favourites.list.collectAsState()
+    val items by BarItems.items.collectAsState()
+    return if (items.any { it.key == BarItems.CONTACTS && it.on }) people else emptyList()
+}
+
+/** A favourite's face in the bar. A tap calls them from where the driver is. */
+@Composable
+private fun NavFavourite(person: Favourites.Person, photo: ImageBitmap?, navigator: CarNavigator) {
+    val context = LocalContext.current
+    val confirm by Favourites.confirm.collectAsState()
+    Box(
+        Modifier.size(FAVOURITE_WIDTH.dp).clip(CircleShape).clickable {
+            // Without the permission to call, Phone is where it's asked for.
+            if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                callFavourite(context, person, confirm)
+            } else {
+                navigator.open("dialer")
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        FavouriteFace(person, photo, 40.dp, MaterialTheme.typography.titleSmall)
     }
 }
+
+private const val FAVOURITE_WIDTH = 44f
+
+/** Names a favourite's place among the bar's pills, followed by its position. */
+private const val FAVOURITE_KEY = "favourite/"
 
 /** The cards to show now. Looks once a second at most, so no app can make the bar redraw faster. */
 @Composable

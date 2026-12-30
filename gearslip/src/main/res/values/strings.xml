@@ -256,8 +256,8 @@
     <string name="bar_item_music_note_side">Shows only when the bar is at the bottom.</string>
     <string name="bar_item_others">Tasker and other automation apps</string>
     <string name="bar_item_others_note">Text only. Gearslip can\'t tell which app sends these cards, so turning this on lets any app send them.</string>
-    <string name="bar_item_contacts">Contacts</string>
-    <string name="bar_item_contacts_note">Opens Phone, with your favourites at the top.</string>
+    <string name="bar_item_contacts">Favourites</string>
+    <string name="bar_item_contacts_note">Their pictures in the bar. Tap one to call.</string>
     <string name="card_ask_title">Let %1$s show cards?</string>
     <string name="card_ask_note">They appear in the nav bar.</string>
     <string name="card_ask_yes">Allow</string>

@@ -1,5 +1,9 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.call.Favourites
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -253,43 +257,53 @@ private fun FavouriteBubbles(context: Context) {
     androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
     val confirm by app.seb3thehacker.gearslip.call.Favourites.confirm.collectAsState()
     if (people.isEmpty()) return
-    val photos by produceState(emptyMap<String, androidx.compose.ui.graphics.ImageBitmap>(), people) {
-        value = withContext(Dispatchers.IO) {
-            people.mapNotNull { p ->
-                app.seb3thehacker.gearslip.call.Favourites.photo(context, p.number)?.let { p.number to it.asImageBitmap() }
-            }.toMap()
-        }
-    }
+    val photos = rememberFavouritePhotos(context, people)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         items(people) { person ->
             Column(
-                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable {
-                    if (confirm) CallPrompt.ask(person.name.ifBlank { person.number }, person.number)
-                    else placeCall(context, person.number)
-                },
+                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable { callFavourite(context, person, confirm) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val photo = photos[person.number]
-                Box(
-                    Modifier.size(64.dp).clip(CircleShape)
-                        .background(BUBBLE_FILLS[Math.floorMod(person.name.hashCode(), BUBBLE_FILLS.size)]),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (photo != null) {
-                        androidx.compose.foundation.Image(photo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    } else {
-                        Text(
-                            app.seb3thehacker.gearslip.call.Favourites.initials(person.name),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF15171A),
-                        )
-                    }
-                }
+                FavouriteFace(person, photos[person.number], 64.dp, MaterialTheme.typography.titleLarge)
                 Text(
                     person.name.substringBefore(' ').ifBlank { person.number },
                     style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/** Calls a favourite, asking first if the driver set it to. */
+internal fun callFavourite(context: Context, person: Favourites.Person, confirm: Boolean) {
+    if (confirm) CallPrompt.ask(person.name.ifBlank { person.number }, person.number)
+    else placeCall(context, person.number)
+}
+
+/** The favourites' contact photos, by number. Read off the main thread. */
+@Composable
+internal fun rememberFavouritePhotos(context: Context, people: List<Favourites.Person>): Map<String, ImageBitmap> {
+    val photos by produceState(emptyMap<String, ImageBitmap>(), people) {
+        value = withContext(Dispatchers.IO) {
+            people.mapNotNull { p -> Favourites.photo(context, p.number)?.let { p.number to it.asImageBitmap() } }.toMap()
+        }
+    }
+    return photos
+}
+
+/** A favourite's round face: their photo, or their initials on their own colour. */
+@Composable
+internal fun FavouriteFace(person: Favourites.Person, photo: ImageBitmap?, size: Dp, style: TextStyle) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(BUBBLE_FILLS[Math.floorMod(person.name.hashCode(), BUBBLE_FILLS.size)]),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photo != null) {
+            androidx.compose.foundation.Image(photo, person.name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        } else {
+            Text(Favourites.initials(person.name), style = style, fontWeight = FontWeight.SemiBold, color = Color(0xFF15171A))
         }
     }
 }
