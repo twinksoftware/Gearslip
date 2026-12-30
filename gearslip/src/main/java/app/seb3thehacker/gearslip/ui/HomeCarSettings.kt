@@ -339,7 +339,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
             str(if (locationWarning) R.string.summary_location_on else R.string.summary_location_off),
         )
         CarGroup.BROWSER -> listOf(
-            browserEngine.label,
+            if (browserEngine == app.seb3thehacker.gearslip.browser.SearchEngine.CUSTOM) str(R.string.browser_search_custom) else browserEngine.label,
             str(if (browserAdBlock) R.string.summary_adblock_on else R.string.summary_adblock_off),
         )
         CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> emptyList()

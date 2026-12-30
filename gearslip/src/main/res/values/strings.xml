@@ -1181,6 +1181,10 @@
     <string name="web_bookmark_this">Add to the start page</string>
     <string name="web_remove_this_bookmark">Remove from the start page</string>
     <string name="browser_search_engine">Search engine</string>
+<string name="browser_search_custom">Custom</string>
+<string name="browser_search_custom_title">Custom search engine</string>
+<string name="browser_search_address">Search address</string>
+<string name="browser_search_custom_note">Put %s where the search words go. Without it, they\'re added to the end.</string>
     <string name="browser_bookmarks">Bookmarks</string>
     <string name="browser_bookmarks_note">Shown as tiles on the browser\'s start page. You can also share a page to Gearslip from any browser.</string>
     <string name="browser_add_bookmark">Add bookmark</string>
