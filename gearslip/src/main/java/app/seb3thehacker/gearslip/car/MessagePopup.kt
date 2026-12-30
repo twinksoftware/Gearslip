@@ -125,7 +125,7 @@ private fun MessageBody(n: CarNotification) {
                     // Both in the nav card's title type: the sender stands out by weight and colour,
                     // and the message, which is the thing to read, is no smaller than the name.
                     Text(n.heading(), style = ChromeType.title, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(n.text, style = ChromeType.title.copy(fontWeight = FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(n.shownText(), style = ChromeType.title.copy(fontWeight = FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (oneRow) MessageActions(n)
                 GsIconButton(Icons.Filled.Close, stringResource(R.string.msg_dismiss), { CarNotifications.dismissPopup(n.id) }, size = 52.dp, iconSize = 26.dp)
@@ -231,7 +231,7 @@ private fun VoiceReplyBody(s: VoiceReply.State, n: CarNotification) {
         }
         Column(Modifier.weight(1f)) {
             Text(voiceHeading(s, who), style = ChromeType.title, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            voiceDetail(s, n)?.let {
+            voiceDetail(s, n.shownText())?.let {
                 Text(it, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -295,8 +295,8 @@ private fun voiceHeading(s: VoiceReply.State, who: String): String = when (s.pha
     VoiceReply.Phase.IDLE -> ""
 }
 
-private fun voiceDetail(s: VoiceReply.State, n: CarNotification): String? = when (s.phase) {
-    VoiceReply.Phase.READING, VoiceReply.Phase.READ -> n.text
+private fun voiceDetail(s: VoiceReply.State, message: String): String? = when (s.phase) {
+    VoiceReply.Phase.READING, VoiceReply.Phase.READ -> message
     VoiceReply.Phase.OFFERING -> s.heard.ifBlank { "Do you want to reply? Say yes or no." }
     VoiceReply.Phase.ASKING -> "Get ready to say your reply."
     VoiceReply.Phase.LISTENING -> s.heard.ifBlank { "Say your reply" }

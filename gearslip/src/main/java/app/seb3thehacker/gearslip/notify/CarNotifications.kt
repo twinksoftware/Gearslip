@@ -92,7 +92,7 @@ object CarNotifications {
         }
         val echo = notification.key == lastReplyKey &&
             System.currentTimeMillis() - lastReplyAt < ECHO_WINDOW_MS
-        if (quiet || echo) return
+        if (quiet || echo || app.seb3thehacker.gearslip.car.CarSettings.doNotDisturb.value) return
         val now = android.os.SystemClock.uptimeMillis()
         _popup.update { shown ->
             if (shown?.key == notification.key) {
@@ -106,6 +106,10 @@ object CarNotifications {
     /** The phone dismissed it. It stays in history, but its reply intent is no longer trustworthy. */
     fun gone(key: String) {
         _history.update { list -> list.map { if (it.key == key) it.copy(reply = null, markRead = null) else it } }
+    }
+
+    fun hidePopup() {
+        _popup.value = null
     }
 
     fun dismissPopup(id: Long) {

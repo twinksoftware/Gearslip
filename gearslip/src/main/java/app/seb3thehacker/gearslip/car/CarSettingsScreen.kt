@@ -56,6 +56,8 @@ fun CarSettingsScreen() {
     val open by CarSettings.openOnConnect.collectAsState()
     val launcher by LauncherMode.active.collectAsState()
     val night by CarSettings.nightMode.collectAsState()
+    val doNotDisturb by CarSettings.doNotDisturb.collectAsState()
+    val hideMessageText by CarSettings.hideMessageText.collectAsState()
     val units by CarSettings.units.collectAsState()
     val navBar by CarSettings.navBarMode.collectAsState()
     val screenSize by CarSettings.screenSize.collectAsState()
@@ -248,6 +250,13 @@ fun CarSettingsScreen() {
                     }
                     item {
                         SwitchRow(stringResource(R.string.car_warn_location), null, locationWarning) { CarSettings.setLocationWarning(it) }
+                    }
+                    item { SubGroup(stringResource(R.string.notif_title)) }
+                    item {
+                        SwitchRow(stringResource(R.string.notif_dnd), stringResource(R.string.notif_dnd_note), doNotDisturb) { CarSettings.setDoNotDisturb(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_hide_message_text), stringResource(R.string.car_hide_message_text_note), hideMessageText) { CarSettings.setHideMessageText(it) }
                     }
                 }
                 else -> {

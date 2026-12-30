@@ -902,6 +902,15 @@
     <string name="notif_empty">Nothing yet. New notifications from the phone will show up here.</string>
     <string name="notif_off">Gearslip needs Notification access to show them here. Allow it on the phone when you\'re parked.</string>
     <string name="notif_replied">Replied</string>
+    <string name="notif_hidden">Message hidden</string>
+    <string name="notif_dnd">Do not disturb</string>
+    <string name="notif_dnd_on">Do not disturb on</string>
+    <string name="notif_dnd_note">No message popups. Notifications still collect in the list.</string>
+    <string name="car_hide_message_text">Hide message text</string>
+    <string name="car_hide_message_text_note">Show who wrote, not what they wrote. The Read button still reads it aloud.</string>
+    <string name="summary_dnd_off">Popups on</string>
+    <string name="summary_text_hidden">Text hidden</string>
+    <string name="summary_text_shown">Text shown</string>
 
     <!-- Messages -->
     <string name="msg_mark_read">Mark read</string>

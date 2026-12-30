@@ -8,6 +8,7 @@ import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.theme.GsTheme
 import app.seb3thehacker.gearslip.car.theme.GsThemes
+import app.seb3thehacker.gearslip.notify.CarNotifications
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -88,6 +89,8 @@ object CarSettings {
     private const val KEY_MAP_SIZE = "car_map_size"
     private const val KEY_OPEN = "car_open_on_connect"
     private const val KEY_NIGHT = "car_night_mode"
+    private const val KEY_HIDE_MESSAGE_TEXT = "car_hide_message_text"
+    private const val KEY_DO_NOT_DISTURB = "car_do_not_disturb"
     private const val KEY_PIPE_AUDIO = "car_pipe_audio"
     private const val KEY_AUDIO_CARS = "car_audio_through_gearslip_cars"
     private const val KEY_CAR_ROUTES = "car_audio_route_per_car"
@@ -501,6 +504,26 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     val openOnConnect: StateFlow<String> = openFlow
     val nightMode: StateFlow<NightMode> = nightFlow
 
+    private val hideMessageTextFlow = MutableStateFlow(false)
+    private val doNotDisturbFlow = MutableStateFlow(false)
+
+    /** Passengers can read the car screen: show who wrote, but not what. */
+    val hideMessageText: StateFlow<Boolean> = hideMessageTextFlow
+
+    /** No popups; notifications still collect in the list. */
+    val doNotDisturb: StateFlow<Boolean> = doNotDisturbFlow
+
+    fun setHideMessageText(on: Boolean) {
+        hideMessageTextFlow.value = on
+        AppSettings.putString(app, KEY_HIDE_MESSAGE_TEXT, on.toString())
+    }
+
+    fun setDoNotDisturb(on: Boolean) {
+        doNotDisturbFlow.value = on
+        AppSettings.putString(app, KEY_DO_NOT_DISTURB, on.toString())
+        if (on) CarNotifications.hidePopup()
+    }
+
     /**
      * Whether a media app's sound is captured and sent over the car link. On by default, since
      * sound in the car is the point of the exercise; the platform allows the capture only behind a
@@ -676,9 +699,12 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "false") == "true"
         bluetoothWarningFlow.value = AppSettings.getString(app, KEY_BLUETOOTH_WARNING, "true") == "true"
         locationWarningFlow.value = AppSettings.getString(app, KEY_LOCATION_WARNING, "true") == "true"
+        hideMessageTextFlow.value = AppSettings.getString(app, KEY_HIDE_MESSAGE_TEXT, "false") == "true"
+        doNotDisturbFlow.value = AppSettings.getString(app, KEY_DO_NOT_DISTURB, "false") == "true"
         nightFlow.value = runCatching {
             NightMode.valueOf(AppSettings.getString(app, KEY_NIGHT, NightMode.AUTO.name))
         }.getOrDefault(NightMode.AUTO)
+        CarEnvironment.attach(app)
         pinnedFlow.value = AppSettings.getString(app, KEY_PINNED, "")
             .split(",").filter { it.isNotEmpty() }.toSet()
         appOrderFlow.value = AppSettings.getString(app, KEY_APP_ORDER, "")
@@ -704,7 +730,6 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         }.getOrDefault(Units.AUTO)
         screenSizeFlow.value = ScreenSize.parse(AppSettings.getString(app, KEY_SCREEN_SIZE, ""))
         screenFitFlow.value = runCatching {
-        CarEnvironment.attach(app)
             ScreenFit.valueOf(AppSettings.getString(app, KEY_SCREEN_FIT, ScreenFit.CROP.name))
         }.getOrDefault(ScreenFit.CROP)
         previewSizeFlow.value = runCatching {

@@ -114,7 +114,13 @@ fun MessagesScreen(packageName: String) {
 private fun ConversationCard(n: CarNotification, onRead: () -> Unit, onReply: () -> Unit, onMarkRead: () -> Unit) {
     var expanded by rememberSaveable(n.key) { mutableStateOf(false) }
     // An app that posts plain notifications instead of a conversation still gets one line.
-    val lines = n.lines.ifEmpty { listOf(ChatLine(n.title.ifBlank { n.appLabel }, n.text.ifBlank { n.title }, n.postedAt)) }
+    val hide by CarSettings.hideMessageText.collectAsState()
+    val hidden = stringResource(R.string.notif_hidden)
+    val lines = if (hide) {
+        listOf(ChatLine("", hidden, n.postedAt))
+    } else {
+        n.lines.ifEmpty { listOf(ChatLine(n.title.ifBlank { n.appLabel }, n.text.ifBlank { n.title }, n.postedAt)) }
+    }
     val shown = if (expanded) lines else lines.takeLast(COLLAPSED_LINES)
     val dim = n.read || n.replied
     var quick by rememberSaveable(n.key) { mutableStateOf(false) }
@@ -165,7 +171,7 @@ private fun ConversationCard(n: CarNotification, onRead: () -> Unit, onReply: ()
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                shown.forEach { MessageLine(it, showSender = n.isGroup) }
+                shown.forEach { MessageLine(it, showSender = n.isGroup && !hide) }
                 // Below the messages and side by side, so the text keeps the card's whole width.
                 FlowRow(
                     Modifier.padding(top = 6.dp),

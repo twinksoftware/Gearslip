@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,6 +86,7 @@ enum class CarGroup(@param:StringRes val title: Int) {
     SCREEN(R.string.car_group_screen),
     NAV_BAR(R.string.car_group_nav_bar),
     SOUND(R.string.car_group_sound),
+    NOTIFICATIONS(R.string.notif_title),
     CONNECTION(R.string.settings_connection),
     PLACES(R.string.places_title),
     BROWSER(R.string.app_browser),
@@ -108,6 +110,7 @@ private val CarGroup.icon: androidx.compose.ui.graphics.vector.ImageVector
         CarGroup.SCREEN -> HomeIcons.Screen
         CarGroup.NAV_BAR -> HomeIcons.Dock
         CarGroup.SOUND -> HomeIcons.Sound
+        CarGroup.NOTIFICATIONS -> androidx.compose.material.icons.Icons.Filled.Notifications
         CarGroup.CONNECTION -> HomeIcons.Car
         CarGroup.PLACES -> androidx.compose.material.icons.Icons.Filled.Place
         CarGroup.BROWSER -> HomeIcons.Web
@@ -292,6 +295,8 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
     val locationWarning by CarSettings.locationWarning.collectAsState()
     val playerLeft by CarSettings.playerLeft.collectAsState()
+    val doNotDisturb by CarSettings.doNotDisturb.collectAsState()
+    val hideMessageText by CarSettings.hideMessageText.collectAsState()
     val theme by CarSettings.appTheme.collectAsState()
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
     val browserEngine by app.seb3thehacker.gearslip.browser.BrowserSettings.searchEngine.collectAsState()
@@ -324,6 +329,10 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                 },
             ),
             str(if (speakDirections) R.string.summary_directions_on else R.string.summary_directions_off),
+        )
+        CarGroup.NOTIFICATIONS -> listOf(
+            str(if (doNotDisturb) R.string.notif_dnd_on else R.string.summary_dnd_off),
+            str(if (hideMessageText) R.string.summary_text_hidden else R.string.summary_text_shown),
         )
         CarGroup.CONNECTION -> connectionSummary(context, gearslipEnabled != false)
         CarGroup.PLACES -> places.mapIndexedNotNull { i, place ->
@@ -619,6 +628,13 @@ val appColors by CarSettings.appColors.collectAsState()
             ServerRow(stringResource(R.string.car_ai_server), stringResource(R.string.car_ai_server_note), stringResource(R.string.ai_server_hint), "http://192.168.1.20:11434", aiServer, CarSettings::setAiServer)
             SettingsDivider()
             Toggle(stringResource(R.string.car_app_commands), appCommands, CarSettings::setAppCommands, note = stringResource(R.string.car_app_commands_note))
+        }
+        CarGroup.NOTIFICATIONS -> {
+            val doNotDisturb by CarSettings.doNotDisturb.collectAsState()
+            val hideMessageText by CarSettings.hideMessageText.collectAsState()
+            Toggle(stringResource(R.string.notif_dnd), doNotDisturb, CarSettings::setDoNotDisturb, note = stringResource(R.string.notif_dnd_note))
+            SettingsDivider()
+            Toggle(stringResource(R.string.car_hide_message_text), hideMessageText, CarSettings::setHideMessageText, note = stringResource(R.string.car_hide_message_text_note))
         }
         CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
         CarGroup.CONNECTION -> {

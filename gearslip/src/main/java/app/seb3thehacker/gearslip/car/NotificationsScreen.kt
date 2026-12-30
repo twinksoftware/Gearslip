@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -86,6 +87,11 @@ fun NotificationsSection() {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            val quiet by CarSettings.doNotDisturb.collectAsState()
+            GsButton(onClick = { CarSettings.setDoNotDisturb(!quiet) }, tone = if (quiet) GsTone.Tonal else GsTone.Neutral) {
+                Icon(Icons.Filled.DoNotDisturbOn, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(if (quiet) R.string.notif_dnd_on else R.string.notif_dnd), Modifier.padding(start = 8.dp))
+            }
             if (history.isNotEmpty()) TextButton(onClick = CarNotifications::clear) { Text(stringResource(R.string.notif_clear_all)) }
         }
 
@@ -160,7 +166,7 @@ private fun NotificationRow(n: CarNotification, onReply: (CarNotification) -> Un
                     Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (n.text.isNotBlank()) {
-                    Text(n.text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(n.shownText(), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             when {
@@ -172,6 +178,13 @@ private fun NotificationRow(n: CarNotification, onReply: (CarNotification) -> Un
             }
         }
     }
+}
+
+/** The message, or a stand-in when the driver keeps messages off the screen. */
+@Composable
+internal fun CarNotification.shownText(): String {
+    val hide by CarSettings.hideMessageText.collectAsState()
+    return if (hide && text.isNotBlank()) stringResource(R.string.notif_hidden) else text
 }
 
 @Composable
@@ -225,7 +238,7 @@ private fun ReplyPane(n: CarNotification, onDone: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             NotificationIcon(n)
-            Text(n.text.ifBlank { n.title }, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(n.shownText().ifBlank { n.title }, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
 
         CarKeyboard(
