@@ -514,8 +514,6 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
 
     val live = status.phase == SessionStatus.Phase.CONNECTING || status.phase == SessionStatus.Phase.PROJECTING
     val context = LocalContext.current
-    val grapheneOs = remember { UsageStats.isGrapheneOs(context) }
-    val noCar = chargingWithNoCar(status.phase == SessionStatus.Phase.IDLE)
     // Switched off under Connection, no car connects, so the card says so instead of promising
     // that Gearslip opens by itself.
     val enabled by remember { app.seb3thehacker.gearslip.AppSettings.gearslipEnabledFlow(context) }.collectAsStateWithLifecycle()
@@ -626,39 +624,10 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
             Spacer(Modifier.height(20.dp))
             ConnectControls(ready, carPlay)
         }
-        // The longer advice waits behind a button, below the others, so a new driver sees one line and a button.
-        if (quiet && !off && !needCert) {
-            var tips by rememberSaveable { mutableStateOf(false) }
+        // Help is one tap away wherever the car isn't connected, or won't connect.
+        if (trouble || (quiet && !off)) {
             Spacer(Modifier.height(8.dp))
-            CardButton(onClick = { tips = !tips }) { CardButtonText(R.string.status_not_working) }
-            if (tips) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(
-                        when {
-                            carPlay -> R.string.status_tips_carplay
-                            !noCar -> R.string.status_tips
-                            grapheneOs -> R.string.status_no_car_graphene
-                            else -> R.string.status_no_car
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                // GrapheneOS keeps its USB-C port setting under Security & privacy.
-                if (noCar && grapheneOs && !carPlay) {
-                    Spacer(Modifier.height(8.dp))
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) { Text(stringResource(R.string.status_open_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-                }
-                Spacer(Modifier.height(8.dp))
-                CardButton(onClick = onOpenHelp) { CardButtonText(R.string.connection_help) }
-            }
-        } else if (trouble || (needCert && !off)) {
-            // Failed, stuck, or no certificate yet: help is one tap away.
-            Spacer(Modifier.height(8.dp))
-            CardButton(onClick = onOpenHelp) { CardButtonText(R.string.connection_help) }
+            CardButton(onClick = onOpenHelp) { CardButtonText(R.string.status_not_working) }
         }
       }
     }
@@ -671,7 +640,7 @@ private fun StatusCard(status: SessionStatus.Snapshot, onOpenCarGroup: (CarGroup
  * looks the same, which is why the hint only asks the driver to check.
  */
 @Composable
-private fun chargingWithNoCar(idle: Boolean): Boolean {
+internal fun chargingWithNoCar(idle: Boolean): Boolean {
     val context = LocalContext.current
     var plugged by remember { mutableStateOf(false) }
     DisposableEffect(context) {

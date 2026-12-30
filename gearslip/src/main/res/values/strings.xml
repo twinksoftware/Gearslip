@@ -1450,13 +1450,12 @@
     <string name="vpn_title">A VPN is blocking the car</string>
     <string name="vpn_body">Gearslip joined %1$s\'s Wi-Fi, but a VPN on this phone won\'t let it reach the car. Turn the VPN off, or exclude Gearslip in the VPN app\'s settings, then try again.</string>
     <string name="vpn_settings">VPN settings</string>
-    <string name="connection_help">Connection help</string>
 
     <!-- Help, with CarPlay chosen -->
     <string name="help_carplay_which_cars_body">CarPlay is experimental, wireless only, and doesn\'t work in every car.</string>
     <string name="help_carplay_mic_detail">Gearslip listens only when you start voice or a car app asks.</string>
     <string name="help_carplay_pair">Pair over Bluetooth.</string>
-    <string name="help_carplay_pair_detail">Tap Pair new device in Bluetooth settings, then add this phone from your car. If an old pairing fails, forget it on both and pair again.</string>
+    <string name="help_carplay_pair_detail">Tap Pair new device in Bluetooth settings, then add this phone from your car.</string>
     <string name="help_carplay_connect">Connect wirelessly.</string>
     <string name="help_carplay_connect_detail">Gearslip connects after pairing. If it doesn\'t, turn on Wi-Fi and Bluetooth, then tap Connect wirelessly on Home.</string>
 

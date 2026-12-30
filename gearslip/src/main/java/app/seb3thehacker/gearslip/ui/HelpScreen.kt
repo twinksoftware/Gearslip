@@ -1,9 +1,12 @@
 package app.seb3thehacker.gearslip.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.BuildConfig
+import app.seb3thehacker.gearslip.SessionStatus
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.stats.UsageStats
 import androidx.compose.foundation.layout.Arrangement
@@ -142,6 +145,7 @@ fun HelpScreen(onBack: () -> Unit, onRequestCallScreening: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Spacer(Modifier.height(0.dp))
+            NotWorking(carPlay)
             SettingsSection(stringResource(R.string.help_which_cars)) {
                 Text(
                     stringResource(if (carPlay) R.string.help_carplay_which_cars_body else R.string.help_which_cars_body),
@@ -160,6 +164,38 @@ fun HelpScreen(onBack: () -> Unit, onRequestCallScreening: () -> Unit) {
             Steps(stringResource(R.string.help_in_car), if (carPlay) carPlayCar else car)
             if (usb && !carPlay) Steps(stringResource(R.string.help_usb_audio), USB_AUDIO)
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** What to try first, for a driver who came here from Home's "Not working?". */
+@Composable
+private fun NotWorking(carPlay: Boolean) {
+    val context = LocalContext.current
+    val grapheneOs = remember { UsageStats.isGrapheneOs(context) }
+    val idle = SessionStatus.state.collectAsState().value.phase == SessionStatus.Phase.IDLE
+    val noCar = chargingWithNoCar(idle)
+    SettingsSection(stringResource(R.string.status_not_working)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.status_tips_carplay), style = MaterialTheme.typography.bodyLarge)
+            if (!carPlay) {
+                Text(
+                    stringResource(
+                        when {
+                            !noCar -> R.string.status_tips
+                            grapheneOs -> R.string.status_no_car_graphene
+                            else -> R.string.status_no_car
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                // GrapheneOS keeps its USB-C port setting under Security & privacy.
+                if (noCar && grapheneOs) {
+                    FilledTonalButton(
+                        onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } },
+                    ) { Text(stringResource(R.string.status_open_settings)) }
+                }
+            }
         }
     }
 }
