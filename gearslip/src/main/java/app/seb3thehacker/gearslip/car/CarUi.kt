@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -171,10 +172,12 @@ fun CarUi() {
     LaunchedEffect(navigator) {
         CarAssistant.carScreens++
         try {
-            CarAssistant.pendingCommand.collect { pending ->
+            // Latest: cancelling clears the command, which also stops the wait for an answer.
+            CarAssistant.pendingCommand.collectLatest { pending ->
                 if (pending != null) {
                     val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, pending.text, pending.fromApp)
-                    CarAssistant.reply(reply)
+                    // The answer can arrive in the same moment as the cancel.
+                    if (CarAssistant.pendingCommand.value === pending) CarAssistant.reply(reply)
                 }
             }
         } finally {
