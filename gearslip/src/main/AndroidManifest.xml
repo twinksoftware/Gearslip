@@ -141,6 +141,10 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
     </intent>
+    <!-- Apps that send cards, told when a car connects so they can send a fresh one. -->
+    <intent>
+        <action android:name="app.seb3thehacker.gearslip.action.CARDS_WANTED" />
+    </intent>
     <!-- Templated apps are invisible to us without this, and the catalog comes back empty. -->
     <intent>
         <action android:name="androidx.car.app.CarAppService" />
@@ -299,6 +303,24 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="app.seb3thehacker.gearslip.action.COMMAND" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          Cards other apps put in the car's nav bar (see CarCards), off until the driver allows
+          them. Apps call the provider, which knows who is calling. The broadcast is for automation
+          apps such as Tasker, and carries text only.
+        -->
+        <provider
+            android:name=".car.CardProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="true" />
+        <receiver
+            android:name=".car.CardReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.seb3thehacker.gearslip.action.SHOW_CARD" />
+                <action android:name="app.seb3thehacker.gearslip.action.REMOVE_CARD" />
             </intent-filter>
         </receiver>
 

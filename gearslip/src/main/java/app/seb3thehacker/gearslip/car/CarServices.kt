@@ -94,6 +94,7 @@ object CarServices {
         app.seb3thehacker.gearslip.notify.CarMotion.start(appContext)
         DrivingState.start()
         DrivingLock.init(appContext)
+        CarCards.askForCards(appContext)
         app.seb3thehacker.gearslip.call.CarCalls.start(appContext)
         CarAssistant.init(appContext)
         // Lets music start through Shizuku with no phone screen up to ask for consent.

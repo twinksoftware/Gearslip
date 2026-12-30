@@ -65,6 +65,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.animation.animateContentSize
 import android.media.session.PlaybackState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 // The nav bar along the bottom of the car screen: home, apps, the assistant, running apps,
@@ -195,22 +198,11 @@ internal fun CarNavBar(navigator: CarNavigator) {
                 if (shownPins.isNotEmpty() && runningEntries.isNotEmpty()) NavDivider()
                 runningEntries.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
 
-                // Next turn first, off the map only; the player shares the space when it fits,
-                // and gives way to the turn when it doesn't.
-                // A call takes the player's place until it ends.
-                // A turn from the phone has no map in the car to show it, so it shows on Home too.
-                val turn = rememberNextTurn()?.takeIf { it.fromPhone || navigator.current != CarScreen.Home }
-                val call = CarCalls.state.collectAsState().value as? CallUiState.Active
+                // The media app's own icon opens the player, so only without one does the bar owe
+                // the driver another way in when the player's pill isn't up.
+                val mediaIcon = (shownPins + runningEntries).any { running[it.componentId] == RunningSlot.MEDIA }
                 BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    val roomForBoth = maxWidth >= TURN_AND_PLAYER_MIN_WIDTH
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (call == null || roomForBoth) turn?.let { NavTurnPill(it) { if (!it.fromPhone) navigator.home() } }
-                        if (call != null) {
-                            NavCallPill(call, Modifier.weight(1f, fill = false))
-                        } else if (turn == null || roomForBoth) {
-                            NavNowPlaying(navigator, selected = navigator.current == CarScreen.Media, modifier = Modifier.weight(1f, fill = false))
-                        }
-                    }
+                    NavPills(navigator, entries, running, maxWidth, player = true, musicButton = !mediaIcon)
                 }
 
                 NavClock(navigator)
@@ -264,17 +256,177 @@ internal fun CarNavRail(navigator: CarNavigator) {
 }
 
 /**
- * The next turn and the call under way, floating over the top of the screen while the bar is at
- * the side and has no room for them.
+ * The next turn, the call under way and other apps' cards, floating over the top of the screen
+ * while the bar is at the side and has no room for them.
  */
 @Composable
 internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
-    // Off the map only, unless the turn comes from the phone and the car has no map for it.
-    val turn = rememberNextTurn()?.takeIf { it.fromPhone || navigator.current != CarScreen.Home }
+    val entries = rememberAllEntries()
+    val running = rememberRunningApps()
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        // The rail covers one edge, and what floats is centred, so both edges stay clear. Over the
+        // map it keeps to the middle half, off the map app's own buttons.
+        val room = if (navigator.current == CarScreen.Home) maxWidth / 2 else maxWidth - NAV_RAIL_WIDTH * 2 - 20.dp
+        NavPills(navigator, entries, running, room, player = false, musicButton = false)
+    }
+}
+
+/**
+ * The call under way, the next turn, the player and other apps' cards: as many as [room] has space
+ * for, in the driver's order ([BarItems]). A call beats them all and takes the player's place
+ * until it ends. [player] is off at the side, where the player stays beside the map, and
+ * [musicButton] puts a small button in when music has neither its pill nor its app's icon up.
+ */
+@Composable
+private fun NavPills(
+    navigator: CarNavigator,
+    entries: List<Entry>,
+    running: Map<String, RunningSlot>,
+    room: Dp,
+    player: Boolean,
+    musicButton: Boolean,
+) {
+    val context = LocalContext.current
+    val items by BarItems.items.collectAsState()
+    val cardsOn by BarItems.cardsOn.collectAsState()
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { BarItems.load(context) } }
+    fun isOn(key: String) = items.any { it.key == key && it.on }
+
+    // Off the map only: the map shows its own. A turn from the phone has no map in the car to show
+    // it, so it shows on Home too.
+    val turn = rememberNextTurn()?.takeIf { isOn(BarItems.TURN) && (it.fromPhone || navigator.current != CarScreen.Home) }
     val call = CarCalls.state.collectAsState().value as? CallUiState.Active
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        turn?.let { NavTurnPill(it) { if (!it.fromPhone) navigator.home() } }
-        call?.let { NavCallPill(it, Modifier.widthIn(max = 360.dp)) }
+    val phase by CarServices.media.phase.collectAsState()
+    val now by CarServices.media.now.collectAsState()
+    val hasMusic = player && call == null && phase == CarMedia.Phase.READY && now.isActive && navigator.current != CarScreen.Media
+    // Docked beside the map, the pill holds the button that closes the player, so it stays.
+    val docked = navigator.sidePanel == SidePanel.CONTROLS && navigator.current == CarScreen.Home
+    val music = hasMusic && (isOn(BarItems.MUSIC) || docked)
+    val cards = CarCards.ranked(rememberLiveCards(), items, cardsOn)
+
+    // Left to right in the driver's order, the call standing where the player would.
+    val order = buildList {
+        items.forEach { item ->
+            when (item.key) {
+                BarItems.TURN -> if (turn != null) add(BarWant(BarItems.TURN, TURN_MIN_WIDTH))
+                BarItems.MUSIC -> when {
+                    call != null -> add(BarWant(CALL_KEY, PLAYER_MIN_WIDTH))
+                    music -> add(BarWant(BarItems.MUSIC, PLAYER_MIN_WIDTH))
+                }
+                else -> cards.filter { it.sender == item.key }.forEach { add(BarWant(it.key, it.minWidth)) }
+            }
+        }
+    }
+    val wanted = order.sortedByDescending { it.key == CALL_KEY }
+    var space = room.value
+    var shown = fitBar(wanted, space)
+    val showMusicButton = musicButton && hasMusic && BarItems.MUSIC !in shown
+    if (showMusicButton) {
+        space -= MUSIC_BUTTON_WIDTH + BAR_GAP
+        shown = fitBar(wanted.filter { it.key != BarItems.MUSIC }, space)
+    }
+    val up = order.filter { it.key in shown }
+    val spare = (space - up.sumOf { it.width.toDouble() }.toFloat() - BAR_GAP * (up.size - 1)).coerceAtLeast(0f)
+
+    Row(
+        Modifier.widthIn(max = room),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BAR_GAP.dp),
+    ) {
+        up.forEach { want ->
+            // By key, so a pill keeps its own state when another comes or goes beside it.
+            key(want.key) {
+                val share = Modifier.weight(want.width, fill = false)
+                when (want.key) {
+                    BarItems.TURN -> turn?.let {
+                        NavTurnPill(it, (TURN_MIN_WIDTH + spare).coerceAtMost(TURN_MAX_WIDTH).dp) { if (!it.fromPhone) navigator.home() }
+                    }
+                    CALL_KEY -> call?.let { NavCallPill(it, if (player) share else share.widthIn(max = 360.dp)) }
+                    BarItems.MUSIC -> NavNowPlaying(navigator, selected = false, modifier = share)
+                    else -> cards.find { it.key == want.key }?.let { card ->
+                        // A tap opens the sender's own app, and only when it has a screen for the car.
+                        val app = BarItems.packageOf(card.sender)?.let { pkg ->
+                            entries.find { it.packageName == pkg && it.phoneApp == null }
+                        }
+                        val frame by CarEnvironment.frame.collectAsState()
+                        NavCardPill(card, app?.let { { openApp(it, running[it.componentId], navigator, frame) } }, share)
+                    }
+                }
+            }
+        }
+        if (showMusicButton) {
+            GsIconBox({ navigator.media() }, colors = navColors(false)) {
+                Icon(MediaIcons.MusicNote, stringResource(R.string.bar_item_music), Modifier.padding(NAV_ITEM_PADDING).size(28.dp))
+            }
+        }
+    }
+}
+
+/** The cards to show now. Looks once a second at most, so no app can make the bar redraw faster. */
+@Composable
+private fun rememberLiveCards(): List<CarCard> = produceState(emptyList<CarCard>()) {
+    while (true) {
+        value = CarCards.live(android.os.SystemClock.elapsedRealtime())
+        if (value.isEmpty()) CarCards.cards.first { it.isNotEmpty() } else delay(1000)
+    }
+}.value
+
+/** The least width a card reads well at: room for a few words, or just its picture. */
+private val CarCard.minWidth: Float get() = if (title.isEmpty() && text.isEmpty()) 44f else 140f
+
+/** Another app's card: its picture, a title and a line of text. */
+@Composable
+private fun NavCardPill(card: CarCard, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val driving by DrivingState.state.collectAsState()
+    val hasText = card.title.isNotEmpty() || card.text.isNotEmpty()
+    Surface(
+        modifier = modifier.widthIn(max = 260.dp).height(44.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+    ) {
+        Row(
+            Modifier.fillMaxHeight().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(start = if (card.picture != null) 5.dp else 12.dp, end = if (hasText) 12.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            card.picture?.let { picture ->
+                // A GIF holds its first frame while the car moves.
+                val still = picture.animated == null || driving.moving || driving.restricts(DrivingState.Restriction.VIDEO)
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))) {
+                    if (still) {
+                        Image(remember(picture) { picture.still.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        AndroidView(
+                            { android.widget.ImageView(it).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP } },
+                            Modifier.fillMaxSize(),
+                            onRelease = { (it.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop() },
+                        ) { view ->
+                            if (view.drawable !== picture.animated) {
+                                (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+                                view.setImageDrawable(picture.animated)
+                                picture.animated.start()
+                            }
+                        }
+                    }
+                }
+            }
+            if (hasText) {
+                Column(Modifier.weight(1f, fill = false)) {
+                    if (card.title.isNotEmpty()) {
+                        Text(card.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (card.text.isNotEmpty()) {
+                        Text(
+                            card.text,
+                            style = if (card.title.isEmpty()) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -441,8 +593,14 @@ internal fun rememberNow(): State<Long> = produceState(System.currentTimeMillis(
 /** How long the pill shows a new song's title before settling to just the controls. */
 private const val TITLE_SHOWN_MS = 3_000L
 
-/** Below this, the nav bar's middle only has room for the turn, not the player beside it. */
-private val TURN_AND_PLAYER_MIN_WIDTH = 520.dp
+/** The least width, in dp, each pill reads well at. Turn and player together need 520. */
+private const val TURN_MIN_WIDTH = 290f
+private const val TURN_MAX_WIDTH = 340f
+private const val PLAYER_MIN_WIDTH = 220f
+private const val MUSIC_BUTTON_WIDTH = 44f
+
+/** The call's place among the bar's pills. The driver can't rank it, so [BarItems] doesn't know it. */
+private const val CALL_KEY = "call"
 
 /** The next manoeuvre, as the running nav app last described it, or [fromPhone] a map guiding on the phone. */
 private class NextTurn(val icon: CarIcon?, val distance: String, val road: String, val fromPhone: Boolean = false)
@@ -479,12 +637,12 @@ private fun phoneTurn(turn: PhoneNavigation.Turn): NextTurn {
 
 /** The next turn in the nav bar: arrow, how far, onto what. Tapping goes back to the map. */
 @Composable
-private fun NavTurnPill(turn: NextTurn, onClick: () -> Unit) {
+private fun NavTurnPill(turn: NextTurn, maxWidth: Dp, onClick: () -> Unit) {
     // Same finish as every other button on the bar, in the accent colour; the text runs a step
     // bigger than anything else there, since it's the one thing worth a glance mid-drive.
     GsIconBox(
         onClick,
-        Modifier.widthIn(max = 340.dp).height(44.dp),
+        Modifier.widthIn(max = maxWidth).height(44.dp),
         colors = gsColors(GsTone.Primary),
     ) {
         Row(

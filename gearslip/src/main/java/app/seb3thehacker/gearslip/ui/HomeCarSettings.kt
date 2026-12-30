@@ -746,6 +746,8 @@ val appColors by CarSettings.appColors.collectAsState()
             SettingsDivider()
             Toggle(stringResource(R.string.car_nav_mic), navMic, CarSettings::setNavMic, note = stringResource(R.string.car_nav_mic_note))
             SettingsDivider()
+            BarItemRows()
+            SettingsDivider()
             if (navBarPosition == NavBarPosition.BOTTOM) {
                 Choice(stringResource(R.string.car_player_nav_bar), listOf(false to stringResource(R.string.car_skip_buttons), true to stringResource(R.string.car_song_title)), playerTitle, CarSettings::setPlayerTitle)
                 SettingsDivider()
