@@ -388,8 +388,9 @@ private fun rememberBarFavourites(): List<Favourites.Person> {
 private fun NavFavourite(person: Favourites.Person, photo: ImageBitmap?, navigator: CarNavigator) {
     val context = LocalContext.current
     val confirm by Favourites.confirm.collectAsState()
-    Box(
-        Modifier.size(FAVOURITE_WIDTH.dp).clip(CircleShape).clickable {
+    // The bar's own button, so the face reads as something to press: a rim of it shows around the photo.
+    GsIconBox(
+        onClick = {
             // Without the permission to call, Phone is where it's asked for.
             if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 callFavourite(context, person, confirm)
@@ -397,9 +398,11 @@ private fun NavFavourite(person: Favourites.Person, photo: ImageBitmap?, navigat
                 navigator.open("dialer")
             }
         },
-        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(FAVOURITE_WIDTH.dp),
+        colors = navColors(false),
+        shape = CircleShape,
     ) {
-        FavouriteFace(person, photo, 40.dp, MaterialTheme.typography.titleSmall)
+        FavouriteFace(person, photo, 34.dp, MaterialTheme.typography.titleSmall)
     }
 }
 
