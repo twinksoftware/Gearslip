@@ -9,6 +9,7 @@ import android.view.Surface
 import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.Projection
+import app.seb3thehacker.gearslip.ServiceDiscovery
 import app.seb3thehacker.gearslip.SessionStatus
 import app.seb3thehacker.gearslip.TouchPoint
 import app.seb3thehacker.gearslip.audio.CarAudio
@@ -235,6 +236,8 @@ object AppleCarLink {
         // Now, while Gearslip is most likely on screen: see MicKeepAlive.
         MicKeepAlive.hold(app)
         var current: CarPlaySession? = null
+        var screen = ""
+        var dpi = 0
         val listener =
             object : CarPlaySession.Listener {
                 override fun log(line: String) = log.i(line)
@@ -251,6 +254,21 @@ object AppleCarLink {
                             else -> Unit
                         }
                     }
+                    // Nor over the report, which may be about the next connection by now.
+                    if (session === current) {
+                        when (phase) {
+                            CarPlaySession.Phase.WIFI -> SessionReport.carPlayReached(SessionReport.Stage.WIFI)
+                            CarPlaySession.Phase.PAIRING -> SessionReport.carPlayReached(SessionReport.Stage.PAIRING)
+                            CarPlaySession.Phase.PROJECTING -> SessionReport.carPlayConnected(headUnitOf(current), screen, dpi)
+                            CarPlaySession.Phase.FAILED -> {
+                                headUnitOf(current)?.let { SessionReport.headUnitInfo = it }
+                                SessionReport.carPlayFailed(detail, "Wi-Fi")
+                            }
+                            // The car ended the drive. The session waits for the car to come back.
+                            CarPlaySession.Phase.ENDED -> SessionReport.print()
+                            CarPlaySession.Phase.BLUETOOTH -> Unit
+                        }
+                    }
                     when (phase) {
                         CarPlaySession.Phase.BLUETOOTH,
                         CarPlaySession.Phase.WIFI,
@@ -259,14 +277,10 @@ object AppleCarLink {
                         CarPlaySession.Phase.PROJECTING -> {
                             AppSettings.putString(app, KEY_KNOWN_CAR, device.address)
                             knownCarFlow.value = device.address
-                            SessionReport.carPlayConnected()
                             SessionStatus.projecting()
                             onProjecting?.invoke(device)
                         }
-                        CarPlaySession.Phase.FAILED -> {
-                            SessionReport.carPlayFailed(detail, "Wi-Fi")
-                            SessionStatus.failed("CarPlay connection failed", detail)
-                        }
+                        CarPlaySession.Phase.FAILED -> SessionStatus.failed("CarPlay connection failed", detail)
                         CarPlaySession.Phase.ENDED -> SessionStatus.disconnected()
                     }
                 }
@@ -277,12 +291,14 @@ object AppleCarLink {
                     height: Int,
                     frameRate: Int,
                 ) {
+                    screen = "${width}x$height"
+                    dpi = densityFor(width, height)
                     val target = projection
                     if (target == null) {
                         log.w("the car's screen is ready but nothing is there to draw it")
                         return
                     }
-                    target.onSurfaceReady(surface, width, height, densityFor(width, height), frameRate)
+                    target.onSurfaceReady(surface, width, height, dpi, frameRate)
                 }
 
                 override fun onOneFingerScreen(oneFinger: Boolean) {
@@ -369,6 +385,18 @@ object AppleCarLink {
     }
 
     /**
+     * What the car says its head unit is, or null if it hasn't. Never the car's Bluetooth name,
+     * which people change to their own.
+     */
+    private fun headUnitOf(session: CarPlaySession?): ServiceDiscovery.HeadUnitInfo? {
+        val make = session?.headUnitMake.orEmpty()
+        val model = session?.headUnitModel.orEmpty()
+        if (make.isEmpty() && model.isEmpty()) return null
+        val name = if (model.startsWith(make, ignoreCase = true)) model else "$make $model".trim()
+        return ServiceDiscovery.HeadUnitInfo(name, "", "", make, model)
+    }
+
+    /**
      * Keeps the car told of the song and of a running route, read twice a second as
      * [app.seb3thehacker.gearslip.media.CarMediaStatus] does for Android Auto. The session sends
      * only what changed.
@@ -408,6 +436,7 @@ object AppleCarLink {
         oneFingerScreen = false
         log.i("stopping: $why")
         current.stop()
+        SessionReport.print()
         appContext?.let(MicKeepAlive::release)
         appContext?.let(::listenForCar)
     }

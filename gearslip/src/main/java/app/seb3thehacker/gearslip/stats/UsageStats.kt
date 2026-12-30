@@ -147,6 +147,7 @@ object UsageStats {
     /**
      * A car session ended. [info] is null when the car hung up before it said who it is, for
      * instance after rejecting the certificate; the protocol version and [outcome] still say a lot.
+     * [protocol] is Android Auto's version, like "1.5", or "CarPlay".
      */
     fun recordSession(
         context: Context,

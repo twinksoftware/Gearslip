@@ -189,6 +189,10 @@ class CarPlaySession(
 
     val isProjecting: Boolean get() = video?.isRunning == true
 
+    /** The head unit's maker and model, as the car says; blank until it has. */
+    val headUnitMake: String get() = client?.receiverMake.orEmpty()
+    val headUnitModel: String get() = client?.receiverModel.orEmpty()
+
     private fun log(line: String) = listener.log(line)
 
     private fun phase(

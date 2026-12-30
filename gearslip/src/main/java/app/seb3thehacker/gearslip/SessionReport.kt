@@ -37,6 +37,9 @@ object SessionReport {
      */
     enum class Stage(val key: String) {
         USB("usb"),             // the link opened; the car may have said nothing
+        BLUETOOTH("bluetooth"), // CarPlay only, as are the next two: calling the car
+        WIFI("wifi"),           // the car sent its Wi-Fi details
+        PAIRING("pairing"),     // the phone is on the car's Wi-Fi and pairing
         VERSIONS("versions"),   // the car said which protocol it speaks
         TLS("tls"),             // the secure link is up
         ACCEPTED("accepted"),   // the car accepted the certificate
@@ -84,12 +87,16 @@ object SessionReport {
         appCode = info?.longVersionCode ?: 0
     }
 
+    /** This report is about a CarPlay connection, not an Android Auto one. */
+    @Volatile private var carPlay = false
+
     /** How this drive reached the car, and how its music did: "usb" or "wireless", "usb" or "bluetooth". */
     @Volatile var link = ""; private set
     @Volatile var audioMode = ""; private set
 
     fun begin(wireless: Boolean) {
         startedAt = System.currentTimeMillis()
+        carPlay = false
         link = if (wireless) "wireless" else "usb"
         audioMode = if (app.seb3thehacker.gearslip.car.CarSettings.pipeAudio.value) "usb" else "bluetooth"
         category = Category.NONE
@@ -103,20 +110,33 @@ object SessionReport {
     }
 
     /**
-     * Starts the report over for a CarPlay session. It only heads the exported log: the usage note
-     * describes Android Auto sessions, so [print] leaves this one alone.
+     * Starts the report over for a CarPlay connection. The usage note tells it from Android Auto
+     * by its protocol, which is "CarPlay" where Android Auto has a version number.
      */
     fun beginCarPlay() {
         begin(wireless = true)
-        link = "carplay"
+        carPlay = true
+        protocolVersion = CARPLAY_PROTOCOL
         audioMode = ""
-        printed = true
+        stage = Stage.BLUETOOTH
+    }
+
+    /**
+     * The CarPlay connection got as far as [next]. A CarPlay session outlives a drive and connects
+     * again when the car comes back, so a step after the last drive was reported starts a new report.
+     */
+    fun carPlayReached(next: Stage) {
+        if (printed) beginCarPlay()
+        reached(next)
     }
 
     /** The car's screen came up over CarPlay, so the tries that failed before it don't count. */
-    fun carPlayConnected() {
+    fun carPlayConnected(info: ServiceDiscovery.HeadUnitInfo?, screen: String, dpi: Int) {
+        carPlayReached(Stage.STREAMING)
         category = Category.NONE
         failure = ""; lastState = ""; failCode = ""; failedAfter = 0
+        headUnitInfo = info
+        carScreen = screen; carDpi = dpi
     }
 
     /** Records a CarPlay failure. Quoted names, like the car's Wi-Fi network, are left out. */
@@ -134,7 +154,7 @@ object SessionReport {
 
     /** Who the car said it is, for the opt-in usage note; null until service discovery. */
     @Volatile var headUnitInfo: ServiceDiscovery.HeadUnitInfo? = null
-        set(value) { field = value; if (value != null) reached(Stage.CHANNELS) }
+        set(value) { field = value; if (value != null && !carPlay) reached(Stage.CHANNELS) }
 
     /** The car screen's usable size once its margins are cropped, and its density; blank before video starts. */
     @Volatile var carScreen = ""; private set
@@ -216,14 +236,14 @@ object SessionReport {
             append(row("detail", failure))
             append(row("failed in state", lastState))
             append(row("duration", "${seconds}s"))
-            append(row("connection", link))
+            append(row("connection", if (carPlay) "carplay" else link))
             append("\n")
             append(row("gearslip", "$appVersion (code $appCode)"))
             append(row("phone", "${Build.MANUFACTURER} ${Build.MODEL}"))
             append(row("android", "${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT}, patch ${Build.VERSION.SECURITY_PATCH})"))
             append("\n")
             append(row("head unit", headUnit))
-            append(row("AA protocol", protocolVersion))
+            if (!carPlay) append(row("AA protocol", protocolVersion))
             append(row("profile", profile))
             append("\n")
             append(row("phone cert", certSource))
@@ -242,6 +262,8 @@ object SessionReport {
     fun print() {
         if (printed || startedAt == 0L) return
         printed = true
+        // The driver tapped Connect and no CarPlay car answered: nothing happened worth reporting.
+        if (carPlay && stage == Stage.BLUETOOTH && category == Category.NONE) return
         render().lines().forEach { GearslipLog.i(it) }
         appContext?.let { context ->
             // Video started means the car showed Gearslip: that's a working car, and unplugging or
@@ -256,6 +278,8 @@ object SessionReport {
             runCatching {
                 UsageStats.recordSession(context, headUnitInfo, protocolVersion, outcome, carScreen, carDpi, sessionNote(), link, audioMode)
             }
+            // The prompts and the update that follow a drive are still for Android Auto only.
+            if (carPlay) return@let
             if (outcome == "connected") runCatching {
                 app.seb3thehacker.gearslip.stats.WorkedPrompt.onDriveWorked(context, headUnitInfo, protocolVersion, carScreen, carDpi)
                 app.seb3thehacker.gearslip.ui.DonatePrompt.onDriveWorked(context)
@@ -264,6 +288,8 @@ object SessionReport {
         }
         GearslipLog.flush()
     }
+
+    private const val CARPLAY_PROTOCOL = "CarPlay"
 
     private fun authName(status: Int) = when (status) {
         0 -> "success"

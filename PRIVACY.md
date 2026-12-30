@@ -3,7 +3,7 @@
 Gearslip belongs to Twink Software LLC ("we"). This policy says what Gearslip sends off your
 phone, to whom, and why. Most of what Gearslip does stays on the phone.
 
-Last updated: December 29, 2026
+Last updated: December 30, 2026
 
 ## What stays on your phone
 
@@ -36,9 +36,10 @@ turn them on, in setup or in Settings. Turn them off, and they stop at once.
 - **What they carry.** The Gearslip version and which boxes you ticked, plus whatever those
   boxes cover: the Android version and whether the phone runs GrapheneOS, the phone model,
   whether a car connected that day, and each car's head unit, model, year, screen size, and
-  connection result, with whether that drive used the cable or wireless and whether music
-  went through Gearslip or over Bluetooth. If you tick it, how each drive went: how far the
-  connection got, how long it lasted, and how it ended. Settings shows the exact note.
+  connection result, with whether that drive used Android Auto or CarPlay, the cable or
+  wireless, and whether music went through Gearslip or over Bluetooth. If you tick it, how
+  each drive went: how far the connection got, how long it lasted, and how it ended.
+  Settings shows the exact note.
 - **What they leave out.** Your name, accounts, location, contacts, messages, and anything
   you type or play.
 - **How phones are counted.** A random number counts each phone once. We keep only a salted

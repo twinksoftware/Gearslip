@@ -2275,12 +2275,11 @@ class AirPlayClient(
      * 车机身份文本（音频档位记忆的键来源）：只用 /info 里稳定的 model + manufacturer，
      * 蓝牙名/固件串会随重连变化，不能进键。
      */
-    fun receiverIdentity(): String {
-        val info = negotiatedInfo ?: return "unknown"
-        val manufacturer = (info["manufacturer"] as? String).orEmpty().trim()
-        val model = (info["model"] as? String).orEmpty().trim()
-        return "$manufacturer $model".trim().ifBlank { "unknown" }
-    }
+    fun receiverIdentity(): String = "$receiverMake $receiverModel".trim().ifBlank { "unknown" }
+
+    /** Who made the head unit and its model, as the car says; blank until it has. */
+    val receiverMake: String get() = (negotiatedInfo?.get("manufacturer") as? String).orEmpty().trim()
+    val receiverModel: String get() = (negotiatedInfo?.get("model") as? String).orEmpty().trim()
 
     /**
      * SETUP #2：协商主屏视频流（type 110）。streamConnectionID 由客户端指定，
