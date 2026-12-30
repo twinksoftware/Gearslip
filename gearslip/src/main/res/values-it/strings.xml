@@ -47,7 +47,7 @@
     <string name="guide_recommended">Consigliato</string>
     <string name="guide_audio_bluetooth_body">Nessuna richiesta a ogni viaggio, e la voce dell’app di navigazione arriva all’auto.</string>
     <string name="guide_audio_usb">Tramite Gearslip</string>
-    <string name="guide_audio_usb_body">Suono più pulito, senza ritardo. A ogni viaggio Android ti chiede di condividere lo schermo, il che permette a Gearslip di inviare il suono.</string>
+    <string name="guide_audio_usb_body">Suono più pulito, senza ritardo. ma le indicazioni vocali della tua app di navigazione vengono riprodotte sul telefono, non nell\'auto. A ogni viaggio Android ti chiede di condividere lo schermo, il che permette a Gearslip di inviare il suono.</string>
     <string name="guide_optional">FACOLTATIVO</string>
     <string name="guide_already_allowed">Già consentito.</string>
     <string name="guide_scroll_more">Scorri per altro  ↓</string>
@@ -75,7 +75,7 @@
     <string name="worked_title">Gearslip ha funzionato con la tua %1$s</string>
     <string name="worked_title_unknown">Gearslip ha funzionato con la tua auto</string>
     <string name="worked_body">Vuoi condividerlo, così il prossimo automobilista sa che funziona? Niente nome, account o posizione.</string>
-    <string name="worked_not_now">Non ora</string>
+    <string name="worked_not_now">Non al momento</string>
     <string name="worked_share">Condividi</string>
     <!-- Recommended apps -->
     <string name="recommended_intro">Queste app gratuite funzionano sullo schermo dell’auto di Gearslip. Ogni pulsante apre la pagina dell’app su GitHub.</string>
@@ -87,7 +87,7 @@
     <string name="recommended_podcasts">Podcast</string>
     <string name="recommended_other">Altre app interessanti</string>
     <string name="recommended_about_organic">Mappe e percorsi offline.</string>
-    <string name="recommended_about_vela">Navigazione passo passo senza Google.</string>
+    <string name="recommended_about_vela">Navigazione passo dopo passo con informazioni sul traffico in tempo reale gratuite.</string>
     <string name="recommended_about_ytm">Un lettore per YouTube Music.</string>
     <string name="recommended_about_antennapod">Podcast, capitoli compresi.</string>
     <string name="recommended_about_rfsentinel">Individua tracker e telecamere nei dintorni.</string>
@@ -119,7 +119,7 @@
     <string name="cert_download">Scarica da aasdk</string>
     <string name="cert_downloaded">Certificato scaricato.</string>
     <string name="cert_download_failed">Download non riuscito: %1$s</string>
-    <string name="cert_download_sub">Il certificato che il progetto open source aasdk pubblica su GitHub. La maggior parte delle auto lo accetta, ma alcune dal 2020 circa in poi lo rifiutano</string>
+    <string name="cert_download_sub">Il certificato che il progetto open source aasdk pubblica su GitHub. Ma alcune auto dal 2020 circa in poi lo rifiutano</string>
     <string name="cert_import">Importa un mio file</string>
     <string name="cert_import_sub">Un file .p12 con la sua chiave privata. Usa il tuo quando l’auto rifiuta il certificato aasdk</string>
     <string name="cert_remove_imported">Rimuovi il certificato importato</string>
@@ -927,4 +927,11 @@
     <string name="choice_video_standard">Standard (fino a 1080p)</string>
     <string name="choice_video_high">Alta (massima, 60 fps)</string>
     <string name="car_touch_scale">Touch</string>
+    <string name="usb_audio_grants_title">Elimina definitivamente la richiesta</string>
+    <string name="usb_audio_grants_body">Esegui questi due comandi una volta, da un computer con il debug USB attivo.</string>
+    <string name="usb_audio_grant_prompt">1. Android smetterà di chiederti di condividere lo schermo</string>
+    <string name="usb_audio_grant_readable">2. Le notifiche rimangono visibili anche quando viene riprodotta la musica</string>
+    <string name="usb_audio_grant_done">%1$s: fatto</string>
+    <string name="usb_audio_grants_done">Entrambi i comandi sono stati eseguiti: Android non te lo chiederà ulteriormente e le notifiche rimangono leggibili.</string>
+    <string name="usb_audio_grants_shizuku">Con Shizuku in esecuzione, un solo tocco svolge entrambe le funzioni.</string>
 </resources>
