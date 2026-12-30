@@ -162,12 +162,36 @@ convention, which reports the previous position minus the current one.
 
 ### Car hardware
 
-A phone knows nothing about a car's sensors, so Gearslip answers every car-hardware request with
-"unsupported". It answers rather than ignores: an app whose sensor manager waits for a reply
-hangs when the host stays silent. Design for a host that reports no vehicle data at all.
+Gearslip passes on what the car sends through `CarInfo` and `CarSensors`:
+
+| Request | What you get |
+| --- | --- |
+| Model | The name and year the car gives. It names no maker. |
+| Speed | The car's speed |
+| Mileage | The odometer |
+| Energy level | Fuel percentage, range, and the low-fuel warning |
+| Compass | The heading only |
+| Car location | The car's own GPS, if your app holds `ACCESS_FINE_LOCATION` |
+
+You can ask once or subscribe. Cars differ in what they send, and many send little. Gearslip
+answers "unsupported" to a request for anything else, and to a single request for a reading the
+car hasn't sent. A subscription to such a reading stays silent until the car sends one, so never
+make a screen wait for it.
+
+Gearslip doesn't give apps the car's microphone yet.
 
 Gearslip accepts the suggestions an app pushes and discards them, because no screen shows them
 yet. Your app will not fail for offering them.
+
+### While the car moves
+
+Gearslip locks some of what your app shows until the car stops:
+
+- the car keyboard, so the driver can't type a search on the car screen;
+- the body of a `LongMessageTemplate` or a `SignInTemplate`, though its actions still work; and
+- any action you wrap in `ParkedOnlyOnClickListener`.
+
+Design each screen to work without them.
 
 ### Day and night
 
@@ -459,12 +483,13 @@ characters, a subtitle past 120, and a message past 500, and it ignores an answe
 }
 ```
 
-`darkOutside` reports whether Gearslip believes it is dark, from the light sensor or the clock.
-`moving` reports whether the phone's GPS shows the car moving. Both change during a session, so
-read them each time you build a screen rather than caching them.
+`darkOutside` reports whether it is dark out, from the car's night sensor or, when it has none,
+the sun's height. The driver can also fix it to day or night. `moving` reports whether the car is
+moving, from the car's own speed or, when it sends none, the phone's GPS. Both change during a
+session, so read them each time you build a screen rather than caching them.
 
-Treat `moving` as a comfort signal, not a safety guarantee. It reads false whenever the fix is
-stale or missing, which includes tunnels and car parks.
+Treat `moving` as a comfort signal, not a safety guarantee. It reads false when neither source
+has a fresh reading, as can happen in a tunnel or a car park.
 
 ### Controlling media
 
@@ -486,6 +511,9 @@ A phone keyboard cannot appear on the car's virtual display, so Gearslip draws i
 `requestTextInput` with a field id, a prompt and any existing text. Gearslip opens the keyboard
 and calls `onTextInput` as the driver types, so treat each call as the current contents rather
 than a final answer.
+
+The car keyboard locks while the car moves, so give the driver a way to use your app without
+typing.
 
 ### What version 1 leaves out
 
