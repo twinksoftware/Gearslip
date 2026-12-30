@@ -1,6 +1,7 @@
 # Building apps for Gearslip
 
-Gearslip renders four kinds of app on a car screen. This page specifies all four.
+Gearslip renders four kinds of app on a car screen. This page specifies all four, along with
+[cards](#cards) in the nav bar, [assistants](#gearslip-assistants), and commands.
 
 | Kind | What it is | Status |
 | --- | --- | --- |
@@ -17,6 +18,7 @@ Gearslip renders four kinds of app on a car screen. This page specifies all four
 | Play audio | A [media app](#media-apps) | Your player's `MediaSession` |
 | Send and receive messages | A [messaging app](#messaging-apps) | Your app's notifications |
 | Put a simple screen in the car, for Gearslip only | A [Gearslip app](#gearslip-apps) | Our [app template](https://github.com/twinksoftware/gearslip-app-template) |
+| Show a picture or a line of text in the nav bar | A [card](#cards) | The [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)'s sample |
 | Answer what the driver says | A [Gearslip assistant](#gearslip-assistants) | The [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)'s sample |
 
 When in doubt, write a templated app. The Car App Library does more, and your app runs on Android
@@ -672,6 +674,137 @@ The answer holds either `say` or `run`:
 
 ---
 
+## Cards
+
+A card is a small item in the car's nav bar, beside the next turn and the music: a title, a line
+of text, and a picture or GIF. Gearslip makes none of its own. It draws what your app or your
+automation sends. Your app needs no screen and no service. Gearslip doesn't have cards in a
+release yet.
+
+The driver must first turn on **Cards from other apps** in Gearslip's Nav bar settings. An app
+joins the list there when it sends its first card, and the driver can rank it or turn it off.
+
+### The fields
+
+| Extra | What it holds |
+| --- | --- |
+| `id` | Names the card, in 64 characters at most. Sending the same id replaces the card. Without one, the id is `card`. |
+| `title` | 40 characters at most. |
+| `text` | 80 characters at most. |
+| `seconds` | How long the card stays. A day is the most, and the default. |
+| `picture` | Apps only. A `content://` address, as a string, from your app's own provider. |
+
+A card needs a title, a text, or a picture. Gearslip cuts longer strings and turns line breaks
+into spaces.
+
+### From an app
+
+With the [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk), from version 1.1.0:
+
+```kotlin
+GearslipCards.show(context, "laundry", "Laundry", "Done in 5 minutes", seconds = 600)
+GearslipCards.remove(context, "laundry")
+```
+
+Without it, call Gearslip's provider:
+
+```kotlin
+val extras = Bundle().apply {
+    putString("id", "laundry")
+    putString("title", "Laundry")
+    putString("text", "Done in 5 minutes")
+}
+val answer = contentResolver.call(
+    Uri.parse("content://app.seb3thehacker.gearslip.cards"), "show", null, extras,
+)?.getString("result")
+```
+
+To take the card away, call `remove` with its `id`. Android needs this in your manifest before
+your app can see Gearslip. The SDK adds it for you.
+
+```xml
+<queries>
+    <package android:name="app.seb3thehacker.gearslip" />
+</queries>
+```
+
+A debug build of Gearslip uses the package `app.seb3thehacker.gearslip.dev`, so its provider is
+`app.seb3thehacker.gearslip.dev.cards`.
+
+The answer is one of these:
+
+| Result | Meaning |
+| --- | --- |
+| `shown` | Gearslip has the card. |
+| `shown_without_picture` | Gearslip has the card but couldn't read the picture. |
+| `removed` | The card is gone. |
+| `off` | The driver has cards, or your app's cards, turned off. |
+| `empty` | There was nothing to show. |
+
+If Gearslip isn't installed, or is too old for cards, the call throws. The SDK returns
+`CardResult.UNAVAILABLE` instead.
+
+### Pictures
+
+Put the file behind a provider of your own, such as a `FileProvider`, and let Gearslip read it
+before you send the card. The SDK does the second step for you.
+
+```kotlin
+grantUriPermission("app.seb3thehacker.gearslip", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+extras.putString("picture", uri.toString())
+```
+
+A picture can be up to 2 MB and 2048 pixels on a side. Gearslip scales it down to fit the bar.
+
+### Behaviour
+
+- **While the car moves, a GIF shows its first frame.** Text still updates.
+- A tap on the card opens your app's car screen, if it has one, and otherwise does nothing.
+- Each app can have three cards. A fourth pushes out the oldest.
+- The bar redraws once a second at most, so don't send updates faster than that.
+- When the bar runs short of room, the lowest card in the driver's order gives way first. A call
+  always comes first.
+- Gearslip keeps cards in memory only. When a car connects, it broadcasts
+  `app.seb3thehacker.gearslip.action.CARDS_WANTED` to each app whose cards are on. Answer with a
+  fresh card:
+
+```xml
+<receiver android:name=".CardsWanted" android:exported="true">
+    <intent-filter>
+        <action android:name="app.seb3thehacker.gearslip.action.CARDS_WANTED" />
+    </intent-filter>
+</receiver>
+```
+
+### From Tasker
+
+Automation apps send a broadcast instead. A broadcast doesn't say who sent it, so all of them
+share one switch, **Tasker and other automation apps**, which starts off. These cards hold text
+only.
+
+In Tasker, add a **Send Intent** action:
+
+| Field | Value |
+| --- | --- |
+| Action | `app.seb3thehacker.gearslip.action.SHOW_CARD` |
+| Extra | `id:laundry` |
+| Extra | `title:Laundry` |
+| Extra | `text:Done in 5 minutes` |
+| Package | `app.seb3thehacker.gearslip` |
+| Target | Broadcast Receiver |
+
+Fill in **Package**, or Android won't deliver the broadcast. To remove the card, send
+`app.seb3thehacker.gearslip.action.REMOVE_CARD` with the same `id`.
+
+The same from a shell:
+
+```
+am broadcast -p app.seb3thehacker.gearslip -a app.seb3thehacker.gearslip.action.SHOW_CARD \
+  -e id laundry -e title Laundry -e text "Done in 5 minutes" -e seconds 600
+```
+
+---
+
 ## Sending commands to Gearslip
 
 Any app can hand Gearslip's assistant a command. Gearslip runs it as if the driver had said it
@@ -683,7 +816,7 @@ way, so no app can dial out through it.
 Send a broadcast, which suits automation apps:
 
 ```
-am broadcast -a app.seb3thehacker.gearslip.action.COMMAND -e text "play jazz"
+am broadcast -p app.seb3thehacker.gearslip -a app.seb3thehacker.gearslip.action.COMMAND -e text "play jazz"
 ```
 
 Or open a link, which suits assistants:
