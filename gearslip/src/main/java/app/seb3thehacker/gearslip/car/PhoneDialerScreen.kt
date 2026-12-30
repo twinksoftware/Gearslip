@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.car
 
 import app.seb3thehacker.gearslip.host.CarStart
 import app.seb3thehacker.gearslip.call.Favourites
+import app.seb3thehacker.gearslip.call.SignalCalls
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.ImageBitmap
@@ -417,6 +418,7 @@ private fun RecentsList(context: Context) {
         loaded = true
     }
     var pendingCall by remember { mutableStateOf<Contact?>(null) }
+    val signal = rememberSignalCalls(context)
     val list = recents
 
     when {
@@ -441,7 +443,9 @@ private fun RecentsList(context: Context) {
                 val now = System.currentTimeMillis()
                 val ago = android.text.format.DateUtils.getRelativeTimeSpanString(call.at, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
                 val detail = if (call.missed) stringResource(R.string.dialer_missed, ago) else ago
-                ContactRow(call.contact, detail = detail, alert = call.missed) { pendingCall = call.contact }
+                ContactRow(call.contact, detail = detail, alert = call.missed, onSignal = signal.action(context, call.contact)) {
+                    pendingCall = call.contact
+                }
             }
         }
     }
@@ -463,6 +467,7 @@ private fun ContactsList(context: Context) {
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var pendingCall by remember { mutableStateOf<Contact?>(null) }
+    val signal = rememberSignalCalls(context)
 
     val filtered = remember(contacts, query) {
         if (query.isBlank()) contacts
@@ -490,7 +495,7 @@ private fun ContactsList(context: Context) {
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filtered) { contact ->
-                        ContactRow(contact) { pendingCall = contact }
+                        ContactRow(contact, onSignal = signal.action(context, contact)) { pendingCall = contact }
                     }
                 }
             }
@@ -513,6 +518,17 @@ private fun ContactsList(context: Context) {
         )
     }
 }
+
+@Composable
+private fun rememberSignalCalls(context: Context): Map<String, Long> {
+    val calls by produceState(emptyMap<String, Long>(), context) {
+        value = withContext(Dispatchers.IO) { SignalCalls.load(context) }
+    }
+    return calls
+}
+
+private fun Map<String, Long>.action(context: Context, contact: Contact): (() -> Unit)? =
+    get(SignalCalls.key(contact.number))?.let { id -> { SignalCalls.call(context, id) } }
 
 /** A hosted app asked to call a number: nothing is dialled until the driver says so. */
 @Composable
@@ -622,7 +638,13 @@ private fun ContactSearchField(query: String, active: Boolean, onToggle: () -> U
 }
 
 @Composable
-private fun ContactRow(contact: Contact, detail: String = contact.number, alert: Boolean = false, onClick: () -> Unit) {
+private fun ContactRow(
+    contact: Contact,
+    detail: String = contact.number,
+    alert: Boolean = false,
+    onSignal: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
@@ -653,6 +675,8 @@ private fun ContactRow(contact: Contact, detail: String = contact.number, alert:
                     color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // One tap calls over Signal; the rest of the row is the ordinary phone call.
+            if (onSignal != null) GsButton(onClick = onSignal, tone = GsTone.Tonal) { Text("Signal") }
             Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.dialer_call), tint = MaterialTheme.colorScheme.primary)
         }
     }
