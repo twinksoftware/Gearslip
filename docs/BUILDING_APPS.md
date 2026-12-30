@@ -681,6 +681,10 @@ of text, and a picture or GIF. Gearslip makes none of its own. It draws what you
 automation sends. Your app needs no screen and no service. Gearslip doesn't have cards in a
 release yet.
 
+![A mockup of the car screen with two cards in the nav bar, between the app icons and the clock](screenshots/cards.png)
+
+![Mockups of a card with a title and text, with a picture or GIF, and with a picture alone](screenshots/card-shapes.png)
+
 The driver must first turn on **Cards from other apps** in Gearslip's Nav bar settings. An app
 joins the list there when it sends its first card, and the driver can rank it or turn it off.
 
