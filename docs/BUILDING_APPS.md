@@ -260,6 +260,39 @@ change, with `UI_MODE_NIGHT_YES` or `UI_MODE_NIGHT_NO`. Take your map style from
 configuration the host reports. The configuration also carries the car's density, screen size and
 orientation, and always sets `UI_MODE_TYPE_CAR`.
 
+### Spoken directions
+
+Android lets no ordinary app record another app's navigation audio, so on its own Gearslip can't
+pass your voice prompts to the car. Unless Shizuku records them, Gearslip speaks the turns itself
+from your trip, with the phone's text-to-speech. To have your own voice play on the car's
+directions channel instead, hand it to Gearslip.
+
+The interface, `IMapVoice`, is in the [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk#speak-your-own-directions)
+from version 1.2.0. The SDK needs Android 9. If your app runs on older versions, copy
+[IMapVoice.aidl](https://github.com/twinksoftware/gearslip-sdk/blob/main/sdk/src/main/aidl/app/seb3thehacker/gearslip/api/IMapVoice.aidl)
+into `src/main/aidl/app/seb3thehacker/gearslip/api/` unchanged, and declare the action below under
+`<queries>`.
+
+Bind the service that answers `app.seb3thehacker.gearslip.action.MAP_VOICE` in the host's
+package. Your `CarContext` names the host in `getHostInfo()`. `version()` tells you which version of
+the interface Gearslip speaks.
+
+Before each prompt, call `claim()`. It answers the directions channel's sample rate and channel
+count, or an empty array when the car can't take your voice now; play the prompt yourself then.
+An answer that isn't empty silences Gearslip's own spoken turns while your app is the one shown
+in the car.
+
+Then create a pipe, pass its read end to `speak()`, and write the prompt to the write end as
+16-bit little-endian PCM in that format, at the pace it plays, about 100 ms ahead. Close it
+when the prompt ends. To cut a prompt off, start the next one: a newer prompt replaces one still
+playing. Gearslip opens the directions stream when sound arrives and closes it once the car has
+played the last of it, so the car ducks the music only while you speak. A pipe left open with
+nothing written for two seconds ends its prompt.
+
+Only the app Gearslip shows in the car may call the service. `speak()` answers false when
+Gearslip refuses the prompt, for the same reasons `claim()` answers empty. Play it on the phone
+then.
+
 ---
 
 ## Media apps
