@@ -90,12 +90,12 @@ fun CarSettingsScreen() {
     val context = LocalContext.current
 
     // A rail of the groups down the left, and the chosen group's settings beside it: five short
-    // lists instead of one long scroll. The groups and their order match Settings on the phone.
+    // lists instead of one long scroll.
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(chosen) { listState.scrollToItem(0) }
     Row(Modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp)) {
-    SettingsRail(listOf(stringResource(R.string.car_group_screen), stringResource(R.string.car_group_nav_bar), stringResource(R.string.car_group_sound), stringResource(R.string.car_group_warnings), stringResource(R.string.car_group_more)), chosen) { chosen = it }
+    SettingsRail(listOf(stringResource(R.string.car_group_screen), stringResource(R.string.car_group_nav_bar), stringResource(R.string.carset_sound_player), stringResource(R.string.notif_title), stringResource(R.string.car_group_more)), chosen) { chosen = it }
         LazyColumn(
             Modifier.weight(1f).fillMaxHeight(),
             state = listState,
@@ -107,20 +107,6 @@ fun CarSettingsScreen() {
             when (chosen) {
                 0 -> {
                     item { Group(stringResource(R.string.car_group_screen)) }
-                    item {
-                        ChoiceRow(
-                            stringResource(R.string.car_open_on_connect),
-                            listOf(CarSettings.HOME to stringResource(R.string.choice_open_home)) + CarApps.shown(launcher, LauncherMode.canCall(context)).map { it.id to stringResource(it.labelRes) },
-                            open,
-                        ) { CarSettings.setOpenOnConnect(it) }
-                    }
-                    item {
-                        ChoiceRow(
-                            stringResource(R.string.car_size),
-                            listOf(0.65f to stringResource(R.string.choice_size_xsmall), 0.8f to stringResource(R.string.choice_size_small), 1f to stringResource(R.string.choice_size_normal), 1.25f to stringResource(R.string.choice_size_large), 1.5f to stringResource(R.string.choice_size_xlarge)),
-                            scale,
-                        ) { CarSettings.setScale(it) }
-                    }
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_app_theme),
@@ -148,7 +134,17 @@ fun CarSettingsScreen() {
                         ) { CarSettings.setUiTheme(it) }
                     }
                     item {
+                        SwitchRow(stringResource(R.string.car_app_colors), stringResource(R.string.car_app_colors_note), appColors) { CarSettings.setAppColors(it) }
+                    }
+                    item {
                         SwitchRow(stringResource(R.string.car_see_through), stringResource(R.string.car_see_through_note), seeThrough) { CarSettings.setSeeThrough(it) }
+                    }
+                    item {
+                        ChoiceRow(
+                            stringResource(R.string.car_size),
+                            listOf(0.65f to stringResource(R.string.choice_size_xsmall), 0.8f to stringResource(R.string.choice_size_small), 1f to stringResource(R.string.choice_size_normal), 1.25f to stringResource(R.string.choice_size_large), 1.5f to stringResource(R.string.choice_size_xlarge)),
+                            scale,
+                        ) { CarSettings.setScale(it) }
                     }
                     item {
                         ChoiceRow(
@@ -217,10 +213,26 @@ fun CarSettingsScreen() {
                         ) { CarSettings.setNavBarSize(it) }
                     }
                     item {
-                        SwitchRow(stringResource(R.string.car_app_colors), stringResource(R.string.car_app_colors_note), appColors) { CarSettings.setAppColors(it) }
-                    }
-                    item {
                         SwitchRow(stringResource(R.string.car_nav_mic), stringResource(R.string.car_nav_mic_note), navMic) { CarSettings.setNavMic(it) }
+                    }
+                }
+                2 -> {
+                    item { Group(stringResource(R.string.carset_sound_player)) }
+                    item {
+                        ChoiceRow(
+                            stringResource(R.string.car_audio),
+                            listOf(
+                                CarSettings.AudioRoute.BLUETOOTH to stringResource(R.string.guide_audio_bluetooth),
+                                CarSettings.AudioRoute.GEARSLIP to stringResource(R.string.guide_audio_usb),
+                                CarSettings.AudioRoute.SHIZUKU to stringResource(R.string.audio_shizuku),
+                            ),
+                            CarSettings.audioRoute(pipeAudio, shizukuAudio),
+                        ) { CarSettings.setAudioRoute(it) }
+                    }
+                    item { Note(stringResource(R.string.carset_audio_note)) }
+                    item { SubGroup(stringResource(R.string.carset_player)) }
+                    item {
+                        SwitchRow(stringResource(R.string.car_autoplay), stringResource(R.string.car_autoplay_note), autoplay) { CarSettings.setAutoplay(it) }
                     }
                     // A side bar holds no player, and the player takes the bar's side.
                     if (navBarPosition == NavBarPosition.BOTTOM) {
@@ -240,24 +252,7 @@ fun CarSettingsScreen() {
                         }
                         item { Note(stringResource(R.string.car_player_beside_map_note)) }
                     }
-                    item {
-                        SwitchRow(stringResource(R.string.car_autoplay), stringResource(R.string.car_autoplay_note), autoplay) { CarSettings.setAutoplay(it) }
-                    }
-                }
-                2 -> {
-                    item { Group(stringResource(R.string.car_group_sound)) }
-                    item {
-                        ChoiceRow(
-                            stringResource(R.string.car_audio),
-                            listOf(
-                                CarSettings.AudioRoute.BLUETOOTH to stringResource(R.string.guide_audio_bluetooth),
-                                CarSettings.AudioRoute.GEARSLIP to stringResource(R.string.guide_audio_usb),
-                                CarSettings.AudioRoute.SHIZUKU to stringResource(R.string.audio_shizuku),
-                            ),
-                            CarSettings.audioRoute(pipeAudio, shizukuAudio),
-                        ) { CarSettings.setAudioRoute(it) }
-                    }
-                    item { Note(stringResource(R.string.carset_audio_note)) }
+                    item { SubGroup(stringResource(R.string.carset_directions)) }
                     item {
                         SwitchRow(stringResource(R.string.car_spoken_directions), stringResource(R.string.carset_directions_note), speakDirections) { CarSettings.setSpeakDirections(it) }
                     }
@@ -273,14 +268,7 @@ fun CarSettingsScreen() {
                     }
                 }
                 3 -> {
-                    item { Group(stringResource(R.string.car_group_warnings)) }
-                    if (!pipeAudio) item {
-                        SwitchRow(stringResource(R.string.car_warn_bluetooth), null, bluetoothWarning) { CarSettings.setBluetoothWarning(it) }
-                    }
-                    item {
-                        SwitchRow(stringResource(R.string.car_warn_location), null, locationWarning) { CarSettings.setLocationWarning(it) }
-                    }
-                    item { SubGroup(stringResource(R.string.notif_title)) }
+                    item { Group(stringResource(R.string.notif_title)) }
                     item {
                         SwitchRow(stringResource(R.string.notif_dnd), stringResource(R.string.notif_dnd_note), doNotDisturb) { CarSettings.setDoNotDisturb(it) }
                     }
@@ -290,11 +278,25 @@ fun CarSettingsScreen() {
                     item {
                         SwitchRow(stringResource(R.string.car_auto_send), stringResource(R.string.car_auto_send_note), autoSendReplies) { CarSettings.setAutoSendReplies(it) }
                     }
+                    item { SubGroup(stringResource(R.string.car_group_warnings)) }
+                    if (!pipeAudio) item {
+                        SwitchRow(stringResource(R.string.car_warn_bluetooth), null, bluetoothWarning) { CarSettings.setBluetoothWarning(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_warn_location), null, locationWarning) { CarSettings.setLocationWarning(it) }
+                    }
                 }
                 else -> {
                     // Set-up settings (speech, the browser's start page, experimental features)
                     // stay on the phone: they're set once, parked, not glanced at while driving.
                     item { Group(stringResource(R.string.car_group_more)) }
+                    item {
+                        ChoiceRow(
+                            stringResource(R.string.car_open_on_connect),
+                            listOf(CarSettings.HOME to stringResource(R.string.choice_open_home)) + CarApps.shown(launcher, LauncherMode.canCall(context)).map { it.id to stringResource(it.labelRes) },
+                            open,
+                        ) { CarSettings.setOpenOnConnect(it) }
+                    }
                     item {
                         SwitchRow(stringResource(R.string.car_cluster_video), stringResource(R.string.car_cluster_video_note), clusterVideo) { CarSettings.setClusterVideoEnabled(it) }
                     }

@@ -1260,6 +1260,9 @@
     <string name="car_see_through_note">The map shows faintly through cards, and map buttons fade when left alone.</string>
     <string name="car_app_colors">App colors</string>
     <string name="car_app_colors_note">Nav bar buttons, the Apps page and app screens take the color of each app\'s icon.</string>
+    <string name="carset_sound_player">Sound and player</string>
+    <string name="carset_player">Player</string>
+    <string name="carset_directions">Directions</string>
     <string name="car_nav_mic">Mic button</string>
     <string name="car_nav_mic_note">The assistant\'s button in the nav bar. The car\'s own voice button works either way.</string>
     <string name="car_apps_add">Add an app</string>
