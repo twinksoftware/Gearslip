@@ -269,6 +269,10 @@ fun CarUi() {
                 val screen = navigator.current
                 // A passenger's unlock lasts only as long as the screen it was made on.
                 LaunchedEffect(screen) { DrivingLock.screenChanged(screen) }
+                DisposableEffect(screen) {
+                    CarServices.screen = screen
+                    onDispose { CarServices.screen = null }
+                }
                 val safetyWarningSeen by CarSettings.hasSeenSafetyWarning.collectAsState()
                 val keyboardVisible by CarKeyboardVisibility.state
                 // The bar always lies over the map and every other screen rather than taking a row

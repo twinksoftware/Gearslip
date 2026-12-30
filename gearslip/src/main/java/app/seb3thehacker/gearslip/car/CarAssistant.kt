@@ -14,6 +14,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
 import app.seb3thehacker.gearslip.call.CallUiState
 import app.seb3thehacker.gearslip.call.CarCalls
+import app.seb3thehacker.gearslip.speech.AppMic
 import app.seb3thehacker.gearslip.speech.SpeechEngine
 import app.seb3thehacker.gearslip.speech.VoiceFocus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -261,6 +262,7 @@ object CarAssistant {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = r
+        AppMic.voiceStarts(this, wait = false)
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = onListening()
             override fun onBeginningOfSpeech() {}
@@ -304,6 +306,7 @@ object CarAssistant {
         SpeechEngine.cancel()
         recognizer?.let { runCatching { it.cancel() }; it.destroy() }
         recognizer = null
+        AppMic.voiceEnds(this)
     }
 
     private fun errorMessage(code: Int): String = when (code) {

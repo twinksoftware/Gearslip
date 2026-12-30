@@ -1,19 +1,14 @@
 package app.seb3thehacker.gearslip.speech
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import app.seb3thehacker.gearslip.GearslipLog
-import app.seb3thehacker.gearslip.audio.CarMic
 import app.seb3thehacker.gearslip.car.CarSettings
 import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
@@ -50,8 +45,8 @@ object SpeechEngine {
     /** Said when the chosen model hasn't been downloaded yet. */
     const val NOT_DOWNLOADED = "Download a voice model in Gearslip's settings on the phone first."
 
-    private const val RATE = 16_000
-    private const val CHUNK = 1_600 // 100 ms
+    private const val RATE = Microphones.RATE
+    private const val CHUNK = Microphones.CHUNK
     private const val MAX_S = 15f
     /** Quiet before the first word that counts as "nobody spoke". */
     private const val NO_SPEECH_S = 6f
@@ -63,9 +58,6 @@ object SpeechEngine {
     private const val LONG_MAX_S = 30f
     private const val CUE_VOLUME = 80
     private const val IDLE_UNLOAD_MS = 5 * 60_000L
-    /** How long the car gets to start sending once asked, before the phone's microphone takes over. */
-    private const val CAR_FIRST_AUDIO_MS = 1_500L
-    private const val CAR_GAP_MS = 1_000L
     private const val CUE_MS = 150
     /** The car plays what the phone sends a moment late; waiting this out keeps the beep off the recording. */
     private const val CUE_TAIL_MS = 250L
@@ -164,6 +156,7 @@ object SpeechEngine {
             worker.execute {
                 if (id != run) return@execute
                 VoiceFocus.acquire(app)
+                AppMic.voiceStarts(this, wait = true)
                 try {
                     if (cue) cue()
                     if (id != run) return@execute
@@ -179,6 +172,7 @@ object SpeechEngine {
                     GearslipLog.e("speech: listening failed", t)
                     post { onError("The microphone isn't available right now.") }
                 } finally {
+                    AppMic.voiceEnds(this)
                     VoiceFocus.release()
                 }
             }
@@ -192,6 +186,7 @@ object SpeechEngine {
             if (!SpeechModels.isReady(app, SpeechModels.selected.value)) return@execute post { onError(NOT_DOWNLOADED) }
             val r = ensureLoaded(app) ?: return@execute post { onError(NOT_LOADED) }
             VoiceFocus.acquire(app)
+            AppMic.voiceStarts(this, wait = true)
             val text = try {
                 if (cue) cue()
                 if (id != run) return@execute
@@ -201,6 +196,7 @@ object SpeechEngine {
                 GearslipLog.e("speech: listening failed", t)
                 return@execute post { onError("The microphone isn't available right now.") }
             } finally {
+                AppMic.voiceEnds(this)
                 VoiceFocus.release()
             }
             main.removeCallbacks(idleUnload)
@@ -227,7 +223,7 @@ object SpeechEngine {
         onPartial: (String) -> Unit,
         onStopped: () -> Unit,
     ): String {
-        val mic = carMic() ?: phoneMic()
+        val mic = Microphones.open { id == run } ?: return ""
         val s = r.createStream()
         val frame = ShortArray(CHUNK)
         val samples = FloatArray(CHUNK)
@@ -326,7 +322,7 @@ object SpeechEngine {
         val pauseMs = if (long) LONG_PAUSE_MS else (END_SILENCE_S * 1000).toLong()
         val noSpeechMs = if (long) LONG_NO_SPEECH_MS else (NO_SPEECH_S * 1000).toLong()
         val maxMs = ((if (long) LONG_MAX_S else MAX_S) * 1000).toLong()
-        val mic = carMic() ?: phoneMic()
+        val mic = Microphones.open { id == run } ?: return null
         val frame = ShortArray(CHUNK)
         val pcm = java.io.ByteArrayOutputStream()
         var floor = -1.0
@@ -471,69 +467,6 @@ object SpeechEngine {
             Thread.sleep(CUE_MS + CUE_TAIL_MS)
         } finally {
             tone.release()
-        }
-    }
-
-    // --- microphones -----------------------------------------------------------------------
-
-    /** Where a phrase is heard from: [read] fills [frame] and returns how many samples it got, -1 at the end. */
-    private interface Mic {
-        fun read(frame: ShortArray): Int
-        fun close()
-    }
-
-    @SuppressLint("MissingPermission") // checked in listen()
-    private fun phoneMic(): Mic {
-        val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
-            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(min, CHUNK * 4),
-        )
-        check(recorder.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord didn't initialize" }
-        recorder.startRecording()
-        GearslipLog.i("speech: listening through the phone's microphone")
-        return object : Mic {
-            override fun read(frame: ShortArray) = recorder.read(frame, 0, frame.size)
-            override fun close() {
-                runCatching { recorder.stop() }
-                recorder.release()
-            }
-        }
-    }
-
-    /**
-     * The car's microphone, which hears the driver better than a phone in a cup holder. The car
-     * sends audio in its own sized pieces; they're cut to [CHUNK]s here. Null when there's no car
-     * microphone, or it sends nothing at first, so the phone's is used instead.
-     */
-    private fun carMic(): Mic? {
-        val car = CarMic.current ?: return null
-        if (!car.start()) return null
-        val first = car.read(CAR_FIRST_AUDIO_MS)
-        if (first == null) {
-            car.stop()
-            GearslipLog.w("speech: the car's microphone sent nothing - using the phone's")
-            return null
-        }
-        GearslipLog.i("speech: listening through the car's microphone")
-        return object : Mic {
-            var pending = first
-            var at = 0
-            override fun read(frame: ShortArray): Int {
-                var filled = 0
-                while (filled < frame.size) {
-                    val chunk = pending ?: car.read(CAR_GAP_MS) ?: break
-                    pending = chunk
-                    val n = minOf(frame.size - filled, chunk.size - at)
-                    System.arraycopy(chunk, at, frame, filled, n)
-                    filled += n
-                    at += n
-                    if (at == chunk.size) { pending = null; at = 0 }
-                }
-                // The car stopped sending mid-phrase: end the phrase rather than wait forever.
-                return if (filled == 0) -1 else filled
-            }
-            override fun close() = car.stop()
         }
     }
 }

@@ -58,6 +58,16 @@ object CarServices {
      */
     val browse: CarAppConnection by lazy { CarAppConnection(requireNotNull(context)) }
 
+    /** The car screen in front, or null with none up. Set by [CarUi], read from any thread. */
+    @Volatile var screen: CarScreen? = null
+
+    /** Whether the driver is looking at the app on [connection]: the map on Home, or the app opened from Apps. */
+    fun isShowing(connection: CarAppConnection): Boolean = when (screen) {
+        CarScreen.Home -> connection === nav
+        CarScreen.Browse -> connection === browse
+        else -> false
+    }
+
     private val _mediaApp = MutableStateFlow<MediaApp?>(null)
     val mediaApp: StateFlow<MediaApp?> = _mediaApp.asStateFlow()
 
