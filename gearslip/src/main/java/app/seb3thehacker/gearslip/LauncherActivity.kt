@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -92,6 +93,8 @@ class LauncherActivity : ComponentActivity() {
     }
 
     /** A head unit's knob, D-pad and hard keys work the car UI the way a car's do. */
+    // Lint takes the platform method for the restricted androidx.core one that overrides it.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_BACK && event.repeatCount == 0 &&
             CarKeys.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.isLongPress)

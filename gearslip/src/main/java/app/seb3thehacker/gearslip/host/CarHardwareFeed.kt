@@ -1,3 +1,6 @@
+// Hosting car apps needs parts of the Car App Library that it restricts to itself.
+@file:Suppress("RestrictedApi")
+
 package app.seb3thehacker.gearslip.host
 
 import android.os.IBinder

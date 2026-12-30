@@ -94,6 +94,8 @@
 
     <!-- Placing a call from the car screen's dial pad or contacts list needs this. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Calls are optional: a tablet with no telephony can still install Gearslip. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!--
       Declared, not just requested. Templated apps decide whether to talk to a host by asking
@@ -103,9 +105,11 @@
       and Gearslip has to define it to be able to hold it. Signature, so no other app on the
       phone can hold it too and pass as a trusted host to every templated app.
     -->
+    <!-- The "android." name is the one car apps check for, so lint's reserved prefix rule can't apply. -->
     <permission
         android:name="android.car.permission.TEMPLATE_RENDERER"
-        android:protectionLevel="signature" />
+        android:protectionLevel="signature"
+        tools:ignore="ReservedSystemPermission" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
     <!--
