@@ -9,6 +9,9 @@ import android.content.Context
  * handshake to the letter and no link. It ended each of those 50 to 57 s later, and then ignored
  * the phone for a minute or more. So the car is asked once more, and then the session starts over
  * while the car still listens.
+ *
+ * Neither has worked yet (2026-12-29). Asking again failed 4 times of 4. Of two new starts, one came
+ * up without the link as well, and the other found the car silent.
  */
 class TunnelWatch(
     private val opened: () -> Boolean,
@@ -50,6 +53,7 @@ class TunnelWatch(
         /** The same for a car that has never opened the link, which may be one that works without it. */
         const val MAX_START_OVERS_UNKNOWN = 2
         private const val WITHOUT = "without:"
+        private const val SESSIONS = "sessions:"
 
         /**
          * How many times in a row to start [car] over. A car new to this phone gets a few tries, as
@@ -80,6 +84,17 @@ class TunnelWatch(
             car: String,
         ) {
             context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(WITHOUT + car, true).apply()
+        }
+
+        /** Counts a session with [car], and returns how many came before it. */
+        fun countSession(
+            context: Context,
+            car: String,
+        ): Int {
+            val known = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val before = known.getInt(SESSIONS + car, 0)
+            known.edit().putInt(SESSIONS + car, before + 1).apply()
+            return before
         }
 
         fun rememberCarOpensIt(

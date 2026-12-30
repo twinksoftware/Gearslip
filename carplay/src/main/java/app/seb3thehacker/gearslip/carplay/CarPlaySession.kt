@@ -11,6 +11,7 @@ import app.seb3thehacker.gearslip.carplay.airplay.TunnelWatch
 import app.seb3thehacker.gearslip.carplay.audio.AudioProfileMemory
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
 import app.seb3thehacker.gearslip.carplay.bt.AdapterMode
+import app.seb3thehacker.gearslip.carplay.bt.BtProfiles
 import app.seb3thehacker.gearslip.carplay.bt.BtSessionGate
 import app.seb3thehacker.gearslip.carplay.bt.Iap2BluetoothClient
 import app.seb3thehacker.gearslip.carplay.bt.Iap2BluetoothServer
@@ -279,6 +280,7 @@ class CarPlaySession(
         if (!running.compareAndSet(true, false)) return
         cancelled = true
         log("CARPLAY: stopping")
+        noteEnd("the phone ended it")
         modesEpoch++
         retireStream()
         btServer?.detachCurrentSession()
@@ -590,6 +592,7 @@ class CarPlaySession(
         if (started) {
             startingOver = false
             phase(Phase.PROJECTING, "Showing on ${car.name}")
+            logContext(airplay, source)
             if (airplay.adapterStyleReceiver && !AdapterMode.active) watchWifiLink(airplay)
             val key = sessionKey
             if (key == null) {
@@ -615,6 +618,26 @@ class CarPlaySession(
             silenceTold = true
             log("CARPLAY: the car keeps saying nothing - suggesting to pair again")
             listener.onSilentCar()
+        }
+    }
+
+    /** Remembers how a session with a picture ended; one without a picture doesn't count. */
+    private fun noteEnd(how: String) {
+        if (video == null) return
+        SessionHistory.shared.ended(SystemClock.elapsedRealtime(), how, client?.carOpenedWifiLink == true)
+    }
+
+    /** What came before this session and the car's Bluetooth state; see [SessionHistory]. */
+    private fun logContext(
+        airplay: AirPlayClient,
+        source: String,
+    ) {
+        val before = TunnelWatch.countSession(context, airplay.receiverIdentity())
+        log("CARPLAY: ${SessionHistory.shared.started(SystemClock.elapsedRealtime(), source, before)}")
+        // Asking Android can take seconds the first time.
+        Bg.run("carplay-bt-state") {
+            val names = BtProfiles.connectedNames(context, car.address)
+            log("CARPLAY: the car's Bluetooth with the picture up: ${names.ifEmpty { listOf("no calls or audio") }.joinToString("/")}")
         }
     }
 
@@ -654,6 +677,7 @@ class CarPlaySession(
     private fun startOver() {
         log("CARPLAY: no link over Wi-Fi, and the car would end this session - starting over ($startOvers)")
         startingOver = true
+        noteEnd("started over")
         phase(Phase.BLUETOOTH, "Connecting to ${car.name} again")
         retireStream()
         BtSessionGate.sessionActive = false
@@ -753,6 +777,7 @@ class CarPlaySession(
         log("CARPLAY: the screen stream ended")
         // Still the current stream, so the car ended it rather than us.
         val carEnded = video != null && !cancelled
+        if (carEnded) noteEnd("the car ended it")
         stopAudio(sessionEnded = true)
         BtSessionGate.sessionActive = false
         video = null

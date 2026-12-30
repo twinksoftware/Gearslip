@@ -67,9 +67,10 @@ class Iap2BluetoothClient(
         private const val PROFILE_LOG_THROTTLE_MILLIS = 15_000L
 
         /**
-         * How long to leave a silent car alone. On a 2023 Bolt, dialling again 6-10 s after the
-         * last connection closed got silence 15 times out of 16. Every retry by hand, 15-32 s after,
-         * got an answer (2026-12-28). Dialling itself takes about 5 s of that.
+         * How long to leave a silent car alone. No wait is known to bring an answer. A 2023 Bolt
+         * that ended a session itself, or whose session never got its Wi-Fi link, mostly stayed
+         * silent for 4 to 6.5 minutes, however often it was dialled (2026-12-28 and 29). The waits
+         * only keep the phone from dialling all that time without a pause.
          */
         internal fun silentRetryDelay(tries: Int): Long = (12_000L shl (tries - 1).coerceIn(0, 3)).coerceAtMost(60_000L)
 
