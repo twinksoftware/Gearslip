@@ -411,6 +411,7 @@ fun CarUi() {
                             // The dashboard is already listing them, so it needs no popup.
                             NotificationPopup(showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard)
                         }
+                        CardPromptOverlay()
                         CallPromptOverlay()
                         BluetoothPairOverlay()
                         PopupTimer()

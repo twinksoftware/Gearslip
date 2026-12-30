@@ -25,8 +25,8 @@ Last updated: December 29, 2026
   phone. It sends the location nowhere except to the weather service listed below.
 - **What your car reports.** Speed, fuel, location, and the like go only to the apps on
   your phone that ask for them.
-- **Cards from other apps.** Turn them on, and Gearslip tells each app you allow when a car
-  connects, so it can send a fresh card. It tells the app nothing else.
+- **Cards from other apps.** Gearslip tells each app whose cards you allow when a car connects,
+  so it can send a fresh card. It tells the app nothing else.
 
 ## Usage notes
 

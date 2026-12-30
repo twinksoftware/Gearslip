@@ -247,7 +247,7 @@
     <string name="car_skip_buttons">Skip buttons</string>
     <string name="car_song_title">Song title</string>
     <string name="car_app_cards">Cards from other apps</string>
-    <string name="car_app_cards_note">Lets apps on your phone put small cards in the nav bar. An app joins the list below when it sends its first card.</string>
+    <string name="car_app_cards_note">Lets apps on your phone put small cards in the nav bar. The car asks you about each app when it sends its first card.</string>
     <string name="bar_items">Order in the bar</string>
     <string name="bar_items_note">When the bar runs short of room, the lowest item gives way first. A call always comes first.</string>
     <string name="bar_item_turn">Next turn</string>
@@ -256,6 +256,12 @@
     <string name="bar_item_music_note_side">Shows only when the bar is at the bottom.</string>
     <string name="bar_item_others">Tasker and other automation apps</string>
     <string name="bar_item_others_note">Text only. Gearslip can\'t tell which app sends these cards, so turning this on lets any app send them.</string>
+    <string name="bar_item_contacts">Contacts</string>
+    <string name="bar_item_contacts_note">Opens Phone, with your favourites at the top.</string>
+    <string name="card_ask_title">Let %1$s show cards?</string>
+    <string name="card_ask_note">They appear in the nav bar.</string>
+    <string name="card_ask_yes">Allow</string>
+    <string name="card_ask_no">Don\'t allow</string>
     <string name="bar_item_up">Move %1$s up</string>
     <string name="bar_item_down">Move %1$s down</string>
     <string name="car_player_beside_map">Player beside the map</string>

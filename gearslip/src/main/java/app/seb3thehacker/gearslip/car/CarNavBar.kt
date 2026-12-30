@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Call
 import app.seb3thehacker.gearslip.call.CarCalls
@@ -242,6 +243,8 @@ internal fun CarNavRail(navigator: CarNavigator) {
                 NavHomeButton(navigator, entries, running)
                 NavItem(MediaIcons.Apps, navigator.current == CarScreen.Apps) { navigator.apps() }
                 if (navMic) NavAssistantIcon()
+                val barItems by BarItems.items.collectAsState()
+                if (barItems.any { it.key == BarItems.CONTACTS && it.on }) NavContactsButton(navigator)
                 val runningEntries = running.keys
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
                     .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
@@ -313,6 +316,8 @@ private fun NavPills(
                     call != null -> add(BarWant(CALL_KEY, PLAYER_MIN_WIDTH))
                     music -> add(BarWant(BarItems.MUSIC, PLAYER_MIN_WIDTH))
                 }
+                // At the side it's one of the rail's own buttons instead.
+                BarItems.CONTACTS -> if (player && item.on) add(BarWant(BarItems.CONTACTS, MUSIC_BUTTON_WIDTH))
                 else -> cards.filter { it.sender == item.key }.forEach { add(BarWant(it.key, it.minWidth)) }
             }
         }
@@ -342,6 +347,7 @@ private fun NavPills(
                     }
                     CALL_KEY -> call?.let { NavCallPill(it, if (player) share else share.widthIn(max = 360.dp)) }
                     BarItems.MUSIC -> NavNowPlaying(navigator, selected = false, modifier = share)
+                    BarItems.CONTACTS -> NavContactsButton(navigator)
                     else -> cards.find { it.key == want.key }?.let { card ->
                         // A tap opens the sender's own app, and only when it has a screen for the car.
                         val app = BarItems.packageOf(card.sender)?.let { pkg ->
@@ -358,6 +364,14 @@ private fun NavPills(
                 Icon(MediaIcons.MusicNote, stringResource(R.string.bar_item_music), Modifier.padding(NAV_ITEM_PADDING).size(28.dp))
             }
         }
+    }
+}
+
+/** Opens Phone, where the favourites ride at the top. */
+@Composable
+private fun NavContactsButton(navigator: CarNavigator) {
+    GsIconBox({ navigator.open("dialer") }, colors = navColors(false)) {
+        Icon(Icons.Filled.Contacts, stringResource(R.string.bar_item_contacts), Modifier.padding(NAV_ITEM_PADDING).size(28.dp))
     }
 }
 

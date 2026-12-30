@@ -8,7 +8,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One thing the nav bar's middle can show, at its place in the driver's order. */
-data class BarItem(val key: String, val on: Boolean)
+/** [ask] marks an app that has sent a card and is still waiting for the driver's answer. */
+data class BarItem(val key: String, val on: Boolean, val ask: Boolean = false)
 
 /**
  * What the middle of the nav bar shows, in the order the driver ranked it: the next turn, the
@@ -19,6 +20,7 @@ data class BarItem(val key: String, val on: Boolean)
 object BarItems {
     const val TURN = "turn"
     const val MUSIC = "music"
+    const val CONTACTS = "contacts"
 
     /** Every sender Gearslip can't name, such as Tasker. Any app can use it, so it starts off. */
     const val OTHERS = "others"
@@ -27,13 +29,13 @@ object BarItems {
     private const val KEY_ITEMS = "car_bar_items"
     private const val KEY_CARDS = "car_app_cards"
 
-    internal val DEFAULT = listOf(BarItem(TURN, true), BarItem(MUSIC, true), BarItem(OTHERS, false))
+    internal val DEFAULT = listOf(BarItem(TURN, true), BarItem(MUSIC, true), BarItem(OTHERS, false), BarItem(CONTACTS, true))
 
     private val itemsFlow = MutableStateFlow(DEFAULT)
     val items: StateFlow<List<BarItem>> = itemsFlow
 
-    private val cardsOnFlow = MutableStateFlow(false)
-    /** Whether other apps may put cards in the bar at all. Off until the driver allows it. */
+    private val cardsOnFlow = MutableStateFlow(true)
+    /** Whether other apps may put cards in the bar at all. Each app still has to be allowed. */
     val cardsOn: StateFlow<Boolean> = cardsOnFlow
 
     private var loaded = false
@@ -43,7 +45,7 @@ object BarItems {
     fun load(context: Context) {
         if (loaded) return
         itemsFlow.value = decode(AppSettings.getString(context, KEY_ITEMS, ""))
-        cardsOnFlow.value = AppSettings.getString(context, KEY_CARDS, "false") == "true"
+        cardsOnFlow.value = AppSettings.getString(context, KEY_CARDS, "true") == "true"
         loaded = true
     }
 
@@ -59,17 +61,17 @@ object BarItems {
         AppSettings.putString(context, KEY_CARDS, on.toString())
     }
 
-    /** Lists an app the first time it sends a card, at the bottom and turned on. */
+    /** Lists an app the first time it sends a card, at the bottom, until the driver answers for it. */
     @Synchronized
     fun add(context: Context, key: String) {
         load(context)
-        if (itemsFlow.value.none { it.key == key }) save(context, itemsFlow.value + BarItem(key, true))
+        if (itemsFlow.value.none { it.key == key }) save(context, itemsFlow.value + BarItem(key, on = false, ask = true))
     }
 
     @Synchronized
     fun setOn(context: Context, key: String, on: Boolean) {
         load(context)
-        save(context, itemsFlow.value.map { if (it.key == key) it.copy(on = on) else it })
+        save(context, itemsFlow.value.map { if (it.key == key) it.copy(on = on, ask = false) else it })
     }
 
     /** Swaps [key] with [other], the neighbour shown above or below it. */
@@ -92,13 +94,13 @@ object BarItems {
     }
 
     internal fun encode(items: List<BarItem>): String =
-        JSONArray(items.map { JSONObject().put("key", it.key).put("on", it.on) }).toString()
+        JSONArray(items.map { JSONObject().put("key", it.key).put("on", it.on).put("ask", it.ask) }).toString()
 
     /** Always holds each of [DEFAULT]'s items once, whatever was saved. */
     internal fun decode(saved: String): List<BarItem> {
         val read = runCatching {
             val array = JSONArray(saved)
-            (0 until array.length()).map { array.getJSONObject(it) }.map { BarItem(it.getString("key"), it.getBoolean("on")) }
+            (0 until array.length()).map { array.getJSONObject(it) }.map { BarItem(it.getString("key"), it.getBoolean("on"), it.optBoolean("ask")) }
         }.getOrDefault(emptyList()).distinctBy { it.key }
         return read + DEFAULT.filter { d -> read.none { it.key == d.key } }
     }

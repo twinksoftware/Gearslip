@@ -66,7 +66,7 @@ class CarCardsTest {
 
     @Test
     fun theOrderSurvivesBeingSaved() {
-        val items = listOf(BarItem("app:skz", true), BarItem(BarItems.MUSIC, false), BarItem(BarItems.TURN, true), BarItem(BarItems.OTHERS, true))
+        val items = listOf(BarItem("app:skz", false, ask = true), BarItem(BarItems.MUSIC, false), BarItem(BarItems.TURN, true), BarItem(BarItems.OTHERS, true), BarItem(BarItems.CONTACTS, false))
         assertEquals(items, BarItems.decode(BarItems.encode(items)))
     }
 
@@ -75,7 +75,7 @@ class CarCardsTest {
         assertEquals(BarItems.DEFAULT, BarItems.decode(""))
         assertEquals(BarItems.DEFAULT, BarItems.decode("not json"))
         assertEquals(
-            listOf("app:skz", BarItems.TURN, BarItems.MUSIC, BarItems.OTHERS),
+            listOf("app:skz", BarItems.TURN, BarItems.MUSIC, BarItems.OTHERS, BarItems.CONTACTS),
             BarItems.decode(BarItems.encode(listOf(BarItem("app:skz", true)))).map { it.key },
         )
     }
@@ -83,7 +83,7 @@ class CarCardsTest {
     @Test
     fun movingSwapsTwoItems() {
         val moved = BarItems.swapped(BarItems.DEFAULT, BarItems.MUSIC, BarItems.TURN)
-        assertEquals(listOf(BarItems.MUSIC, BarItems.TURN, BarItems.OTHERS), moved.map { it.key })
+        assertEquals(listOf(BarItems.MUSIC, BarItems.TURN, BarItems.OTHERS, BarItems.CONTACTS), moved.map { it.key })
         assertEquals(BarItems.DEFAULT, BarItems.swapped(BarItems.DEFAULT, "gone", BarItems.TURN))
     }
 

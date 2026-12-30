@@ -685,8 +685,10 @@ release yet.
 
 ![Mockups of a card with a title and text, with a picture or GIF, and with a picture alone](screenshots/card-shapes.png)
 
-The driver must first turn on **Cards from other apps** in Gearslip's Nav bar settings. An app
-joins the list there when it sends its first card, and the driver can rank it or turn it off.
+The first time your app sends a card, the car asks the driver whether to allow it, once the car is
+parked. Until then `show` answers `off`, and Gearslip holds the card to show if the driver allows
+it. Your app then has a line in Gearslip's Nav bar settings, where the driver can rank it or turn
+it off.
 
 ### The fields
 
@@ -742,7 +744,7 @@ The answer is one of these:
 | `shown` | Gearslip has the card. |
 | `shown_without_picture` | Gearslip has the card but couldn't read the picture. |
 | `removed` | The card is gone. |
-| `off` | The driver has cards, or your app's cards, turned off. |
+| `off` | The driver hasn't allowed your app's cards yet, or has turned them off. |
 | `empty` | There was nothing to show. |
 
 If Gearslip isn't installed, or is too old for cards, the call throws. The SDK returns

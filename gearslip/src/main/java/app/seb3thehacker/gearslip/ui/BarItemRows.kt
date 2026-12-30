@@ -47,7 +47,7 @@ internal fun BarItemRows() {
     val names = remember(items) { items.associate { item -> item.key to BarItems.packageOf(item.key)?.let { appName(context, it) } } }
     val shown = items.filter {
         when (it.key) {
-            BarItems.TURN, BarItems.MUSIC -> true
+            BarItems.TURN, BarItems.MUSIC, BarItems.CONTACTS -> true
             BarItems.OTHERS -> cardsOn
             else -> cardsOn && names[it.key] != null
         }
@@ -65,11 +65,13 @@ private fun BarItemRow(item: BarItem, appName: String?, above: BarItem?, below: 
         BarItems.TURN -> stringResource(R.string.bar_item_turn)
         BarItems.MUSIC -> stringResource(R.string.bar_item_music)
         BarItems.OTHERS -> stringResource(R.string.bar_item_others)
+        BarItems.CONTACTS -> stringResource(R.string.bar_item_contacts)
         else -> appName.orEmpty()
     }
     val note = when (item.key) {
         BarItems.MUSIC -> stringResource(if (position == NavBarPosition.BOTTOM) R.string.bar_item_music_note else R.string.bar_item_music_note_side)
         BarItems.OTHERS -> stringResource(R.string.bar_item_others_note)
+        BarItems.CONTACTS -> stringResource(R.string.bar_item_contacts_note)
         else -> null
     }
     SettingsRow(

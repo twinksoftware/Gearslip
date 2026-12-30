@@ -115,6 +115,34 @@ internal object CallPrompt {
     }
 }
 
+/**
+ * Asks about an app that has sent its first card. It waits until the car is parked, so a question
+ * never covers the screen on the move.
+ */
+@Composable
+internal fun CardPromptOverlay() {
+    val context = LocalContext.current
+    val items by BarItems.items.collectAsState()
+    val cardsOn by BarItems.cardsOn.collectAsState()
+    val driving by DrivingState.state.collectAsState()
+    if (!cardsOn || driving.moving) return
+    val (item, name) = items.filter { it.ask }.firstNotNullOfOrNull { item ->
+        val pkg = BarItems.packageOf(item.key) ?: return@firstNotNullOfOrNull null
+        runCatching {
+            val packages = context.packageManager
+            item to packages.getApplicationLabel(packages.getApplicationInfo(pkg, 0)).toString()
+        }.getOrNull()
+    } ?: return
+    ConfirmOverlay(
+        title = stringResource(R.string.card_ask_title, name),
+        line = stringResource(R.string.card_ask_note),
+        no = stringResource(R.string.card_ask_no),
+        yes = stringResource(R.string.card_ask_yes),
+        onYes = { BarItems.setOn(context, item.key, true) },
+        onNo = { BarItems.setOn(context, item.key, false) },
+    )
+}
+
 /** The dialer's own confirmation, drawn over the whole car screen for [CallPrompt]. */
 @Composable
 internal fun CallPromptOverlay() {
@@ -479,11 +507,33 @@ private fun ContactsList(context: Context) {
  */
 @Composable
 private fun ConfirmCallOverlay(contact: Contact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmOverlay(
+        title = stringResource(R.string.dialer_call_who, contact.name),
+        line = contact.number,
+        no = stringResource(R.string.cancel),
+        yes = stringResource(R.string.dialer_call),
+        onYes = onConfirm,
+        onNo = onDismiss,
+        onOutside = onDismiss,
+    )
+}
+
+/** A question over the whole car screen with two answers. A tap outside does [onOutside]. */
+@Composable
+private fun ConfirmOverlay(
+    title: String,
+    line: String,
+    no: String,
+    yes: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    onOutside: () -> Unit = {},
+) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(
             indication = null,
             interactionSource = remember { MutableInteractionSource() },
-            onClick = onDismiss,
+            onClick = onOutside,
         ),
         contentAlignment = Alignment.Center,
     ) {
@@ -498,14 +548,14 @@ private fun ConfirmCallOverlay(contact: Contact, onConfirm: () -> Unit, onDismis
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.dialer_call_who, contact.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(contact.number, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(line, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    GsButton(onClick = onDismiss, tone = GsTone.Outline, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleMedium)
+                    GsButton(onClick = onNo, tone = GsTone.Outline, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Text(no, style = MaterialTheme.typography.titleMedium)
                     }
-                    GsButton(onClick = onConfirm, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Text(stringResource(R.string.dialer_call), style = MaterialTheme.typography.titleMedium)
+                    GsButton(onClick = onYes, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Text(yes, style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

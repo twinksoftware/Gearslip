@@ -152,12 +152,18 @@ class CardProvider : ContentProvider() {
         val picture = extras.getString("picture")
         if (card.title.isEmpty() && card.text.isEmpty() && picture.isNullOrEmpty()) return "empty"
         BarItems.add(context, key)
-        if (BarItems.items.value.none { it.key == key && it.on }) return "off"
+        // Not yet answered: the card is kept, so it's there the moment the driver allows the app.
+        val item = BarItems.items.value.find { it.key == key }
+        if (item == null || (!item.on && !item.ask)) return "off"
         val drawn = picture?.ifEmpty { null }?.let { CardPictures.load(context, sender, Uri.parse(it)) }
         if (card.title.isEmpty() && card.text.isEmpty() && drawn == null) return "empty"
         val now = SystemClock.elapsedRealtime()
         CarCards.put(CarCard(key, card.id, card.title, card.text, drawn, now + card.lastsMs), now)
-        return if (!picture.isNullOrEmpty() && drawn == null) "shown_without_picture" else "shown"
+        return when {
+            item.ask -> "off"
+            !picture.isNullOrEmpty() && drawn == null -> "shown_without_picture"
+            else -> "shown"
+        }
     }
 
     // Only [call] is offered; there's nothing here to query or change.
