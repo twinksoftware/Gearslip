@@ -213,8 +213,8 @@ internal fun AlphaBadge() {
 }
 
 /**
- * Android Auto or the CarPlay protocol, in one tap: on Home above the connect buttons, and under
- * Connection. The same choice setup makes, saved the same way.
+ * Android Auto or the CarPlay protocol, in one tap, under Connection. The same choice setup and
+ * Home's "Wireless uses" menu make, saved the same way.
  */
 @Composable
 internal fun CarSystemSwitch(modifier: Modifier = Modifier) {
@@ -256,8 +256,8 @@ internal fun CarSystemHint(modifier: Modifier = Modifier) {
     val system by app.seb3thehacker.gearslip.car.CarSettings.carSystem.collectAsState()
     Text(
         stringResource(
-            if (system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) R.string.car_system_hint_carplay
-            else R.string.car_system_hint_aa,
+            if (system == app.seb3thehacker.gearslip.car.CarSystem.CARPLAY) R.string.wireless_uses_hint_carplay
+            else R.string.status_almost_ready_detail,
         ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
