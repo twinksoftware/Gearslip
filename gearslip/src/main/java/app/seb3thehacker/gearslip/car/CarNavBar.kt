@@ -195,9 +195,18 @@ internal fun CarNavBar(navigator: CarNavigator) {
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
                     .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
                 val shownPins = pinnedEntries.filter { running[it.componentId] != RunningSlot.NAV }
-                if (shownPins.isNotEmpty() || runningEntries.isNotEmpty()) NavDivider()
-                shownPins.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
-                if (shownPins.isNotEmpty() && runningEntries.isNotEmpty()) NavDivider()
+                if (shownPins.isNotEmpty()) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        Modifier.fillMaxHeight().pinTray(NavBarPosition.BOTTOM).padding(horizontal = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        shownPins.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
+                    }
+                    if (runningEntries.isNotEmpty()) Spacer(Modifier.width(7.dp))
+                } else if (runningEntries.isNotEmpty()) {
+                    NavDivider()
+                }
                 runningEntries.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
 
                 // The media app's own icon opens the player, so only without one does the bar owe
@@ -227,6 +236,7 @@ internal fun CarNavRail(navigator: CarNavigator) {
     val frame by CarEnvironment.frame.collectAsState()
     val running = rememberRunningApps()
     val navMic by CarSettings.navMic.collectAsState()
+    val position by CarSettings.navBarPosition.collectAsState()
     val overPlayer = navigator.current == CarScreen.Media
     Surface(color = if (overPlayer) Color.Transparent else MaterialTheme.colorScheme.background) {
         Column(
@@ -250,11 +260,19 @@ internal fun CarNavRail(navigator: CarNavigator) {
                 val runningEntries = running.keys
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
                     .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
-                val shown = pinnedEntries.filter { running[it.componentId] != RunningSlot.NAV } + runningEntries
-                if (shown.isNotEmpty()) {
+                val shownPins = pinnedEntries.filter { running[it.componentId] != RunningSlot.NAV }
+                if (shownPins.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().pinTray(position).padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        shownPins.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
+                    }
+                } else if (runningEntries.isNotEmpty()) {
                     Box(Modifier.size(width = 28.dp, height = 1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 }
-                shown.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
+                runningEntries.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
             }
         }
     }
