@@ -122,6 +122,7 @@ fun CarUi() {
     val appContext = LocalContext.current.applicationContext
     val dark = when (appTheme) {
         AppTheme.PHONE -> phoneDark
+        AppTheme.AUTO -> darkOutside
         AppTheme.LIGHT -> false
         AppTheme.DARK -> true
     }

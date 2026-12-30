@@ -118,7 +118,7 @@ fun CarSettingsScreen() {
                     item {
                         ChoiceRow(
                             stringResource(R.string.car_app_theme),
-                            listOf(AppTheme.PHONE to stringResource(R.string.choice_theme_phone), AppTheme.LIGHT to stringResource(R.string.choice_theme_light), AppTheme.DARK to stringResource(R.string.choice_theme_dark)),
+                            listOf(AppTheme.PHONE to stringResource(R.string.choice_theme_phone), AppTheme.AUTO to stringResource(R.string.choice_auto), AppTheme.LIGHT to stringResource(R.string.choice_theme_light), AppTheme.DARK to stringResource(R.string.choice_theme_dark)),
                             theme,
                         ) { CarSettings.setAppTheme(it) }
                     }

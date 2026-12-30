@@ -29,8 +29,18 @@ fun GearslipTheme(content: @Composable () -> Unit) {
 @Composable
 fun gearslipDark(): Boolean {
     val theme by app.seb3thehacker.gearslip.car.CarSettings.appTheme.collectAsState()
+    val darkOutside by app.seb3thehacker.gearslip.car.CarEnvironment.darkOutside.collectAsState()
+    // The car UI's clock may not be running, so keep the sun up to date from here too.
+    val auto = theme == app.seb3thehacker.gearslip.car.AppTheme.AUTO
+    androidx.compose.runtime.LaunchedEffect(auto) {
+        while (auto) {
+            app.seb3thehacker.gearslip.car.CarEnvironment.refresh()
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
     return when (theme) {
         app.seb3thehacker.gearslip.car.AppTheme.PHONE -> isSystemInDarkTheme()
+        app.seb3thehacker.gearslip.car.AppTheme.AUTO -> darkOutside
         app.seb3thehacker.gearslip.car.AppTheme.LIGHT -> false
         app.seb3thehacker.gearslip.car.AppTheme.DARK -> true
     }

@@ -19,7 +19,7 @@ enum class Units { AUTO, IMPERIAL, METRIC }
 /** Where a new message shows: [NAV_BAR] turns the clock button into it, [CARD] floats a card top right. */
 
 /** The car UI's own colours. Separate from [NightMode], which is about the light outside (the map). */
-enum class AppTheme { PHONE, LIGHT, DARK }
+enum class AppTheme { PHONE, AUTO, LIGHT, DARK }
 
 /** A screen's width and height in pixels, as someone typed it: "1280x480". */
 data class ScreenSize(val width: Int, val height: Int) {
@@ -704,6 +704,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         }.getOrDefault(Units.AUTO)
         screenSizeFlow.value = ScreenSize.parse(AppSettings.getString(app, KEY_SCREEN_SIZE, ""))
         screenFitFlow.value = runCatching {
+        CarEnvironment.attach(app)
             ScreenFit.valueOf(AppSettings.getString(app, KEY_SCREEN_FIT, ScreenFit.CROP.name))
         }.getOrDefault(ScreenFit.CROP)
         previewSizeFlow.value = runCatching {

@@ -223,6 +223,8 @@ dependencies {
     implementation(libs.shizuku.provider)
     // Lottie, Apache 2.0: plays the animated Meteocons weather icons in assets/meteocons (MIT).
     implementation(libs.lottie.compose)
+    // Offline sun position, for dark at dusk when the car has no night sensor.
+    implementation(libs.commons.suncalc)
     // Wireless CarPlay, phone side (beta): ported from CarDeck (MIT), see NOTICE.md.
     implementation(project(":carplay"))
     testImplementation(libs.junit)

@@ -8,7 +8,6 @@ import android.content.res.Configuration
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
-import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,9 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
  * [phoneDark] is the phone's own theme and picks the car UI's colours. [darkOutside] is a
  * separate signal, "is it dark out", for apps that want to adapt (a map, a web page).
  *
- * Where [darkOutside] comes from is deliberately swappable. Today it is a time-of-day guess.
- * The right source is the head unit's own night-mode sensor, which arrives on the AA sensor
- * channel once that exists; feed it in through [setSensorNight] and it takes over.
+ * [darkOutside] comes from the head unit's night-mode sensor, fed in through [setSensorNight].
+ * A car that sends none leaves it to the sun's height, from [SunClock].
  */
 object CarEnvironment {
 
@@ -91,7 +89,7 @@ object CarEnvironment {
             (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
-    /** For the AA sensor channel: null goes back to the time-of-day guess. */
+    /** For the AA sensor channel: null goes back to the sun. */
     fun setSensorNight(night: Boolean?) {
         sensorNight = night
         refresh()
@@ -134,17 +132,18 @@ object CarEnvironment {
         runCatching { appContext?.unregisterReceiver(batteryReceiver) }
     }
 
+    /** Gives [refresh] something to read the location with before any car UI has started. */
+    fun attach(context: Context) {
+        if (appContext == null) appContext = context.applicationContext
+        refresh()
+    }
+
     fun refresh() {
         darkOutsideFlow.value = when (CarSettings.nightMode.value) {
             NightMode.DAY -> false
             NightMode.NIGHT -> true
-            NightMode.AUTO -> sensorNight ?: guessNightFromClock()
+            NightMode.AUTO -> sensorNight ?: SunClock.isNight(appContext)
         }
-    }
-
-    private fun guessNightFromClock(): Boolean {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return hour >= 20 || hour < 6
     }
 
     private fun readBattery(intent: Intent) {

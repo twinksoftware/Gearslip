@@ -16,8 +16,9 @@ Last updated: December 29, 2026
   when you share it yourself, for example by attaching it to a GitHub issue.
 - **Your location.** Gearslip uses it only while a car is connected, so the car's map and
   weather work, and with Allow all the time, so the map keeps working with the phone
-  locked. It also uses it to tell whether the car is moving, for the driving lock. It
-  sends the location nowhere except to the weather service listed below.
+  locked. It also uses it to tell whether the car is moving, for the driving lock, and
+  to tell day from night by the sun, for which it keeps a rough spot (about 10 km) on the
+  phone. It sends the location nowhere except to the weather service listed below.
 - **What your car reports.** Speed, fuel, location, and the like go only to the apps on
   your phone that ask for them.
 

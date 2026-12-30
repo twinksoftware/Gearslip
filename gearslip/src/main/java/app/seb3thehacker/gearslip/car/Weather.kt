@@ -74,7 +74,7 @@ object Weather {
      * Location is read only while a car is connected or the preview is open. Opening Gearslip on
      * the phone used to warm the forecast too, which read the location with no car anywhere.
      */
-    private val mayLocate: Boolean
+    internal val mayLocate: Boolean
         get() = previewOpen || SessionStatus.state.value.phase.let {
             it == SessionStatus.Phase.CONNECTING || it == SessionStatus.Phase.PROJECTING
         }

@@ -37,3 +37,5 @@ SOFTWARE.
 ```
 
 The module also uses [Bouncy Castle](https://www.bouncycastle.org/) under its MIT-style license, for Curve25519 and Ed25519.
+
+Gearslip works out sunrise and sunset with [commons-suncalc](https://codeberg.org/shred/commons-suncalc), under the Apache License 2.0.
