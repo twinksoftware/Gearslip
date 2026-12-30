@@ -104,7 +104,7 @@ object DirectionsVoice {
     /** The car opened its directions sink: start following the map app's turns. */
     fun attach(link: AudioLink, musicIsOurs: () -> Boolean, musicSink: () -> AudioLink? = { null }) {
         this.link = link
-        // Prompts are short: a car that acks late must not leave one stalled mid-word.
+        // Prompts are short: a car found to ack late must not leave one stalled mid-word.
         link.releaseByTime = true
         mapAppClaimed = false
         claimedBy = null
@@ -167,8 +167,9 @@ object DirectionsVoice {
         // Gearslip's own turns, which can ride in the music.
         if (CarSettings.directionsOverMusic.value) return
         // A map app that hands its voice over sends it through mapVoice; the capture would only
-        // interleave its own copy, or silence, with it.
-        if (mapAppClaimed) return
+        // interleave its own copy, or silence, with it. A prompt still playing after the driver
+        // opened another map app is left to finish.
+        if (mapAppClaimed || handedOver) return
         var peak = 0
         var i = 0
         while (i + 1 < n) {
@@ -196,9 +197,9 @@ object DirectionsVoice {
         if (now - lastVoiceAt > VOICE_TAIL_MS) endVoice(sink)
     }
 
-    /** The map app's voice stopped coming altogether: close a stream it left open. */
+    /** The recording of the map app's voice ended: close a stream it left open, but not a handed-over prompt's. */
     fun appVoiceEnded(): Unit = synchronized(voiceLock) {
-        if (!voiceOn) return
+        if (!voiceOn || handedOver) return
         link?.let(::endVoice) ?: run { voiceOn = false }
     }
 
@@ -276,9 +277,11 @@ object DirectionsVoice {
 
     /**
      * A prompt the map app handed over has ended: the car plays what it holds, then the stream
-     * closes, unless [stillLast] says another prompt began meanwhile.
+     * closes, unless [stillLast] says another prompt began meanwhile. Without a handed-over
+     * prompt open, a stream that is running belongs to the voice Shizuku records.
      */
     fun mapVoiceFinished(stillLast: () -> Boolean) {
+        if (!handedOver) return
         val sink = link
         if (sink != null) {
             // The car plays behind the pipe by the lead-in and the prefill: Stop now would cut
@@ -288,7 +291,7 @@ object DirectionsVoice {
             sink.awaitPlayed(DRAIN_MS)
         }
         synchronized(voiceLock) {
-            if (!stillLast()) return
+            if (!handedOver || !stillLast()) return
             handedOver = false
             if (voiceOn) link?.let(::endVoice) ?: run { voiceOn = false }
         }
@@ -641,7 +644,8 @@ object DirectionsVoice {
         if (!musicIsOurs()) sink.askForSpeakers()
         val turn = ++spoken
         try {
-            stream(sink, pcm)
+            // A prompt handed over meanwhile takes the stream from here.
+            stream(sink, pcm, alive = { link === sink && !handedOver })
         } finally {
             speaker.schedule({ if (turn == spoken) sink.handBackSpeakers() }, HOLD_MS, TimeUnit.MILLISECONDS)
         }
@@ -697,7 +701,7 @@ object DirectionsVoice {
             Thread.sleep(LEAD_MS)
             sink.awaitPlayed(DRAIN_MS)
         } finally {
-            if (startAndStop) sink.stop()
+            if (startAndStop) synchronized(voiceLock) { if (!handedOver) sink.stop() }
         }
     }
 

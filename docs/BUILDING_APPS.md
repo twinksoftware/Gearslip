@@ -267,20 +267,15 @@ pass your voice prompts to the car. Unless Shizuku records them, Gearslip speaks
 from your trip, with the phone's text-to-speech. To have your own voice play on the car's
 directions channel instead, hand it to Gearslip.
 
+The interface, `IMapVoice`, is in the [Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk#speak-your-own-directions)
+from version 1.2.0. The SDK needs Android 9. If your app runs on older versions, copy
+[IMapVoice.aidl](https://github.com/twinksoftware/gearslip-sdk/blob/main/sdk/src/main/aidl/app/seb3thehacker/gearslip/api/IMapVoice.aidl)
+into `src/main/aidl/app/seb3thehacker/gearslip/api/` unchanged, and declare the action below under
+`<queries>`.
+
 Bind the service that answers `app.seb3thehacker.gearslip.action.MAP_VOICE` in the host's
-package. Your `CarContext` names the host in `getHostInfo()`. Declare the action under
-`<queries>` so Android lets you find it, and copy this file into
-`src/main/aidl/app/seb3thehacker/gearslip/api/`:
-
-```aidl
-// IMapVoice.aidl
-package app.seb3thehacker.gearslip.api;
-
-interface IMapVoice {
-    int[] claim();
-    boolean speak(in ParcelFileDescriptor pcm);
-}
-```
+package. Your `CarContext` names the host in `getHostInfo()`. `version()` tells you which version of
+the interface Gearslip speaks.
 
 Before each prompt, call `claim()`. It answers the directions channel's sample rate and channel
 count, or an empty array when the car can't take your voice now; play the prompt yourself then.

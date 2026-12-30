@@ -385,11 +385,13 @@
 
         <!--
           The map app in the car hands its own spoken directions to the car's directions channel
-          through this service. It answers only the map app the car is showing.
+          through this service. No permission guards it, since any map app may use it: shownMapCaller
+          in MapVoiceService refuses every caller but the map app the car is showing.
         -->
         <service
             android:name=".car.MapVoiceService"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="app.seb3thehacker.gearslip.action.MAP_VOICE" />
             </intent-filter>

@@ -26,9 +26,6 @@ class MapVoiceService : Service() {
 
     private val log = GearslipLog.tagged("guidance")
 
-    /** Counts prompts, so one cut off by the next stops feeding the car. */
-    private val latest = AtomicInteger()
-
     override fun onBind(intent: Intent): IBinder = binder
 
     /** The map app let go: a prompt it left open ends, rather than holding the stream and the music. */
@@ -40,6 +37,8 @@ class MapVoiceService : Service() {
     }
 
     private val binder = object : IMapVoice.Stub() {
+        override fun version(): Int = VERSION
+
         override fun claim(): IntArray {
             val app = shownMapCaller() ?: return IntArray(0)
             val (rate, channels) = DirectionsVoice.mapAppSpeaks(app) ?: return IntArray(0)
@@ -151,6 +150,15 @@ class MapVoiceService : Service() {
     }
 
     private companion object {
+        /** The version of [IMapVoice] spoken here; the SDK's file says what is in each. */
+        const val VERSION = 1
+
+        /**
+         * Counts prompts, so one cut off by the next stops feeding the car. Shared by every
+         * instance: a map app that binds again gets a new one while the old one still ends.
+         */
+        val latest = AtomicInteger()
+
         /** Sent back to back at the start of a prompt: a car that holds about half a second before it plays gets it. */
         const val PREFILL_MS = 600
         /** Silence ahead of each prompt, while the car switches to the directions channel. */
