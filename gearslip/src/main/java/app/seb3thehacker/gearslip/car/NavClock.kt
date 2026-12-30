@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
@@ -54,7 +55,6 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * The time, the phone's connection and its battery; opens the dashboard, which lists the
@@ -68,10 +68,11 @@ internal fun NavClock(navigator: CarNavigator) {
     val vertical = side != NavBarPosition.BOTTOM
     val link by rememberPhoneLink()
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     // Big digits and no AM/PM: the driver knows which half of the day it is.
     val twentyFour = android.text.format.DateFormat.is24HourFormat(context)
-    val hours = SimpleDateFormat(if (twentyFour) "HH" else "h", Locale.getDefault()).format(Date(now))
-    val minutes = SimpleDateFormat("mm", Locale.getDefault()).format(Date(now))
+    val hours = SimpleDateFormat(if (twentyFour) "HH" else "h", locale).format(Date(now))
+    val minutes = SimpleDateFormat("mm", locale).format(Date(now))
     val accent = MaterialTheme.colorScheme.primary
     val unread by CarNotifications.unread.collectAsState()
 

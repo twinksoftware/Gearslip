@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
@@ -126,12 +127,13 @@ fun RecommendedAppsScreen(onBack: () -> Unit) {
 @Composable
 internal fun rememberLinkedApp(uri: android.net.Uri?): PageApp? {
     val context = LocalContext.current
+    val resources = LocalResources.current
     return remember(uri) {
         val pkg = uri?.takeIf { WorksWith.isBadgeLink(it) }?.getQueryParameter("app")
             ?.takeIf { WorksWith.PACKAGE.matches(it) } ?: return@remember null
         val listed = recommended.flatMap { (_, apps) -> apps }.firstOrNull { it.packageName == pkg }
         val label = runCatching { context.packageManager.getApplicationInfo(pkg, 0).loadLabel(context.packageManager).toString() }.getOrNull()
-        PageApp(label ?: listed?.name ?: pkg, pkg, listed?.url, listed?.let { context.getString(it.about) })
+        PageApp(label ?: listed?.name ?: pkg, pkg, listed?.url, listed?.let { resources.getString(it.about) })
     }
 }
 

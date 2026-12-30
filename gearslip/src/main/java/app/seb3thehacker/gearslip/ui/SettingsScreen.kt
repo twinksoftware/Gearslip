@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.semantics.semantics
@@ -410,6 +411,7 @@ internal fun DebugSection() {
 @Composable
 internal fun CertificateSection() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var refresh by remember { mutableIntStateOf(0) }
@@ -471,13 +473,13 @@ internal fun CertificateSection() {
                     val result = withContext(Dispatchers.IO) { runCatching { CertProvider.downloadAndImport(context) } }
                     downloading = false
                     result.onSuccess {
-                        notice = context.getString(R.string.cert_downloaded)
+                        notice = resources.getString(R.string.cert_downloaded)
                         refresh++
                     }.onFailure {
                         notice = if (it is app.seb3thehacker.gearslip.CertDownloader.Unreachable) {
-                            context.getString(R.string.cert_unreachable)
+                            resources.getString(R.string.cert_unreachable)
                         } else {
-                            context.getString(R.string.cert_download_failed, it.message.toString())
+                            resources.getString(R.string.cert_download_failed, it.message.toString())
                         }
                     }
                 }
@@ -519,9 +521,9 @@ internal fun CertificateSection() {
                         val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
                         generating = false
                         result.onSuccess {
-                            notice = context.getString(R.string.cert_generated)
+                            notice = resources.getString(R.string.cert_generated)
                             refresh++
-                        }.onFailure { notice = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
+                        }.onFailure { notice = resources.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
                     }
                 },
                 subtitle = stringResource(R.string.cert_generate_sub),
@@ -544,7 +546,7 @@ internal fun CertificateSection() {
                         CertProvider.Kind.GENERATED -> { CertProvider.removeGenerated(context); R.string.cert_removed_generated }
                         else -> { CertProvider.removeDownloaded(context); R.string.cert_removed_downloaded }
                     }
-                    notice = context.getString(removed)
+                    notice = resources.getString(removed)
                     refresh++
                 },
                 icon = Icons.Filled.Delete,
@@ -557,7 +559,7 @@ internal fun CertificateSection() {
     linkDialog?.let { request ->
         LinkDialog(request, onDismiss = { linkDialog = null }) {
             linkDialog = null
-            notice = context.getString(R.string.cert_link_done)
+            notice = resources.getString(R.string.cert_link_done)
             refresh++
         }
     }
@@ -572,10 +574,10 @@ internal fun CertificateSection() {
                     }
                     result.onSuccess {
                         pendingUri = null
-                        notice = context.getString(R.string.cert_imported)
+                        notice = resources.getString(R.string.cert_imported)
                         refresh++
                     }.onFailure {
-                        reportError(context.getString(R.string.cert_import_failed))
+                        reportError(resources.getString(R.string.cert_import_failed))
                     }
                 }
             },
@@ -593,6 +595,7 @@ internal class LinkRequest(val cert: String = "https://", val key: String? = nul
 @Composable
 internal fun LinkDialog(request: LinkRequest, onDismiss: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var cert by remember { mutableStateOf(request.cert) }
     var key by remember { mutableStateOf(request.key) }
@@ -610,10 +613,10 @@ internal fun LinkDialog(request: LinkRequest, onDismiss: () -> Unit, onDone: () 
             result.onSuccess { outcome ->
                 when (outcome) {
                     app.seb3thehacker.gearslip.CertFromLink.Outcome.Done -> onDone()
-                    app.seb3thehacker.gearslip.CertFromLink.Outcome.NeedsKey -> if (key == null) key = "https://" else error = context.getString(R.string.cert_link_key_note)
-                    app.seb3thehacker.gearslip.CertFromLink.Outcome.NeedsPassword -> if (password == null) password = "" else error = context.getString(R.string.cert_import_failed)
+                    app.seb3thehacker.gearslip.CertFromLink.Outcome.NeedsKey -> if (key == null) key = "https://" else error = resources.getString(R.string.cert_link_key_note)
+                    app.seb3thehacker.gearslip.CertFromLink.Outcome.NeedsPassword -> if (password == null) password = "" else error = resources.getString(R.string.cert_import_failed)
                 }
-            }.onFailure { error = context.getString(R.string.cert_link_failed, it.message.orEmpty()) }
+            }.onFailure { error = resources.getString(R.string.cert_link_failed, it.message.orEmpty()) }
         }
     }
     LaunchedEffect(request) { if (request.start) go() }

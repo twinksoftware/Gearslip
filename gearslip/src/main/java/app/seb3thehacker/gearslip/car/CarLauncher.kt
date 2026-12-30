@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -322,6 +323,7 @@ internal fun launchEntry(entry: Entry, navigator: CarNavigator, frame: CarEnviro
 @Composable
 fun CarLauncher() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val navigator = LocalCarNavigator.current
     val frame by CarEnvironment.frame.collectAsState()
 
@@ -333,7 +335,7 @@ fun CarLauncher() {
     fun tileOf(entry: Entry): Tile {
         val id = entry.componentId
         return Tile(
-            entry.builtIn?.let { context.getString(it.labelRes) } ?: entry.label, entry.icon, entry.builtIn?.glyph,
+            entry.builtIn?.let { resources.getString(it.labelRes) } ?: entry.label, entry.icon, entry.builtIn?.glyph,
             broken = markedBroken(context, entry),
             onLongClick = id?.let { { navigator.showAppMenu(it) } },
             id = id,
@@ -536,7 +538,7 @@ private fun LetterBar(
 @Composable
 private fun AppsWallpaper() {
     val context = LocalContext.current
-    remember(context) { CarWallpaper.init(context) }
+    remember(context) { CarWallpaper.apply { init(context) } }
     val mode by CarWallpaper.mode.collectAsState()
     val background = MaterialTheme.colorScheme.background
     val dark = background.luminance() < 0.5f

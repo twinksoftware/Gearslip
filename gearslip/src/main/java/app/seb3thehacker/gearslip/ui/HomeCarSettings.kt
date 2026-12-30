@@ -4,6 +4,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.DarkStyle
@@ -442,6 +443,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val browserEngine by app.seb3thehacker.gearslip.browser.BrowserSettings.searchEngine.collectAsState()
     val browserAdBlock by app.seb3thehacker.gearslip.browser.BrowserSettings.adBlock.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = LocalResources.current
     // Home's status card can turn Gearslip back on, so the Connection summary follows the switch.
     val gearslipEnabled by androidx.compose.runtime.remember { app.seb3thehacker.gearslip.AppSettings.gearslipEnabledFlow(context) }.collectAsState()
 
@@ -450,7 +452,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
     val themes = themeChoices()
     val navBars = navBarChoices()
     val navPositions = navPositionChoices()
-    fun str(id: Int) = context.getString(id)
+    fun str(id: Int) = resources.getString(id)
     // Read again each time Home shows, so a place saved a moment ago is listed.
     val places = androidx.compose.runtime.remember { app.seb3thehacker.gearslip.car.SavedPlaces.all(context) }
     androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
@@ -485,7 +487,7 @@ internal fun HomeCarSettings(onOpen: (CarGroup) -> Unit, modifier: Modifier = Mo
                 place.address.isBlank() -> null
                 i == app.seb3thehacker.gearslip.car.SavedPlaces.HOME -> str(R.string.places_home)
                 i == app.seb3thehacker.gearslip.car.SavedPlaces.WORK -> str(R.string.places_work)
-                else -> place.label.ifBlank { context.getString(R.string.places_other, i - app.seb3thehacker.gearslip.car.SavedPlaces.WORK) }
+                else -> place.label.ifBlank { resources.getString(R.string.places_other, i - app.seb3thehacker.gearslip.car.SavedPlaces.WORK) }
             }
         }.ifEmpty { listOf(str(R.string.places_sub)) }
         CarGroup.WARNINGS -> listOf(
@@ -1185,7 +1187,7 @@ internal fun CarAudioSection() {
 @Composable
 private fun WallpaperRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.remember(context) { app.seb3thehacker.gearslip.car.CarWallpaper.init(context) }
+    androidx.compose.runtime.remember(context) { app.seb3thehacker.gearslip.car.CarWallpaper.apply { init(context) } }
     val mode by app.seb3thehacker.gearslip.car.CarWallpaper.mode.collectAsState()
     val samePhoto by app.seb3thehacker.gearslip.car.CarWallpaper.samePhoto.collectAsState()
     Choice(

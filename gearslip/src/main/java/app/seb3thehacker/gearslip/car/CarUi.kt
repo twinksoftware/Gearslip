@@ -155,7 +155,7 @@ fun CarUi() {
     }
     // The knob counts as a touch: the map's buttons can't be found while they're faded out.
     LaunchedEffect(controlsWake) { CarKeys.focusMoves.collect { controlsWake.touch() } }
-    remember(appContext) { Prefetch.warm(appContext, force = true); CarServices.init(appContext) }
+    remember(appContext) { Prefetch.warm(appContext, force = true); CarServices.apply { init(appContext) } }
     DisposableEffect(Unit) { onDispose { CarServices.shutdown() } }
     // Ask for the phone's sound as soon as the car connects, not only when a media app opens:
     // a video in the web browser or a map's voice needs it too. Asks once, after the car offers

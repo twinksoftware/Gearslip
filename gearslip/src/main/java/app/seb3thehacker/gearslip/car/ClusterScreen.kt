@@ -255,7 +255,7 @@ private fun TurnCard(t: ClusterTurn, unit: Dp) {
 
 @Composable
 private fun NowPlayingLine(modifier: Modifier) {
-    val now = CarServices.mediaOrNull()?.now?.value
+    val now = CarServices.mediaOrNull()?.now?.collectAsState()?.value
     if (now == null || now.title.isEmpty()) return
     Text(
         listOf(now.title, now.artist).filter { it.isNotEmpty() }.joinToString(" · "),

@@ -181,7 +181,8 @@ private fun MapPane(status: CarAppConnection.Status, frame: CarEnvironment.Frame
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val hasLast = CarSettings.lastNav.value != null
+        val lastNav by CarSettings.lastNav.collectAsStateWithLifecycle()
+        val hasLast = lastNav != null
         val hasNavApps by CarServices.hasNavApps.collectAsStateWithLifecycle()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         when (status.phase) {

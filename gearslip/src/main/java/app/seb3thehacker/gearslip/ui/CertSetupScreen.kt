@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import android.net.Uri
@@ -64,6 +65,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun CertSetupScreen(onDone: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var downloadState by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
@@ -98,7 +100,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                 onSuccess = { DownloadState.Success(it.certificate.subjectX500Principal.name) },
                 onFailure = {
                     DownloadState.Error(
-                        if (it is CertDownloader.Unreachable) context.getString(R.string.cert_unreachable)
+                        if (it is CertDownloader.Unreachable) resources.getString(R.string.cert_unreachable)
                         else it.message ?: "Unknown error",
                     )
                 },
@@ -280,7 +282,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                                 val result = withContext(Dispatchers.Default) { runCatching { CertProvider.generate(context) } }
                                 generating = false
                                 result.onSuccess { added = R.string.cert_generated }
-                                    .onFailure { generateError = context.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
+                                    .onFailure { generateError = resources.getString(R.string.cert_generate_failed, it.message.orEmpty()) }
                             }
                         },
                         enabled = !generating,
@@ -340,7 +342,7 @@ fun CertSetupScreen(onDone: () -> Unit) {
                         pendingUri = null
                         added = R.string.cert_imported
                     }.onFailure {
-                        reportError(context.getString(R.string.cert_import_failed))
+                        reportError(resources.getString(R.string.cert_import_failed))
                     }
                 }
             },
