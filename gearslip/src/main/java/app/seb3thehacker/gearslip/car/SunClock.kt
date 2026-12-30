@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationManager
 import app.seb3thehacker.gearslip.AppSettings
@@ -46,6 +47,8 @@ object SunClock {
      * The last known fix, kept to about 10 km for when there is none. Reads only while a car is
      * connected or previewed, takes only what the phone already has, and never asks for a new one.
      */
+    // Without location permission the call throws, which runCatching takes.
+    @SuppressLint("MissingPermission")
     private fun place(context: Context): Pair<Double, Double>? {
         val fix = context.getSystemService(LocationManager::class.java)?.takeIf { Weather.mayLocate }?.let { manager ->
             manager.allProviders

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
@@ -119,6 +120,8 @@ object Weather {
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    // [hasLocationPermission] is checked first.
+    @SuppressLint("MissingPermission")
     private fun locate(context: Context): Location? {
         if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(LocationManager::class.java) ?: return null

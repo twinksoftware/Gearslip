@@ -136,6 +136,8 @@ object CarBluetooth {
      * Called once the car lists its services. Asks on the car screen only if there's pairing to do.
      * [answered] runs when the car answers a pairing request or the pairing finishes.
      */
+    // [device] is null without BLUETOOTH_CONNECT.
+    @SuppressLint("MissingPermission")
     fun onCarConnected(
         service: ServiceDiscovery.BluetoothService,
         open: () -> Unit,
@@ -190,6 +192,8 @@ object CarBluetooth {
      *
      * True when the car was sent something it may answer.
      */
+    // [device] is null without BLUETOOTH_CONNECT.
+    @SuppressLint("MissingPermission")
     fun onScreenWithheld(): Boolean {
         val c = car ?: return false
         if (pairing || announcing) return false

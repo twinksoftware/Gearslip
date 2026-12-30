@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.audio
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -163,6 +164,8 @@ class AudioCaptureService : Service() {
         return START_NOT_STICKY
     }
 
+    // The car is only offered sound after RECORD_AUDIO is granted, and a refusal here is caught.
+    @SuppressLint("MissingPermission")
     private fun beginCapture(token: MediaProjection, startId: Int) {
         val rate = CarAudio.sampleRate
         val channels = CarAudio.channels
