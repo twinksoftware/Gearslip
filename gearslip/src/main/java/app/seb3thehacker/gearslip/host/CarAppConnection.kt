@@ -334,7 +334,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
     private fun onHandshakeAccepted() {
         val app = carApp ?: return
         GearslipLog.i("host: handshake accepted; creating the app")
-        val intent = pendingDestination?.let { autoRoute.arm(); navigateIntent(it) }
+        val intent = pendingDestination?.let { armAutoRoute(it); navigateIntent(it) }
             ?: Intent(Intent.ACTION_MAIN).setComponent(component)
         pendingDestination = null
         call("onAppCreate", onValue = { onCreated() }) {
@@ -349,9 +349,16 @@ class CarAppConnection(private val context: Context, private val session: Sessio
      * result. Coordinates in the link would mean "go exactly here": Organic Maps routed to the
      * phone's own position when it was given them.
      */
-    private fun navigateIntent(destination: String): Intent =
-        Intent(CarContext.ACTION_NAVIGATE, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
-            .setComponent(component)
+    private fun navigateIntent(destination: String): Intent {
+        // A hosted app's own link goes through as written; anything else is words to search for.
+        val link = if (destination.startsWith("geo:")) destination else "geo:0,0?q=" + Uri.encode(destination)
+        return Intent(CarContext.ACTION_NAVIGATE, Uri.parse(link)).setComponent(component)
+    }
+
+    /** A search needs its result picked for the driver; coordinates are already the place. */
+    private fun armAutoRoute(destination: String) {
+        if (!destination.startsWith("geo:") || destination.startsWith("geo:0,0?q=")) autoRoute.arm()
+    }
 
     /**
      * Sends a fresh destination to an app that's already running, instead of tearing it down
@@ -376,7 +383,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
 
     private fun sendDestination(destination: String) {
         val app = carApp ?: return
-        autoRoute.arm()
+        armAutoRoute(destination)
         call("onNewIntent", onValue = {}) {
             app.onNewIntent(navigateIntent(destination), it)
         }
@@ -845,7 +852,18 @@ class CarAppConnection(private val context: Context, private val session: Sessio
         }
 
         override fun startCarApp(intent: Intent?) {
-            GearslipLog.i("host: app wants to start $intent")
+            // Read here, as the intent belongs to the binder call.
+            val asked = CarStart.parse(intent?.action, intent?.dataString)
+            if (asked == null) {
+                GearslipLog.i("host: ignoring a start request for ${intent?.action}")
+                return
+            }
+            main.post {
+                // Only the app the driver is looking at may move them somewhere else.
+                val from = component
+                if (toastOwner !== owner || from == null || !CarServices.isShowing(this@CarAppConnection)) return@post
+                CarServices.appAsked(asked, from)
+            }
         }
 
         override fun finish() {

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.refresh
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -856,6 +857,7 @@ private fun PlaceListNavigationChrome(template: PlaceListNavigationTemplate, mod
             template.isLoading,
             template.itemList,
             Modifier,
+            template.onContentRefreshDelegate,
         )
     }
 }
@@ -869,6 +871,7 @@ private fun PlaceListMapChrome(template: PlaceListMapTemplate, modifier: Modifie
             template.isLoading,
             template.itemList,
             Modifier,
+            template.onContentRefreshDelegate,
         )
     }
 }
@@ -906,10 +909,11 @@ private fun ListPane(
     loading: Boolean,
     itemList: androidx.car.app.model.ItemList?,
     modifier: Modifier,
+    refresh: androidx.car.app.model.OnContentRefreshDelegate? = null,
 ) {
     ChromeSurface(modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)) {
         Column {
-            HeaderBar(title, startAction)
+            HeaderBar(title, startAction, onRefresh = refresh?.let { { it.refresh() } })
             if (loading) Text(stringResource(R.string.media_loading), Modifier.padding(14.dp), style = ChromeType.title)
             else ItemListColumn(itemList)
         }

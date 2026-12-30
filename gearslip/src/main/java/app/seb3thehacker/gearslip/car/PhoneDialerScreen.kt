@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.CarStart
 import app.seb3thehacker.gearslip.call.Favourites
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -511,6 +512,30 @@ private fun ContactsList(context: Context) {
             onDismiss = { pendingCall = null },
         )
     }
+}
+
+/** A hosted app asked to call a number: nothing is dialled until the driver says so. */
+@Composable
+internal fun AppDialPrompt() {
+    val context = LocalContext.current
+    val request by CarServices.appRequest.collectAsState()
+    val asked = request ?: return
+    val dial = asked.start as? CarStart.Dial ?: return
+    val app = remember(asked) {
+        runCatching {
+            val packages = context.packageManager
+            packages.getApplicationInfo(asked.from.packageName, 0).loadLabel(packages).toString()
+        }.getOrDefault(asked.from.packageName)
+    }
+    ConfirmOverlay(
+        title = stringResource(R.string.dialer_call_who, dial.number),
+        line = app,
+        no = stringResource(R.string.cancel),
+        yes = stringResource(R.string.dialer_call),
+        onYes = { placeCall(context, dial.number); CarServices.appRequestDone(asked) },
+        onNo = { CarServices.appRequestDone(asked) },
+        onOutside = { CarServices.appRequestDone(asked) },
+    )
 }
 
 /**

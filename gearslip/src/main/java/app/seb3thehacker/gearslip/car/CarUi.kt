@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.CarStart
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Call
 import app.seb3thehacker.gearslip.call.CarCalls
@@ -165,6 +166,15 @@ fun CarUi() {
     LaunchedEffect(Unit) { app.seb3thehacker.gearslip.update.UpdateChecker.onCarConnected(appContext) }
     // The map follows the light outside, whatever the app's own theme is set to.
     LaunchedEffect(darkOutside) { CarServices.nav.pushConfiguration() }
+
+    // A hosted app asked for directions. Its request to call waits for AppDialPrompt instead.
+    LaunchedEffect(Unit) {
+        CarServices.appRequest.collect { request ->
+            val start = request?.start as? CarStart.Navigate ?: return@collect
+            if (CarServices.navigateFor(request, start.uri, CarEnvironment.frame.value)) navigator.home()
+            CarServices.appRequestDone(request)
+        }
+    }
 
     // The one place with a navigator and a frame to act a voice command on - CarAssistant itself
     // only knows how to listen and speak, not what "open Spotify" means.
@@ -411,6 +421,7 @@ fun CarUi() {
                             // The dashboard is already listing them, so it needs no popup.
                             NotificationPopup(showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard)
                         }
+                        AppDialPrompt()
                         CardPromptOverlay()
                         CallPromptOverlay()
                         BluetoothPairOverlay()

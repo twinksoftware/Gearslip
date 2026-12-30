@@ -8,6 +8,7 @@ import android.media.session.PlaybackState
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.host.CarAppCatalog
 import app.seb3thehacker.gearslip.host.CarAppConnection
+import app.seb3thehacker.gearslip.host.CarStart
 import app.seb3thehacker.gearslip.host.KnownApps
 import app.seb3thehacker.gearslip.host.TemplateApp
 import app.seb3thehacker.gearslip.media.CarMedia
@@ -112,6 +113,39 @@ object CarServices {
         if (!CarSettings.speechServer.value.on && !CarSettings.systemSpeech.value) {
             app.seb3thehacker.gearslip.speech.SpeechEngine.warm(appContext, final = false)
         }
+    }
+
+    // --- what a hosted app asked for -------------------------------------------------------
+
+    class AppRequest(val start: CarStart, val from: ComponentName)
+
+    private val _appRequest = MutableStateFlow<AppRequest?>(null)
+
+    /** A hosted app's `startCarApp`, waiting for the car UI to act on it. */
+    val appRequest: StateFlow<AppRequest?> = _appRequest.asStateFlow()
+
+    fun appAsked(start: CarStart, from: ComponentName) {
+        _appRequest.value = AppRequest(start, from)
+    }
+
+    fun appRequestDone(request: AppRequest) {
+        _appRequest.compareAndSet(request, null)
+    }
+
+    /**
+     * Sends a hosted app's `geo:` link to a map: the asking app if it is one, else the one running,
+     * else the one used last. False when the phone has no map app.
+     */
+    suspend fun navigateFor(request: AppRequest, uri: String, frame: CarEnvironment.Frame): Boolean {
+        val ctx = context ?: return false
+        val maps = withContext(Dispatchers.IO) { CarAppCatalog.installed(ctx) }
+            .filter { it.isNavigation && !KnownApps.isBroken(ctx, it.component.packageName) }
+        val last = CarSettings.lastNav.value?.let(ComponentName::unflattenFromString)
+        val map = listOf(request.from, nav.connectedComponent, last)
+            .firstNotNullOfOrNull { wanted -> maps.firstOrNull { it.component == wanted } }
+            ?: maps.firstOrNull() ?: return false
+        connectNav(map, frame, uri)
+        return true
     }
 
     // --- map -----------------------------------------------------------------------------

@@ -134,6 +134,20 @@ Six draw a map underneath and take chrome over the top:
 virtual display, so Gearslip draws its own and feeds the result back through the template's
 listener.
 
+A `PlaceListMapTemplate` or `PlaceListNavigationTemplate` with an
+`OnContentRefreshListener` gets a refresh button in its header.
+
+### Starting other things
+
+`CarContext.startCarApp` works while your app is on the car screen:
+
+| Intent | What Gearslip does |
+| --- | --- |
+| `CarContext.ACTION_NAVIGATE` with a `geo:` link | Opens your app if it's a map, otherwise the driver's map app, and passes it the link |
+| `Intent.ACTION_DIAL` or `Intent.ACTION_CALL` with a `tel:` link | Shows the number and calls it if the driver agrees |
+
+Gearslip ignores other intents, and numbers that contain `*` or `#`.
+
 ### Content limits
 
 Gearslip reports these limits through the constraint service, and expects you to honour them:

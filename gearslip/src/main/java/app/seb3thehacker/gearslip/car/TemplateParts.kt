@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.changedToUp
 import app.seb3thehacker.gearslip.R
@@ -176,6 +177,7 @@ internal fun HeaderBar(
     startAction: Action? = null,
     endActions: List<Action> = emptyList(),
     actionStrip: ActionStrip? = null,
+    onRefresh: (() -> Unit)? = null,
 ) {
     // Beside a map the action strip already sits at the right edge, so the header must not repeat it;
     // and an app that lists the same action in two places should still see it once.
@@ -183,7 +185,7 @@ internal fun HeaderBar(
     val end = (endActions + if (onMap != null) emptyList() else actionStrip?.actions.orEmpty())
         .filter { it.isDrawable() && (onMap == null || it.identity() !in onMap) }
         .distinctBy { it.identity() }
-    if (title.isEmpty() && startAction == null && end.isEmpty()) return
+    if (title.isEmpty() && startAction == null && end.isEmpty() && onRefresh == null) return
 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -199,6 +201,9 @@ internal fun HeaderBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        onRefresh?.let {
+            GsIconButton(Icons.Filled.Refresh, stringResource(R.string.template_refresh), onClick = it)
+        }
         end.forEach { ActionButton(it) }
     }
 }

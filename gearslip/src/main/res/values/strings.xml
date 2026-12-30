@@ -1237,6 +1237,7 @@
     <string name="browser_bookmark_address">Web address</string>
     <string name="browser_remove">Remove</string>
     <string name="browser_adblock">Block ads and trackers</string>
+    <string name="template_refresh">Refresh</string>
     <string name="browser_adblock_note">Uses filter lists, refreshed weekly over Wi-Fi from the sites that publish them.</string>
     <string name="browser_youtube">Block YouTube video ads</string>
     <string name="browser_youtube_note">Skips the ads inside videos. YouTube changes often, so turn this off if videos stop playing.</string>

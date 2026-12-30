@@ -3,6 +3,15 @@
 
 package app.seb3thehacker.gearslip.car
 
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.EncodeHintType
+import com.google.zxing.BarcodeFormat
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -403,7 +412,7 @@ private fun SignInContent(template: SignInTemplate, modifier: Modifier) {
         when (val method = template.signInMethod) {
             is InputSignInMethod -> InputSignIn(method, Modifier.weight(1f))
             is PinSignInMethod -> Callout(method.pinCode.toString(), Modifier.weight(1f))
-            is QRCodeSignInMethod -> Callout(method.uri.toString(), Modifier.weight(1f))
+            is QRCodeSignInMethod -> QrCode(method.uri.toString(), Modifier.weight(1f))
             is ProviderSignInMethod -> Box(Modifier.weight(1f), Alignment.Center) {
                 ActionRow(listOf(method.action))
             }
@@ -464,6 +473,26 @@ private fun Callout(value: String, modifier: Modifier) {
         )
     }
 }
+
+/** A link to scan with another phone, black on white in either theme so cameras can read it. */
+@Composable
+private fun QrCode(link: String, modifier: Modifier) {
+    val code = remember(link) { qrImage(link) }
+    if (code == null) return Callout(link, modifier)
+    Box(modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+        // No smoothing when scaled up, or the squares blur together.
+        Image(code, contentDescription = link, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxHeight().aspectRatio(1f))
+    }
+}
+
+/** One pixel a square, with the white margin scanners need. Null when the link is too long for a code. */
+private fun qrImage(link: String): ImageBitmap? = runCatching {
+    val matrix = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 4))
+    val pixels = IntArray(matrix.width * matrix.height) {
+        if (matrix[it % matrix.width, it / matrix.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    android.graphics.Bitmap.createBitmap(pixels, matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}.getOrNull()
 
 // --- tabs -----------------------------------------------------------------------------------
 

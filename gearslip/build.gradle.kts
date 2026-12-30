@@ -213,6 +213,8 @@ dependencies {
     // their Bundleables deserialize into.
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)
+    // QR codes on a car app's sign-in screen.
+    implementation(libs.zxing.core)
     implementation(libs.androidx.media)
     // Document-start scripts, so the ad blocker hides ad slots before a page first paints.
     implementation(libs.androidx.webkit)
