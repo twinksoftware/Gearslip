@@ -1,5 +1,7 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.DoNotDisturbOn
@@ -104,23 +106,27 @@ internal fun NavClock(navigator: CarNavigator) {
                 softWrap = false,
             )
         }
-        val status = @Composable {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (quiet) Icon(Icons.Filled.DoNotDisturbOn, stringResource(R.string.notif_dnd), Modifier.size(14.dp))
-                // A side bar is too narrow for the network's name.
-                PhoneLinkIcon(link, label = !vertical)
-                if (battery.percent >= 0) BatteryIcon(battery)
-            }
+        val icons = @Composable {
+            if (quiet) Icon(Icons.Filled.DoNotDisturbOn, stringResource(R.string.notif_dnd), Modifier.size(14.dp))
+            // A side bar is too narrow for the network's name.
+            PhoneLinkIcon(link, label = !vertical)
+            if (battery.percent >= 0) BatteryIcon(battery)
         }
-        // One row along the bottom, with the time at the end. A side bar stacks them.
+        // One row along the bottom, with the time at the end. A side bar puts the time on top, and the
+        // icons under it on as many rows as they need.
         if (vertical) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 time(21)
-                status()
+                FlowRow(
+                    Modifier.widthIn(max = 66.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { icons() }
             }
         } else {
             Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                status()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
                 time(26)
             }
         }
