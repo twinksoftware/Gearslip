@@ -384,6 +384,9 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
         else -> scheme.onSurface
     }
     val hasGlyph = action.icon != null || action.type != Action.TYPE_CUSTOM
+    // Apps hide a button they can't remove by giving it a see-through icon, so draw nothing
+    // behind it, as Android Auto does. It stays a button.
+    val hidden = title.isEmpty() && isSeeThrough(action.icon)
 
     GsIconBox(
         onClick = {
@@ -392,7 +395,7 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
             else action.onClickDelegate?.click("action")
         },
         modifier = modifier,
-        colors = GsColors(background, content),
+        colors = GsColors(if (hidden) Color.Transparent else background, content),
         enabled = action.isEnabled,
         shape = if (title.isEmpty()) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(if (large) 28.dp else 24.dp),
         latched = active,
@@ -542,6 +545,23 @@ private fun AppIconBadge() {
         }
     } ?: return
     Image(icon, contentDescription = null, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+}
+
+/** Whether the app's icon has loaded and has nothing in it to see. */
+@Composable
+private fun isSeeThrough(icon: CarIcon?): Boolean {
+    val context = LocalContext.current
+    // Keyed as in CarGlyph: CarIcon.equals calls any two bitmap icons equal.
+    val key: Any? = icon?.icon?.takeIf { it.type != IconCompat.TYPE_RESOURCE && it.type != IconCompat.TYPE_URI } ?: icon
+    val seeThrough by produceState(false, key) {
+        value = withContext(Dispatchers.IO) {
+            val bitmap = icon.image(context) ?: return@withContext false
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.readPixels(pixels)
+            pixels.all { it ushr 24 < 8 }
+        }
+    }
+    return seeThrough
 }
 
 /** A standard Action carries no icon of its own - the host is expected to supply the glyph. */
