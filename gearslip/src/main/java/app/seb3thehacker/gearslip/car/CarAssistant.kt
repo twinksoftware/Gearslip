@@ -187,7 +187,8 @@ object CarAssistant {
 
     /**
      * Listens once, the same way the assistant does, and hands back what was said without acting
-     * on it. Callbacks arrive on the main thread; [onError] gets a sentence fit to show.
+     * on it. Callbacks arrive on the main thread; [onError] gets a sentence fit to show. [long] is
+     * for a message: the driver can pause to think without being cut off.
      */
     fun dictate(
         onPartial: (String) -> Unit,
@@ -195,9 +196,10 @@ object CarAssistant {
         onError: (String) -> Unit,
         cue: Boolean = true,
         onSpeaking: () -> Unit = {},
+        long: Boolean = false,
     ) {
         cancel()
-        listenOnce(onPartial, onHeard = {}, onResult = onResult, onError = onError, cue = cue, onSpeaking = onSpeaking)
+        listenOnce(onPartial, onHeard = {}, onResult = onResult, onError = onError, cue = cue, onSpeaking = onSpeaking, long = long)
     }
 
     /**
@@ -212,14 +214,16 @@ object CarAssistant {
         onError: (String) -> Unit,
         cue: Boolean = true,
         onSpeaking: () -> Unit = {},
+        long: Boolean = false,
     ) {
         val context = appContext ?: return onError("Speech isn't ready yet.")
         if (CarSettings.systemSpeech.value && SpeechRecognizer.isRecognitionAvailable(context)) {
-            return systemListen(context, onListening, onPartial, onHeard, onResult, onError)
+            return systemListen(context, long, onListening, onPartial, onHeard, onResult, onError)
         }
         SpeechEngine.listen(
             context,
             cue = cue,
+            long = long,
             onSpeaking = onSpeaking,
             onPartial = onPartial,
             onListening = onListening,
@@ -231,6 +235,7 @@ object CarAssistant {
 
     private fun systemListen(
         context: Context,
+        long: Boolean,
         onListening: () -> Unit,
         onPartial: (String) -> Unit,
         onHeard: () -> Unit,
@@ -272,6 +277,11 @@ object CarAssistant {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                // A request only: some recognizers keep their own limit.
+                if (long) {
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechEngine.LONG_PAUSE_MS)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechEngine.LONG_PAUSE_MS)
+                }
             },
         )
     }

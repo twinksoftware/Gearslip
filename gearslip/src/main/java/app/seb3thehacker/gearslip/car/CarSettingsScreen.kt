@@ -58,6 +58,7 @@ fun CarSettingsScreen() {
     val night by CarSettings.nightMode.collectAsState()
     val doNotDisturb by CarSettings.doNotDisturb.collectAsState()
     val hideMessageText by CarSettings.hideMessageText.collectAsState()
+    val autoSendReplies by CarSettings.autoSendReplies.collectAsState()
     val units by CarSettings.units.collectAsState()
     val navBar by CarSettings.navBarMode.collectAsState()
     val navBarPosition by CarSettings.navBarPosition.collectAsState()
@@ -281,6 +282,9 @@ fun CarSettingsScreen() {
                     }
                     item {
                         SwitchRow(stringResource(R.string.car_hide_message_text), stringResource(R.string.car_hide_message_text_note), hideMessageText) { CarSettings.setHideMessageText(it) }
+                    }
+                    item {
+                        SwitchRow(stringResource(R.string.car_auto_send), stringResource(R.string.car_auto_send_note), autoSendReplies) { CarSettings.setAutoSendReplies(it) }
                     }
                 }
                 else -> {

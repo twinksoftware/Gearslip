@@ -237,7 +237,7 @@ private fun VoiceReplyBody(s: VoiceReply.State, n: CarNotification) {
         }
     }
     if (s.phase == VoiceReply.Phase.CONFIRMING) {
-        Text("Say “cancel” or “change it”", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(if (s.autoSend) R.string.msg_say_auto else R.string.msg_say_ask), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
     if ((s.phase == VoiceReply.Phase.READ || s.phase == VoiceReply.Phase.OFFERING) && n.reply != null) {
         QuickReplies(n)
@@ -267,7 +267,8 @@ private fun VoiceReplyBody(s: VoiceReply.State, n: CarNotification) {
                 GsButton(onClick = VoiceReply::cancel, tone = GsTone.Neutral, modifier = wide) { Text(stringResource(R.string.cancel)) }
             VoiceReply.Phase.CONFIRMING -> {
                 GsButton(onClick = VoiceReply::cancel, tone = GsTone.Neutral, modifier = wide) { Text(stringResource(R.string.cancel)) }
-                GsButton(onClick = VoiceReply::sendNow, modifier = wide) { Text(stringResource(R.string.msg_send_now)) }
+                GsButton(onClick = VoiceReply::change, tone = GsTone.Neutral, modifier = wide) { Text(stringResource(R.string.msg_change)) }
+                GsButton(onClick = VoiceReply::sendNow, modifier = wide) { Text(stringResource(if (s.autoSend) R.string.msg_send_now else R.string.msg_send)) }
             }
             VoiceReply.Phase.ERROR -> {
                 GsButton(onClick = VoiceReply::cancel, tone = GsTone.Neutral, modifier = wide) { Text(stringResource(R.string.close)) }
@@ -289,7 +290,7 @@ private fun voiceHeading(s: VoiceReply.State, who: String): String = when (s.pha
     VoiceReply.Phase.READING, VoiceReply.Phase.READ -> who
     VoiceReply.Phase.OFFERING, VoiceReply.Phase.ASKING -> stringResource(R.string.msg_reply_to, who)
     VoiceReply.Phase.LISTENING -> stringResource(R.string.msg_listening)
-    VoiceReply.Phase.CONFIRMING -> stringResource(R.string.msg_sending_to, who)
+    VoiceReply.Phase.CONFIRMING -> stringResource(if (s.autoSend) R.string.msg_sending_to else R.string.msg_send_to, who)
     VoiceReply.Phase.SENT -> stringResource(R.string.msg_sent_to, who)
     VoiceReply.Phase.ERROR -> stringResource(R.string.msg_reply_failed)
     VoiceReply.Phase.IDLE -> ""

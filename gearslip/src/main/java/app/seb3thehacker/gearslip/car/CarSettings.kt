@@ -93,6 +93,7 @@ object CarSettings {
     private const val KEY_OPEN = "car_open_on_connect"
     private const val KEY_NIGHT = "car_night_mode"
     private const val KEY_HIDE_MESSAGE_TEXT = "car_hide_message_text"
+    private const val KEY_AUTO_SEND_REPLIES = "car_auto_send_replies"
     private const val KEY_DO_NOT_DISTURB = "car_do_not_disturb"
     private const val KEY_PIPE_AUDIO = "car_pipe_audio"
     private const val KEY_AUDIO_CARS = "car_audio_through_gearslip_cars"
@@ -531,12 +532,21 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
 
     private val hideMessageTextFlow = MutableStateFlow(false)
     private val doNotDisturbFlow = MutableStateFlow(false)
+    private val autoSendRepliesFlow = MutableStateFlow(false)
 
     /** Passengers can read the car screen: show who wrote, but not what. */
     val hideMessageText: StateFlow<Boolean> = hideMessageTextFlow
 
     /** No popups; notifications still collect in the list. */
     val doNotDisturb: StateFlow<Boolean> = doNotDisturbFlow
+
+    /** A voice reply sends by itself after it's read back. Off, Gearslip asks first. */
+    val autoSendReplies: StateFlow<Boolean> = autoSendRepliesFlow
+
+    fun setAutoSendReplies(on: Boolean) {
+        autoSendRepliesFlow.value = on
+        AppSettings.putString(app, KEY_AUTO_SEND_REPLIES, on.toString())
+    }
 
     fun setHideMessageText(on: Boolean) {
         hideMessageTextFlow.value = on
@@ -724,6 +734,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "false") == "true"
         bluetoothWarningFlow.value = AppSettings.getString(app, KEY_BLUETOOTH_WARNING, "true") == "true"
         locationWarningFlow.value = AppSettings.getString(app, KEY_LOCATION_WARNING, "true") == "true"
+        autoSendRepliesFlow.value = AppSettings.getString(app, KEY_AUTO_SEND_REPLIES, "false") == "true"
         hideMessageTextFlow.value = AppSettings.getString(app, KEY_HIDE_MESSAGE_TEXT, "false") == "true"
         doNotDisturbFlow.value = AppSettings.getString(app, KEY_DO_NOT_DISTURB, "false") == "true"
         nightFlow.value = runCatching {

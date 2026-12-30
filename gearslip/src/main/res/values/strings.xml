@@ -754,6 +754,11 @@
     <string name="msg_stop">Stop</string>
     <string name="msg_no">No</string>
     <string name="msg_send_now">Send now</string>
+    <string name="msg_send">Send</string>
+    <string name="msg_change">Change</string>
+    <string name="msg_send_to">Send to %1$s?</string>
+    <string name="msg_say_ask">Say “send”, “change it”, or “cancel”</string>
+    <string name="msg_say_auto">Say “cancel” or “change it”</string>
     <string name="msg_type">Type</string>
 
     <!--  -->
@@ -911,6 +916,8 @@
     <string name="notif_dnd">Do not disturb</string>
     <string name="notif_dnd_on">Do not disturb on</string>
     <string name="notif_dnd_note">No message popups. Notifications still collect in the list.</string>
+    <string name="car_auto_send">Send replies automatically</string>
+    <string name="car_auto_send_note">Send a spoken reply 10 seconds after Gearslip reads it back. When off, Gearslip asks whether to send, change, or cancel it.</string>
     <string name="car_hide_message_text">Hide message text</string>
     <string name="car_hide_message_text_note">Show who wrote, not what they wrote. The Read button still reads it aloud.</string>
     <string name="summary_dnd_off">Popups on</string>

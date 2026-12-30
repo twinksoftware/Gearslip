@@ -663,6 +663,9 @@ val appColors by CarSettings.appColors.collectAsState()
             Toggle(stringResource(R.string.notif_dnd), doNotDisturb, CarSettings::setDoNotDisturb, note = stringResource(R.string.notif_dnd_note))
             SettingsDivider()
             Toggle(stringResource(R.string.car_hide_message_text), hideMessageText, CarSettings::setHideMessageText, note = stringResource(R.string.car_hide_message_text_note))
+            SettingsDivider()
+            val autoSend by CarSettings.autoSendReplies.collectAsState()
+            Toggle(stringResource(R.string.car_auto_send), autoSend, CarSettings::setAutoSendReplies, note = stringResource(R.string.car_auto_send_note))
         }
         CarGroup.PERMISSIONS, CarGroup.USAGE, CarGroup.ABOUT -> Unit
         CarGroup.CONNECTION -> {

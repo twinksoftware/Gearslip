@@ -57,6 +57,10 @@ object SpeechEngine {
     private const val NO_SPEECH_S = 6f
     /** Quiet after the last word that ends the phrase. */
     private const val END_SILENCE_S = 1.0f
+    /** The same three limits for a dictated message, where people stop to think between words. */
+    internal const val LONG_PAUSE_MS = 2_500L
+    private const val LONG_NO_SPEECH_MS = 10_000L
+    private const val LONG_MAX_S = 30f
     private const val CUE_VOLUME = 80
     private const val IDLE_UNLOAD_MS = 5 * 60_000L
     /** How long the car gets to start sending once asked, before the phone's microphone takes over. */
@@ -135,11 +139,12 @@ object SpeechEngine {
      * Listens for one phrase. [cue] plays a short tone first, so the driver knows when to talk.
      * [onPartial] gets the words so far as they're recognized, [onSpeaking] fires at the first
      * word, [onHeard] when the driver stops; [onResult] gets the text, [onError] a sentence fit to
-     * show on the car screen.
+     * show on the car screen. [long] gives a dictated message more time: see [LONG_PAUSE_MS].
      */
     fun listen(
         context: Context,
         cue: Boolean = true,
+        long: Boolean = false,
         onSpeaking: () -> Unit = {},
         onPartial: (String) -> Unit = {},
         onListening: () -> Unit = {},
@@ -163,7 +168,7 @@ object SpeechEngine {
                     if (cue) cue()
                     if (id != run) return@execute
                     post(onListening)
-                    val wav = record(id, onSpeaking = { post(onSpeaking) }) ?: return@execute post { onError("Didn't catch that.") }
+                    val wav = record(id, long, onSpeaking = { post(onSpeaking) }) ?: return@execute post { onError("Didn't catch that.") }
                     if (id != run) return@execute
                     post(onHeard)
                     val text = ServerSpeech.transcribe(server, wav).let(::clean)
@@ -191,7 +196,7 @@ object SpeechEngine {
                 if (cue) cue()
                 if (id != run) return@execute
                 post(onListening)
-                stream(app, r, id, onSpeaking = { post(onSpeaking) }, onPartial = { post { onPartial(it) } }, onStopped = { post(onHeard) })
+                stream(app, r, id, long, onSpeaking = { post(onSpeaking) }, onPartial = { post { onPartial(it) } }, onStopped = { post(onHeard) })
             } catch (t: Throwable) {
                 GearslipLog.e("speech: listening failed", t)
                 return@execute post { onError("The microphone isn't available right now.") }
@@ -217,6 +222,7 @@ object SpeechEngine {
         context: Context,
         r: OnlineRecognizer,
         id: Int,
+        long: Boolean,
         onSpeaking: () -> Unit,
         onPartial: (String) -> Unit,
         onStopped: () -> Unit,
@@ -225,12 +231,14 @@ object SpeechEngine {
         val s = r.createStream()
         val frame = ShortArray(CHUNK)
         val samples = FloatArray(CHUNK)
-        // The whole phrase, for the final read; [MAX_S] and a little over is the most it can hold.
-        val phrase = FloatArray((RATE * (MAX_S + 1)).toInt())
+        // The whole phrase, for the final read; the longest one allowed and a little over is all it can hold.
+        val maxS = if (long) LONG_MAX_S else MAX_S
+        val phrase = FloatArray((RATE * (maxS + 1)).toInt())
         var held = 0
         var last = ""
         var spoke = false
         var audioMs = 0L
+        var lastWordMs = 0L
         var decodeMs = 0L
         try {
             while (id == run) {
@@ -249,13 +257,22 @@ object SpeechEngine {
                 val text = clean(r.getResult(s).text)
                 if (text != last) {
                     last = text
+                    lastWordMs = audioMs
                     if (text.isNotEmpty() && !spoke) {
                         spoke = true
                         onSpeaking()
                     }
                     onPartial(text)
                 }
-                if (r.isEndpoint(s)) break
+                // The model's own limits are the short ones, fixed when it loads, so a long phrase
+                // is timed here from its last new word.
+                val ended = when {
+                    !long -> r.isEndpoint(s)
+                    audioMs >= (LONG_MAX_S * 1000).toLong() -> true
+                    spoke -> audioMs - lastWordMs >= LONG_PAUSE_MS
+                    else -> audioMs >= LONG_NO_SPEECH_MS
+                }
+                if (ended) break
             }
             s.inputFinished()
             while (r.isReady(s)) r.decode(s)
@@ -303,9 +320,12 @@ object SpeechEngine {
     /**
      * One phrase for the driver's own server, as 16 kHz mono WAV. With no model on the phone to
      * say when the driver has finished, loudness does: speech is anything well above the first
-     * moments' background noise, and a second under it ends the phrase. Null when nobody spoke.
+     * moments' background noise, and a second under it ends the phrase, or longer when [long]. Null when nobody spoke.
      */
-    private fun record(id: Int, onSpeaking: () -> Unit): ByteArray? {
+    private fun record(id: Int, long: Boolean, onSpeaking: () -> Unit): ByteArray? {
+        val pauseMs = if (long) LONG_PAUSE_MS else (END_SILENCE_S * 1000).toLong()
+        val noSpeechMs = if (long) LONG_NO_SPEECH_MS else (NO_SPEECH_S * 1000).toLong()
+        val maxMs = ((if (long) LONG_MAX_S else MAX_S) * 1000).toLong()
         val mic = carMic() ?: phoneMic()
         val frame = ShortArray(CHUNK)
         val pcm = java.io.ByteArrayOutputStream()
@@ -336,9 +356,9 @@ object SpeechEngine {
                 } else {
                     quietMs += ms
                 }
-                if (spoke && quietMs >= (END_SILENCE_S * 1000).toLong()) break
-                if (!spoke && heardMs >= (NO_SPEECH_S * 1000).toLong()) break
-                if (heardMs >= (MAX_S * 1000).toLong()) break
+                if (spoke && quietMs >= pauseMs) break
+                if (!spoke && heardMs >= noSpeechMs) break
+                if (heardMs >= maxMs) break
             }
         } finally {
             mic.close()
