@@ -1,0 +1,8 @@
+• Side nav bar, in the size you choose
+• Favorites in the nav bar, and Signal calls
+• The driving lock holds in tunnels, and passenger unlock covers only typing and parked-only buttons
+• Do not disturb and hidden message text
+• Voice replies are read back before sending
+• Other apps can add nav bar cards, voice commands and spoken directions
+• UK units and a theme that follows the sun
+• Fixes for sound, wireless drives and black screens
