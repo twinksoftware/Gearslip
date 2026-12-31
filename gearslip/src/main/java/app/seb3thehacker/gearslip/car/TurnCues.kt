@@ -42,9 +42,9 @@ private fun turnCue(): Pair<Int, Float>? {
     if (side == 0) return null
     val meters = turn.distance?.let(NavTurn::toMeters)
     val strength = when {
-        (turn.seconds != null && turn.seconds <= NOW_SECONDS) || (meters != null && meters <= NOW_METERS) -> 1f
-        meters != null && meters <= NEAR_METERS -> 0.85f
-        meters != null && meters <= SOON_METERS -> 0.65f
+        (turn.seconds != null && turn.seconds <= NOW_SECONDS) || (meters != null && meters <= NOW_METERS) -> 0.7f
+        meters != null && meters <= NEAR_METERS -> 0.55f
+        meters != null && meters <= SOON_METERS -> 0.4f
         else -> 0f
     }
     return side to strength
@@ -94,7 +94,7 @@ internal fun TurnGlowOverlay() {
     )
 }
 
-private val GLOW_WIDTH = 120.dp
+private val GLOW_WIDTH = 72.dp
 private const val SOLID = 0.15f
 private const val POLL_MS = 500L
 private const val FADE_MS = 600
