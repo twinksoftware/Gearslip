@@ -19,7 +19,7 @@ Binaries:
 Builds:
   - versionName: 0.6.1-alpha
     versionCode: 6011
-    commit: v0.6.1-alpha
+    commit: 871706544ee18a93f1ccfe9fecfa31b0a2417ea4
     subdir: gearslip
     sudo:
       - apt-get update
