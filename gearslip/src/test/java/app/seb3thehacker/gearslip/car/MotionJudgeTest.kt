@@ -10,8 +10,8 @@ import org.junit.Test
 class MotionJudgeTest {
     private val judge = MotionJudge()
 
-    private fun see(speed: Float? = null, fresh: Boolean = true, gps: Boolean? = null, status: Int? = null) =
-        judge.judge(speed?.let { Reading(it, fresh) }, gps, status)
+    private fun see(speed: Float? = null, fresh: Boolean = true, gps: Boolean? = null, status: Int? = null, park: Boolean = false, at: Long = 0L) =
+        judge.judge(speed?.let { Reading(it, fresh) }, gps, status, park, at)
 
     @Test
     fun `with no speed at all, video is held back and typing is not`() {
@@ -86,5 +86,28 @@ class MotionJudgeTest {
     fun `a status that has locked before unlocks at zero`() {
         assertEquals(setOf(Restriction.VIDEO, Restriction.KEYBOARD), see(status = 3).restrictions)
         assertTrue(see(status = 0).restrictions.isEmpty())
+    }
+
+    @Test
+    fun `a car in Park unlocks with no speed and no question`() {
+        val state = see(park = true)
+        assertTrue(state.restrictions.isEmpty())
+        assertFalse(state.canConfirmParked)
+        assertEquals(Source.UNKNOWN, see().source)
+    }
+
+    @Test
+    fun `parking in a garage unlocks once the last fix runs out`() {
+        see(gps = true)
+        assertTrue(see(gps = true, park = true, at = 0L).locked)
+        assertTrue(see(gps = true, park = true, at = 15_000L).locked)
+        assertTrue(see(park = true, at = 16_000L).restrictions.isEmpty())
+    }
+
+    @Test
+    fun `a car that says Park all through a drive isn't believed`() {
+        see(gps = true, park = true, at = 0L)
+        see(gps = true, park = true, at = 20_000L)
+        assertEquals(Source.LOST, see(park = true, at = 40_000L).source)
     }
 }

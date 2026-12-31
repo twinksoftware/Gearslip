@@ -27,6 +27,9 @@ import kotlinx.coroutines.launch
  *     { int32 status = 1 } is a bitmask of [Restriction]s, 0 for none. Many cars set it by gear
  *     or parking brake, so it doesn't count while there's a speed to go by.
  *
+ * With no speed, a car whose gear (sensor 8) says Park is parked. The parking brake doesn't count:
+ * aftermarket units are often wired to report it always on.
+ *
  * With none of them, Gearslip doesn't guess that the car is parked: see [MotionJudge].
  *
  * The lock comes on at once, but goes off only after [SETTLE_MS] of standing still, so a stop at
@@ -43,7 +46,7 @@ object DrivingState {
         MESSAGE_LENGTH(16),
     }
 
-    enum class Source { NONE, CAR_STATUS, CAR_SPEED, PHONE_GPS, PRETEND, LOST, UNKNOWN, CONFIRMED }
+    enum class Source { NONE, CAR_STATUS, CAR_SPEED, PHONE_GPS, PRETEND, CAR_PARK, LOST, UNKNOWN, CONFIRMED }
 
     data class State(
         val moving: Boolean = false,
@@ -66,7 +69,9 @@ object DrivingState {
     private const val FRESH_MS = 5_000L
     private const val SETTLE_MS = 3_000L
     private const val TICK_MS = 500L
+    private const val SENSOR_GEAR = 8
     private const val SENSOR_DRIVING_STATUS = 13
+    internal const val GEAR_PARK = 101
 
     private val flow = MutableStateFlow(State())
     val state: StateFlow<State> = flow
@@ -86,6 +91,8 @@ object DrivingState {
 
     /** The car's last driving status this connection, or null if it never sent one. */
     @Volatile private var carStatus: Int? = null
+    /** The gear the car last sent, or null. It sends one only when it changes. */
+    @Volatile private var carGear: Int? = null
     /** What a CarPlay car last sent, in metres per second, and when. */
     @Volatile private var carPlaySpeed: Pair<Float, Long>? = null
     private var judge = MotionJudge()
@@ -114,12 +121,20 @@ object DrivingState {
         carPlaySpeed = null
         judge = MotionJudge()
         carStatus = null
+        carGear = null
         lastActiveAt = 0L
         flow.value = State()
     }
 
-    /** Called with each SensorBatch; picks out the driving status, if this one carries it. */
+    /** Called with each SensorBatch; picks out the gear and the driving status, if this one carries them. */
     fun onSensorEvent(body: ByteArray) {
+        Wire.allBytes(Wire.fields(body), SENSOR_GEAR).lastOrNull()?.let { bytes ->
+            val gear = Wire.varint(Wire.fields(bytes), 1)?.toInt()
+            if ((gear == GEAR_PARK) != (carGear == GEAR_PARK)) {
+                GearslipLog.i("driving lock: the car is ${if (gear == GEAR_PARK) "in Park" else "out of Park"}")
+            }
+            carGear = gear
+        }
         val bytes = Wire.allBytes(Wire.fields(body), SENSOR_DRIVING_STATUS).lastOrNull() ?: return
         val status = Wire.varint(Wire.fields(bytes), 1)?.toInt() ?: 0
         if (status != carStatus) {
@@ -185,6 +200,8 @@ object DrivingState {
             car = androidAuto ?: carPlay,
             gpsMoving = if (CarMotion.hasFix) CarMotion.moving else null,
             status = carStatus,
+            inPark = carGear == GEAR_PARK,
+            now = now,
         )
     }
 }
@@ -195,7 +212,7 @@ internal class Reading(val speed: Float, val fresh: Boolean)
 /**
  * Turns what the car and the phone say into a [DrivingState.State], for one connection.
  *
- * With no speed at all, the lock doesn't fall open:
+ * With no speed, a car in Park is parked. Otherwise the lock doesn't fall open:
  *  - A car last seen moving stays locked, as in a tunnel.
  *  - Otherwise only [DrivingState.Restriction.VIDEO] is held back: video, the browser, screen
  *    sharing, and phone apps not made for driving. Typing stays, so a driver in a garage with no
@@ -211,23 +228,39 @@ internal class MotionJudge {
     /** Likewise for the driving status, which LIVI and aftermarket units leave at 0 at any speed. */
     private var statusProven = false
 
+    /** Since when the car has moved while its gear said Park, or null. */
+    private var movingInParkSince: Long? = null
+    /** Its gear kept saying Park on the move, so it means nothing on this car. */
+    private var parkDisproven = false
+
     fun confirmParked() {
         confirmedParked = true
         wasMoving = false
     }
 
-    fun judge(car: Reading?, gpsMoving: Boolean?, status: Int?): DrivingState.State {
+    fun judge(car: Reading?, gpsMoving: Boolean?, status: Int?, inPark: Boolean, now: Long): DrivingState.State {
         val carMoving = car?.let { it.speed > DrivingState.MOVING_MPS }
         if (carMoving == true) speedProven = true
         val fresh = carMoving?.takeIf { car.fresh }
         (fresh ?: gpsMoving)?.let { moving ->
             wasMoving = moving
             if (moving) confirmedParked = false
+            // The GPS lags behind a car that has just parked, so only a long disagreement counts.
+            if (!moving || !inPark) {
+                movingInParkSince = null
+            } else {
+                val since = movingInParkSince ?: now.also { movingInParkSince = it }
+                if (now - since >= PARK_DOUBT_MS) parkDisproven = true
+            }
             return DrivingState.State(
                 moving,
                 if (moving) DrivingState.MOVING_RESTRICTIONS else emptySet(),
                 if (fresh != null) DrivingState.Source.CAR_SPEED else DrivingState.Source.PHONE_GPS,
             )
+        }
+        if (inPark && !parkDisproven) {
+            wasMoving = false
+            return DrivingState.State(source = DrivingState.Source.CAR_PARK)
         }
         // Nothing says how fast we're going: take the car's word for what's locked.
         if (status != null && status != 0) {
@@ -246,5 +279,9 @@ internal class MotionJudge {
             wasMoving -> DrivingState.State(true, DrivingState.MOVING_RESTRICTIONS, DrivingState.Source.LOST)
             else -> DrivingState.State(false, setOf(DrivingState.Restriction.VIDEO), DrivingState.Source.UNKNOWN)
         }
+    }
+    companion object {
+        /** Longer than a phone fix stays fresh, so a stale one can't disprove Park by itself. */
+        const val PARK_DOUBT_MS = 20_000L
     }
 }
