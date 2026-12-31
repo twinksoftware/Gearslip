@@ -1,0 +1,26 @@
+Gearslip puts your phone's maps, music, calls and messages on your car's screen, in place of Android Auto. It speaks the Android Auto protocol straight to the car, over USB or wireless, with no Google software in the path.
+
+<b>Gearslip is alpha software.</b> It can drop the connection, freeze the car screen or fail to start, and a new release can break a car that worked before. Set it up while parked, and keep another way to navigate.
+
+<b>You supply the certificate.</b> Gearslip ships without one. Import a file, paste a link or generate one. Most cars reject a generated certificate, though LIVI, the open-source head unit software, accepts it.
+
+<b>What it does</b>
+
+<ul>
+<li><b>Maps:</b> Organic Maps, Vela, OsmAnd and other map apps built for car screens, with a large turn card.</li>
+<li><b>Music:</b> browse, search and play from any car-ready media app, with Now Playing, Up Next and lyrics.</li>
+<li><b>Calls:</b> dial or search contacts, and answer or decline on the car screen.</li>
+<li><b>Messages:</b> hear them on arrival and reply by voice.</li>
+<li><b>Voice:</b> ask for a place, a song or a contact. Speech stays on the phone unless you choose a speech server or assistant. Commands are in English for now.</li>
+<li><b>Controls:</b> touch, steering wheel buttons, control knobs and D-pads.</li>
+<li><b>Launcher:</b> Gearslip can be the home screen of an Android head unit, or of a spare phone or tablet on the dash.</li>
+<li><b>Apps:</b> a web browser for the parked car, and an open SDK for writing your own car apps.</li>
+</ul>
+
+Cars that show only CarPlay are in alpha: Gearslip reaches them wirelessly over the CarPlay protocol. It is not CarPlay, and Apple doesn't endorse it.
+
+<b>Privacy</b>
+
+Gearslip needs no adb, root or Shizuku. Usage notes, which show which cars Gearslip works in, stay off unless you turn them on. Lyrics, weather and speech model downloads use outside services, listed in the privacy policy.
+
+Android and Android Auto are trademarks of Google LLC. CarPlay is a trademark of Apple Inc. Gearslip is not affiliated with or endorsed by either company.

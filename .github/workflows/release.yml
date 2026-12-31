@@ -46,6 +46,15 @@ jobs:
       - name: Build release APK
         run: ./gradlew :gearslip:assembleGithubRelease :gearslip:assembleFdroidRelease
 
+      - name: Check the version F-Droid reads
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$aapt2" dump badging build/Gearslip-fdroid-release.apk | head -1)
+          for key in versionCode versionName; do
+            want=$(sed -n "s/^$key=//p" fdroid/version.txt)
+            case $badging in *" $key='$want'"*) ;; *) echo "fdroid/version.txt has the wrong $key: $badging"; exit 1 ;; esac
+          done
+
       - name: Locate APK
         id: apk
         run: |
