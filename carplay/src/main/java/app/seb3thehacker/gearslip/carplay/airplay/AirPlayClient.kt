@@ -2381,6 +2381,23 @@ class AirPlayClient(
         return ScreenStreamInfo(connectionId, dataPort, cipher)
     }
 
+    /** Ends the session the way a phone does, so the car doesn't wait for one that is gone. */
+    fun teardown(timeoutMillis: Int) {
+        try {
+            val (statusLine, _) =
+                request(
+                    "TEARDOWN",
+                    "/",
+                    BinaryPlist.encode(linkedMapOf<String, Any?>()),
+                    timeoutMillis = timeoutMillis,
+                    contentType = "application/x-apple-binary-plist",
+                )
+            log("AIRPLAY: TEARDOWN reply [$statusLine]")
+        } catch (error: IOException) {
+            log("AIRPLAY: TEARDOWN got no reply - ${error.message}")
+        }
+    }
+
     /** RECORD：激活会话（接收端 onSessionActive）。路径用相对 `/`（参考实现同款）。 */
     fun record(): Boolean =
         try {

@@ -167,6 +167,8 @@ class CarPlaySession(
     private val seenCommandTypes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** The car's HID devices, each with its knob or with nothing. */
     private val knobs = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<KnobReports>>()
+    /** The media buttons each of the car's devices holds down, so one press acts once. */
+    private val mediaKeysDown = java.util.concurrent.ConcurrentHashMap<String, Set<Int>>()
     private val hidReportCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val wifiLock = Any()
 
@@ -295,6 +297,7 @@ class CarPlaySession(
         log("CARPLAY: stopping")
         noteEnd("the phone ended it")
         modesEpoch++
+        sayGoodbye()
         retireStream()
         btServer?.detachCurrentSession()
         btClient?.detachCurrentSession()
@@ -309,6 +312,22 @@ class CarPlaySession(
         sessionStarting.set(false)
         if (DebugFileLog.sink == ::log) DebugFileLog.sink = null
         phase(Phase.ENDED, "Disconnected")
+    }
+
+    /**
+     * Tells the car the session is over before its connections close. A smartBox dongle left
+     * without a word refused the phone on its Wi-Fi until Bluetooth went off and on (2026-12-30).
+     * Off the caller's thread, which may be the main one, and never waited for long.
+     */
+    private fun sayGoodbye() {
+        val airplay = client ?: return
+        if (!isProjecting) return
+        val goodbye =
+            Thread({ runCatching { airplay.teardown(GOODBYE_MILLIS.toInt()) } }, "carplay-goodbye").apply {
+                isDaemon = true
+                start()
+            }
+        runCatching { goodbye.join(GOODBYE_MILLIS) }
     }
 
     private fun retireStream() {
@@ -800,6 +819,7 @@ class CarPlaySession(
         // on a network and invite that may be gone.
         ctrl?.resetInviteCount()
         hidReportCounts.clear()
+        mediaKeysDown.clear()
         knobs.clear()
         seenCommandTypes.clear()
         synchronized(wifiLock) {
@@ -870,9 +890,13 @@ class CarPlaySession(
         }
         val keys = descriptor?.let(ConsumerKeys::parseDescriptor)
         if (keys != null) {
-            val usage = keys.usageFor(report[0].toInt() and 0xFF) ?: return
-            val keyCode = ConsumerKeys.keyCodeFor(usage)
-            if (keyCode != 0) listener.onMediaKey(keyCode)
+            val down = keys.usagesFor(report).toSet()
+            val before = mediaKeysDown.put(uuid ?: "?", down).orEmpty()
+            for (usage in down - before) {
+                val keyCode = ConsumerKeys.keyCodeFor(usage)
+                log("CARPLAY: car button ${ConsumerKeys.nameOf(usage)}" + if (keyCode == 0) " has no Android key" else "")
+                if (keyCode != 0) listener.onMediaKey(keyCode)
+            }
             return
         }
         val format = descriptor?.let(TouchReports::formatFromDescriptor)
@@ -1080,6 +1104,8 @@ class CarPlaySession(
          */
         const val SILENT_PATIENCE_MS = 4 * 60_000L
 
+        /** The car answers within a few ms; a dead link mustn't hold up Disconnect. */
+        const val GOODBYE_MILLIS = 700L
         const val HID_LOG_FIRST = 6
         const val HID_LOG_EVERY = 200
     }

@@ -22,6 +22,7 @@ import app.seb3thehacker.gearslip.carplay.CarPlaySession
 import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
+import app.seb3thehacker.gearslip.carplay.bt.AdapterMode
 import app.seb3thehacker.gearslip.carplay.bt.CarCallListener
 import app.seb3thehacker.gearslip.carplay.bt.PairingWatcher
 import app.seb3thehacker.gearslip.carplay.bt.TargetDevicePrefs
@@ -377,8 +378,11 @@ object AppleCarLink {
                 this.listener = null
                 waiting.also { waiting = null }
             }
-        // A stale line is hung up, and the car calls again on a fresh one.
-        val ours = call?.takeIf { it.open && !it.stale && it.address.equals(device.address, ignoreCase = true) }
+        // A stale line is hung up, and the car calls again on a fresh one. A dongle doesn't: hung
+        // up after 29 s it stayed away until Bluetooth went off and on, so its line is used.
+        val keepsLine = AdapterMode.looksLikeAdapter(name)
+        val ours = call?.takeIf { it.open && (!it.stale || keepsLine) && it.address.equals(device.address, ignoreCase = true) }
+        if (call != null) log.i("the car's held call: ${call.heldSeconds} s old, open=${call.open}, used=${ours != null}")
         if (ours == null) call?.close()
         created.start(ours)
         startStatus(created)

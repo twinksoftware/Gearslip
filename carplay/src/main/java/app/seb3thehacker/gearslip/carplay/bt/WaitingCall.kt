@@ -29,6 +29,9 @@ class WaitingCall(
      */
     val stale: Boolean get() = (System.nanoTime() - since) / 1_000_000 > FRESH_MILLIS
 
+    /** How long the car has been held. */
+    val heldSeconds: Long get() = (System.nanoTime() - since) / 1_000_000_000
+
     @Volatile
     var open = true
         private set
