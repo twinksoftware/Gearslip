@@ -1273,7 +1273,7 @@ private fun PassengerUnlockToggle() {
         stringResource(R.string.car_passenger_unlock),
         on,
         { want -> if (want) warning = true else CarSettings.setPassengerUnlock(false) },
-        note = stringResource(R.string.car_passenger_unlock_note),
+        note = stringResource(R.string.car_passenger_unlock_typing),
     )
     if (warning) {
         AlertDialog(

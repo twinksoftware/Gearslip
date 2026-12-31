@@ -93,7 +93,7 @@ object CarServices {
     fun init(appContext: Context) {
         context = appContext.applicationContext
         app.seb3thehacker.gearslip.notify.CarMotion.start(appContext)
-        DrivingState.start()
+        DrivingState.start(appContext)
         DrivingLock.init(appContext)
         CarCards.askForCards(appContext)
         app.seb3thehacker.gearslip.call.CarCalls.start(appContext)
@@ -402,8 +402,9 @@ object CarServices {
 
     /** The car went away: nothing should keep running for a screen that no longer exists. */
     fun shutdown() {
-        context?.let { app.seb3thehacker.gearslip.notify.CarMotion.stop(it) }
+        // First, or its next tick would start the GPS again.
         DrivingState.stop()
+        context?.let { app.seb3thehacker.gearslip.notify.CarMotion.stop(it) }
         DrivingLock.clear()
         app.seb3thehacker.gearslip.call.CarCalls.stop()
         runCatching { nav.disconnect() }

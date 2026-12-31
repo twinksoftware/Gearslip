@@ -56,6 +56,9 @@ class AdapterIapLink(
     /** The car said something new about itself: where it is, how fast, its range. */
     var onCarReadings: ((CarReadings) -> Unit)? = null
 
+    /** The car's speed in metres per second, each time it sends one, changed or not. */
+    var onCarSpeed: ((Double) -> Unit)? = null
+
     private var readings = CarReadings()
     private val sentencesSeen = HashSet<String>()
     private var vehicleStatusLogged = 0
@@ -440,6 +443,7 @@ class AdapterIapLink(
         for (name in CarReadingsParser.sentenceNames(body)) {
             if (sentencesSeen.add(name)) log("ADAPTER-IAP: the car sends $name")
         }
+        CarReadingsParser.speed(body)?.let { onCarSpeed?.invoke(it) }
         updateReadingsLocked(CarReadingsParser.location(body, readings))
     }
 

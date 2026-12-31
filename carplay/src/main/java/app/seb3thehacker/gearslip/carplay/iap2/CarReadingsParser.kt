@@ -18,6 +18,12 @@ object CarReadingsParser {
         before: CarReadings,
     ): CarReadings = sentences(body).fold(before, ::sentence)
 
+    /**
+     * The speed in this one body, in metres per second, or null when it holds none. Takes the
+     * faster of the wheels and the satellites, so one stuck at zero can't pass for standing still.
+     */
+    fun speed(body: ByteArray): Double? = location(body, CarReadings()).let { listOfNotNull(it.wheelSpeed, it.speed).maxOrNull() }
+
     fun vehicleStatus(
         body: ByteArray,
         before: CarReadings,

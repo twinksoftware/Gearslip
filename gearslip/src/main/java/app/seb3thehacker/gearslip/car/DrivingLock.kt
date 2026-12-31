@@ -33,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,47 +61,48 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * What the driving lock covers while [DrivingState] says the car is moving, and how a passenger
- * gets past it.
+ * What the driving lock covers while [DrivingState] says the car is moving, and who gets past it.
  *
  *  - [Tier.PASSENGER]: typing, parked-only taps, long text. A passenger unlocks it on the car
  *    screen by holding a button on their side for [HOLD_MS].
- *  - [Tier.DOUBLE]: the web browser and screen-shared apps not made for driving. The hold, then
- *    a tap on the phone, which has to be unlocked to take it.
- *  - [Tier.NEVER]: video. Many places ban video the driver can see, whoever watches it.
+ *  - [Tier.PARKED]: the web browser, the phone's screen, and phone apps not made for driving.
+ *    All of them can show video, so no passenger unlocks them.
+ *  - [Tier.VIDEO]: video apps. Locked like [Tier.PARKED], and the cover says so.
  *
  * Passenger unlock is off unless the driver turned it on ([CarSettings.passengerUnlockActive]).
  * An unlock lasts [UNLOCK_MS], or until the car screen changes, whichever comes first.
+ *
+ * When nothing says whether the car moves ([DrivingState.State.canConfirmParked]), the cover
+ * offers "I'm parked" instead, which someone confirms on the unlocked phone.
  */
 object DrivingLock {
 
-    enum class Tier { PASSENGER, DOUBLE, NEVER }
-
-    private class Unlock(val tier: Tier, val until: Long)
+    enum class Tier { PASSENGER, PARKED, VIDEO }
 
     private const val UNLOCK_MS = 5 * 60_000L
     private const val PHONE_WAIT_MS = 60_000L
     internal const val HOLD_MS = 2_000L
     private const val CHANNEL = "driving_lock"
     private const val NOTIFICATION_ID = 0x6c6f636b
-    internal const val ACTION_UNLOCK = "app.seb3thehacker.gearslip.action.PASSENGER_UNLOCK"
+    internal const val ACTION_UNLOCK = "app.seb3thehacker.gearslip.action.PARKED"
 
-    private val unlockFlow = MutableStateFlow<Unlock?>(null)
+    /** When the passenger unlock ends, or null with none. */
+    private val unlockFlow = MutableStateFlow<Long?>(null)
     private val phoneWaitFlow = MutableStateFlow(false)
-    /** True while the car screen waits for the phone to confirm a double-lock unlock. */
+    /** True while the car screen waits for the phone to confirm the car is parked. */
     val waitingForPhone: StateFlow<Boolean> = phoneWaitFlow
 
-    private val promptFlow = MutableStateFlow<Tier?>(null)
-    /** The tier the passenger prompt is open for, or null when it's closed. */
-    val prompt: StateFlow<Tier?> = promptFlow
+    private val promptFlow = MutableStateFlow(false)
+    /** Whether the passenger prompt is open. */
+    val prompt: StateFlow<Boolean> = promptFlow
 
     /** Opens the passenger prompt over the whole car screen. */
-    fun ask(tier: Tier) {
-        if (CarSettings.passengerUnlockActive && tier != Tier.NEVER) promptFlow.value = tier
+    fun ask() {
+        if (CarSettings.passengerUnlockActive) promptFlow.value = true
     }
 
     fun closePrompt() {
-        promptFlow.value = null
+        promptFlow.value = false
     }
 
     private var context: Context? = null
@@ -112,18 +112,25 @@ object DrivingLock {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private var mirrorWatch: Job? = null
+    private var parkedWatch: Job? = null
 
     fun init(appContext: Context) {
         context = appContext.applicationContext
+        // A speed arrived while the phone was asking: the question has no point any more.
+        if (parkedWatch?.isActive != true) {
+            parkedWatch = scope.launch {
+                DrivingState.state.collect { if (!it.canConfirmParked) stopAskingPhone() }
+            }
+        }
         // The phone mirror takes the whole frame, so no cover can show over it: the lock ends
         // the mirror instead, and the cover shows over the screen it came from.
         if (mirrorWatch?.isActive != true) {
             mirrorWatch = scope.launch {
                 kotlinx.coroutines.flow.combine(DrivingState.state, unlockFlow, app.seb3thehacker.gearslip.mirror.PhoneMirror.active) { _, _, mirroring ->
-                    mirroring && blocked(Tier.DOUBLE, DrivingState.Restriction.VIDEO)
+                    mirroring && blocked(Tier.PARKED, DrivingState.Restriction.VIDEO)
                 }.collect { stop ->
                     if (stop) {
-                        GearslipLog.i("driving lock: stopped the phone mirror while moving")
+                        GearslipLog.i("driving lock: stopped the phone mirror")
                         app.seb3thehacker.gearslip.mirror.PhoneMirror.requestStop()
                     }
                 }
@@ -135,24 +142,24 @@ object DrivingLock {
      * How an app screen is locked while moving, by its [CarScreen.App] id: null for screens safe
      * while driving. A phone app opts out the way Android Automotive apps do, with
      * `<meta-data android:name="distractionOptimized" android:value="true"/>` on its launch
-     * activity. A video app never unlocks.
+     * activity.
      */
     fun tierFor(context: Context, id: String): Tier? = when {
-        id == "web" -> Tier.DOUBLE
+        id == "web" -> Tier.PARKED
         id.startsWith(NATIVE_APP_PREFIX) -> phoneAppTier(context, id.removePrefix(NATIVE_APP_PREFIX))
         else -> null
     }
 
     private fun phoneAppTier(context: Context, packageName: String): Tier? = runCatching {
         val pm = context.packageManager
-        val launch = pm.getLaunchIntentForPackage(packageName) ?: return@runCatching Tier.DOUBLE
+        val launch = pm.getLaunchIntentForPackage(packageName) ?: return@runCatching Tier.PARKED
         val info = pm.resolveActivity(launch, android.content.pm.PackageManager.GET_META_DATA)?.activityInfo
         when {
-            info?.applicationInfo?.category == android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> Tier.NEVER
+            info?.applicationInfo?.category == android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> Tier.VIDEO
             info?.metaData?.getBoolean("distractionOptimized", false) == true -> null
-            else -> Tier.DOUBLE
+            else -> Tier.PARKED
         }
-    }.getOrDefault(Tier.DOUBLE)
+    }.getOrDefault(Tier.PARKED)
 
     /**
      * Whether [tier] is locked right now. [restriction] narrows it to one of the car's
@@ -161,11 +168,10 @@ object DrivingLock {
     fun blocked(tier: Tier, restriction: DrivingState.Restriction? = null): Boolean =
         blocked(DrivingState.state.value, unlockFlow.value, tier, restriction)
 
-    private fun blocked(state: DrivingState.State, unlock: Unlock?, tier: Tier, restriction: DrivingState.Restriction?): Boolean {
+    private fun blocked(state: DrivingState.State, unlockedUntil: Long?, tier: Tier, restriction: DrivingState.Restriction?): Boolean {
         val restricted = if (restriction == null) state.locked else state.restricts(restriction)
         if (!restricted) return false
-        if (tier == Tier.NEVER || unlock == null || SystemClock.elapsedRealtime() > unlock.until) return true
-        return !(unlock.tier == tier || unlock.tier == Tier.DOUBLE)
+        return tier != Tier.PASSENGER || unlockedUntil == null || SystemClock.elapsedRealtime() > unlockedUntil
     }
 
     /** The car screen moved to [key]: an unlock ends with the screen it was made on. */
@@ -180,46 +186,44 @@ object DrivingLock {
     /** The car went away, or the car stopped: start from locked next time. */
     fun clear() {
         expiry?.cancel()
-        phoneWait?.cancel()
         unlockFlow.value = null
+        promptFlow.value = false
+        stopAskingPhone()
+    }
+
+    private fun stopAskingPhone() {
+        phoneWait?.cancel()
+        if (!phoneWaitFlow.value) return
         phoneWaitFlow.value = false
-        promptFlow.value = null
         context?.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 
     /**
-     * A tap the app marked parked-only, made while moving: offers the passenger prompt when
-     * passenger unlock is on, or says why nothing happened, as Android Auto does.
+     * A parked-only tap the lock held back: asks the phone when Gearslip can't tell whether the
+     * car moves, offers the passenger prompt when that can unlock it, or says why nothing
+     * happened, as Android Auto does.
      */
     @androidx.annotation.MainThread
     fun parkedOnlyTapped(tier: Tier = Tier.PASSENGER) {
-        if (CarSettings.passengerUnlockActive) {
-            ask(tier)
+        val ctx = context ?: return
+        if (DrivingState.state.value.canConfirmParked) {
+            askPhone()
+            CarToasts.show(this, ctx.getString(R.string.drive_lock_tap_phone), androidx.car.app.CarToast.LENGTH_LONG)
             return
         }
-        val ctx = context ?: return
+        if (tier == Tier.PASSENGER && CarSettings.passengerUnlockActive) {
+            ask()
+            return
+        }
         CarToasts.show(this, ctx.getString(R.string.drive_lock_parked_only), androidx.car.app.CarToast.LENGTH_SHORT)
     }
 
     /** The passenger held the button on the car screen. */
-    internal fun passengerHeld(tier: Tier) {
-        if (!CarSettings.passengerUnlockActive || tier == Tier.NEVER) return
-        if (tier == Tier.PASSENGER) grant(Tier.PASSENGER, "car screen") else askPhone()
-    }
-
-    /** The phone's notification action: the second key of the double lock. */
-    internal fun phoneConfirmed() {
-        if (!phoneWaitFlow.value) return
-        grant(Tier.DOUBLE, "car screen and phone")
-    }
-
-    private fun grant(tier: Tier, how: String) {
-        phoneWait?.cancel()
-        phoneWaitFlow.value = false
-        context?.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+    internal fun passengerHeld() {
+        if (!CarSettings.passengerUnlockActive) return
         // Logged on purpose: a record that someone confirmed they were a passenger.
-        GearslipLog.i("driving lock: passenger unlocked ${tier.name.lowercase()} for ${UNLOCK_MS / 60_000} min ($how)")
-        unlockFlow.value = Unlock(tier, SystemClock.elapsedRealtime() + UNLOCK_MS)
+        GearslipLog.i("driving lock: passenger unlocked typing and parked-only taps for ${UNLOCK_MS / 60_000} min")
+        unlockFlow.value = SystemClock.elapsedRealtime() + UNLOCK_MS
         expiry?.cancel()
         expiry = scope.launch {
             delay(UNLOCK_MS)
@@ -228,23 +232,35 @@ object DrivingLock {
         }
     }
 
-    private fun askPhone() {
+    /** The phone's notification action. */
+    internal fun phoneConfirmed() {
+        if (!phoneWaitFlow.value) return
+        stopAskingPhone()
+        DrivingState.confirmParked()
+    }
+
+    /** Whether the phone can show the question at all. */
+    internal fun phoneCanAsk(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+
+    /** Asks on the phone whether the car is parked. The phone has to be unlocked to answer. */
+    internal fun askPhone() {
         val ctx = context ?: return
         val manager = ctx.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, ctx.getString(R.string.drive_lock_channel), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, ctx.getString(R.string.drive_lock_channel_name), NotificationManager.IMPORTANCE_HIGH),
         )
-        val intent = Intent(ctx, PassengerUnlockReceiver::class.java).setAction(ACTION_UNLOCK)
+        val intent = Intent(ctx, ParkedReceiver::class.java).setAction(ACTION_UNLOCK)
         val pending = PendingIntent.getBroadcast(ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val action = Notification.Action.Builder(
             Icon.createWithResource(ctx, android.R.drawable.ic_lock_idle_lock),
-            ctx.getString(R.string.drive_lock_phone_action),
+            ctx.getString(R.string.drive_lock_im_parked),
             pending,
         ).setAuthenticationRequired(true).build()
         val notification = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle(ctx.getString(R.string.drive_lock_phone_title))
-            .setContentText(ctx.getString(R.string.drive_lock_phone_body))
+            .setContentTitle(ctx.getString(R.string.drive_lock_ask_title))
+            .setContentText(ctx.getString(R.string.drive_lock_ask_body))
             .setCategory(Notification.CATEGORY_STATUS)
             .setTimeoutAfter(PHONE_WAIT_MS)
             .setAutoCancel(true)
@@ -252,7 +268,7 @@ object DrivingLock {
             .build()
         runCatching { manager.notify(NOTIFICATION_ID, notification) }
             .onFailure { GearslipLog.w("driving lock: could not post the phone confirmation: ${it.message}") }
-        GearslipLog.i("driving lock: waiting for the phone to confirm a passenger unlock")
+        GearslipLog.i("driving lock: asked on the phone whether the car is parked")
         phoneWaitFlow.value = true
         phoneWait?.cancel()
         phoneWait = scope.launch {
@@ -288,8 +304,8 @@ object DrivingLock {
     }
 }
 
-/** Takes the phone notification's Unlock tap. Android has the phone unlocked before it fires. */
-class PassengerUnlockReceiver : BroadcastReceiver() {
+/** Takes the phone notification's I'm parked tap. Android has the phone unlocked before it fires. */
+class ParkedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == DrivingLock.ACTION_UNLOCK) DrivingLock.phoneConfirmed()
     }
@@ -308,7 +324,8 @@ fun DrivingLockCover(
 ) {
     val passengerUnlock by CarSettings.passengerUnlock.collectAsState()
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
-    val canUnlock = passengerUnlock && experimental && tier != DrivingLock.Tier.NEVER
+    val canUnlock = passengerUnlock && experimental && tier == DrivingLock.Tier.PASSENGER
+    val unsure = DrivingState.state.collectAsState().value.canConfirmParked
     Box(
         modifier
             .fillMaxSize()
@@ -322,9 +339,16 @@ fun DrivingLockCover(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(
-                stringResource(if (tier == DrivingLock.Tier.NEVER) R.string.drive_lock_body_video else R.string.drive_lock_body),
+                if (unsure) stringResource(R.string.drive_lock_unsure) else title,
+                style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
+            )
+            Text(
+                when {
+                    unsure -> parkedQuestion()
+                    tier == DrivingLock.Tier.VIDEO -> stringResource(R.string.drive_lock_body_video)
+                    else -> stringResource(R.string.drive_lock_body)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -335,8 +359,9 @@ fun DrivingLockCover(
                         Text(stringResource(R.string.drive_lock_back), style = MaterialTheme.typography.titleMedium)
                     }
                 }
+                if (unsure) ParkedButton()
                 if (canUnlock) {
-                    GsButton({ DrivingLock.ask(tier) }, Modifier.height(56.dp), tone = GsTone.Outline) {
+                    GsButton({ DrivingLock.ask() }, Modifier.height(56.dp), tone = GsTone.Outline) {
                         Text(stringResource(R.string.drive_lock_passenger), style = MaterialTheme.typography.titleMedium)
                     }
                 }
@@ -345,27 +370,48 @@ fun DrivingLockCover(
     }
 }
 
+/** What the cover says when nothing tells whether the car moves: what to tap, or what would fix it. */
+@Composable
+private fun parkedQuestion(): String {
+    val context = LocalContext.current
+    val waiting by DrivingLock.waitingForPhone.collectAsState()
+    return when {
+        waiting -> stringResource(R.string.drive_lock_tap_phone)
+        !DrivingLock.phoneCanAsk(context) -> stringResource(R.string.drive_lock_no_notifications)
+        !app.seb3thehacker.gearslip.notify.CarMotion.permitted(context) -> stringResource(R.string.drive_lock_no_location)
+        else -> stringResource(R.string.drive_lock_no_speed)
+    }
+}
+
+/** Sends the question to the phone. Gone while the phone asks. */
+@Composable
+private fun ParkedButton() {
+    val waiting by DrivingLock.waitingForPhone.collectAsState()
+    if (waiting) return
+    GsButton(DrivingLock::askPhone, Modifier.height(56.dp), tone = GsTone.Outline) {
+        Text(stringResource(R.string.drive_lock_im_parked), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
 /**
  * Asks the passenger to hold a button on their side of the screen: easy from the passenger seat,
- * awkward from behind the wheel. For the double lock it then waits for the phone.
+ * awkward from behind the wheel.
  */
 @Composable
 fun PassengerPromptHost() {
-    val tier by DrivingLock.prompt.collectAsState()
-    tier?.let { PassengerPrompt(it, DrivingLock::closePrompt) }
+    val open by DrivingLock.prompt.collectAsState()
+    if (open) PassengerPrompt(DrivingLock::closePrompt)
 }
 
 @Composable
-private fun PassengerPrompt(tier: DrivingLock.Tier, onDismiss: () -> Unit) {
+private fun PassengerPrompt(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val onRight = remember { DrivingLock.passengerOnRight(context) }
-    val waiting by DrivingLock.waitingForPhone.collectAsState()
-    val blocked = DrivingLock.rememberBlocked(tier)
+    val blocked = DrivingLock.rememberBlocked(DrivingLock.Tier.PASSENGER)
     val dismiss by rememberUpdatedState(onDismiss)
-    var held by remember { mutableStateOf(false) }
-    // Unlocked, or the phone never answered: the prompt has done its job.
-    LaunchedEffect(blocked, waiting, held) {
-        if (!blocked || (held && !waiting)) dismiss()
+    // Unlocked, or the car stopped: the prompt has done its job.
+    LaunchedEffect(blocked) {
+        if (!blocked) dismiss()
     }
     Box(
         Modifier
@@ -389,15 +435,8 @@ private fun PassengerPrompt(tier: DrivingLock.Tier, onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.drive_lock_prompt_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                if (waiting) {
-                    Text(stringResource(R.string.drive_lock_prompt_phone), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                } else {
-                    Text(stringResource(R.string.drive_lock_prompt_body), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    HoldButton(stringResource(R.string.drive_lock_hold)) {
-                        held = true
-                        DrivingLock.passengerHeld(tier)
-                    }
-                }
+                Text(stringResource(R.string.drive_lock_prompt_body), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                HoldButton(stringResource(R.string.drive_lock_hold), DrivingLock::passengerHeld)
                 GsButton(onDismiss, Modifier.height(56.dp), tone = GsTone.Tonal) {
                     Text(stringResource(R.string.drive_lock_cancel), style = MaterialTheme.typography.titleMedium)
                 }
@@ -458,6 +497,8 @@ private fun HoldButton(label: String, onDone: () -> Unit) {
 fun KeyboardLockedBar(modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
     val passengerUnlock by CarSettings.passengerUnlock.collectAsState()
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
+    val unsure = DrivingState.state.collectAsState().value.canConfirmParked
+    val waiting by DrivingLock.waitingForPhone.collectAsState()
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -465,12 +506,19 @@ fun KeyboardLockedBar(modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                stringResource(R.string.drive_lock_keyboard),
+                stringResource(
+                    when {
+                        unsure && waiting -> R.string.drive_lock_tap_phone
+                        unsure -> R.string.drive_lock_unsure
+                        else -> R.string.drive_lock_keyboard
+                    },
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (unsure) ParkedButton()
             if (passengerUnlock && experimental) {
-                GsButton({ DrivingLock.ask(DrivingLock.Tier.PASSENGER) }, Modifier.height(56.dp), tone = GsTone.Outline) {
+                GsButton({ DrivingLock.ask() }, Modifier.height(56.dp), tone = GsTone.Outline) {
                     Text(stringResource(R.string.drive_lock_passenger), style = MaterialTheme.typography.titleMedium)
                 }
             }

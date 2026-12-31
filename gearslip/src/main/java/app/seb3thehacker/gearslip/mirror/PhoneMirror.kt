@@ -48,14 +48,14 @@ object PhoneMirror {
     /**
      * Asks the phone to put up the screen-capture consent dialog. Safe to call from the car.
      * While moving, the whole phone screen is as locked as the browser: nothing starts, and the
-     * car says why or offers the passenger unlock. A mirror already running ends when the lock
+     * car says why. A mirror already running ends when the lock
      * comes on (DrivingLock.init).
      */
     fun requestStart() {
         if (lockedWhileMoving()) {
             GearslipLog.i("driving lock: screen sharing held back while moving")
             pendingLaunch = null
-            app.seb3thehacker.gearslip.car.DrivingLock.parkedOnlyTapped(app.seb3thehacker.gearslip.car.DrivingLock.Tier.DOUBLE)
+            app.seb3thehacker.gearslip.car.DrivingLock.parkedOnlyTapped(app.seb3thehacker.gearslip.car.DrivingLock.Tier.PARKED)
             return
         }
         onStartRequested?.invoke()
@@ -65,7 +65,7 @@ object PhoneMirror {
 
     /** Whether the driving lock keeps the phone's screen off the car right now. */
     fun lockedWhileMoving(): Boolean = app.seb3thehacker.gearslip.car.DrivingLock.blocked(
-        app.seb3thehacker.gearslip.car.DrivingLock.Tier.DOUBLE,
+        app.seb3thehacker.gearslip.car.DrivingLock.Tier.PARKED,
         app.seb3thehacker.gearslip.car.DrivingState.Restriction.VIDEO,
     )
 

@@ -90,6 +90,9 @@ class CarPlaySession(
         /** The car said something new about itself; see [CarReadings]. */
         fun onCarReadings(readings: CarReadings) {}
 
+        /** The car's speed in metres per second, each time it sends one, changed or not. */
+        fun onCarSpeed(metersPerSecond: Double) {}
+
         /** The car's knob turned, in clicks, positive for clockwise. */
         fun onKnobTurn(steps: Int) {}
 
@@ -507,6 +510,7 @@ class CarPlaySession(
             ).also { created ->
                 created.onMediaKey = { listener.onMediaKey(it) }
                 created.onCarReadings = { listener.onCarReadings(it) }
+                created.onCarSpeed = { listener.onCarSpeed(it) }
                 created.setNowPlaying(nowPlaying)
                 created.navigating = navigating
                 created.onTunnelControlSessionComplete = { scheduleModesReclaim(created) }

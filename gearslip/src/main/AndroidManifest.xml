@@ -352,7 +352,7 @@
             android:exported="false" />
 
         <receiver
-            android:name=".car.PassengerUnlockReceiver"
+            android:name=".car.ParkedReceiver"
             android:exported="false" />
 
         <service

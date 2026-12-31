@@ -24,6 +24,7 @@ object Changelog {
                 "Gearslip reads your voice reply back and asks before sending it.",
                 "Other apps can add nav bar cards and answer voice commands.",
                 "A map app can speak its own directions through the car.",
+                "The driving lock holds in tunnels, and a passenger can unlock only typing and parked-only buttons.",
                 "Choose UK units: miles, yards, and °C.",
                 "The app theme can go dark with the sun.",
                 "CarPlay: the car's voice button works, and more cars should connect.",

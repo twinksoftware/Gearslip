@@ -44,6 +44,15 @@ class CarReadingsParserTest {
     }
 
     @Test
+    fun speedIsTheFasterOfWheelsAndSatellites() {
+        val wheels = sentence("PASCD,100.0,C,3,0,1,0.0,0.0")
+        val moving = sentence("GPRMC,120000,A,3731.2600,N,12707.5200,E,010.0,090.0,010126,,,A")
+        assertEquals(0.0, CarReadingsParser.speed(location(wheels))!!, 0.0)
+        assertEquals(5.14444, CarReadingsParser.speed(location(wheels + moving))!!, 1e-6)
+        assertEquals(null, CarReadingsParser.speed(location(sentence("GPGGA,120000,,,,,0,00,,,M,,M,,"))))
+    }
+
+    @Test
     fun readsVehicleStatus() {
         val body = Iap2Csm.u16(3, 325) + Iap2Csm.u16(4, 0xFFFB) + Iap2Csm.u8(6, 0)
         assertEquals(

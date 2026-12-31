@@ -1,0 +1,90 @@
+package app.seb3thehacker.gearslip.car
+
+import app.seb3thehacker.gearslip.car.DrivingState.Restriction
+import app.seb3thehacker.gearslip.car.DrivingState.Source
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MotionJudgeTest {
+    private val judge = MotionJudge()
+
+    private fun see(speed: Float? = null, fresh: Boolean = true, gps: Boolean? = null, status: Int? = null) =
+        judge.judge(speed?.let { Reading(it, fresh) }, gps, status)
+
+    @Test
+    fun `with no speed at all, video is held back and typing is not`() {
+        val state = see()
+        assertEquals(Source.UNKNOWN, state.source)
+        assertTrue(state.restricts(Restriction.VIDEO))
+        assertFalse(state.restricts(Restriction.KEYBOARD))
+        assertFalse(state.locked)
+        assertFalse(state.moving)
+    }
+
+    @Test
+    fun `a tunnel keeps the whole lock on`() {
+        see(gps = true)
+        val state = see()
+        assertEquals(Source.LOST, state.source)
+        assertTrue(state.locked)
+        assertTrue(state.restricts(Restriction.KEYBOARD))
+    }
+
+    @Test
+    fun `stopping where there is still a signal unlocks`() {
+        see(gps = true)
+        assertTrue(see(gps = false).restrictions.isEmpty())
+    }
+
+    @Test
+    fun `confirming parked unlocks until the car is seen moving`() {
+        see(gps = true)
+        see()
+        judge.confirmParked()
+        assertTrue(see().restrictions.isEmpty())
+        assertTrue(see(gps = true).locked)
+        assertEquals(Source.LOST, see().source)
+    }
+
+    @Test
+    fun `a car that went quiet while moving stays locked`() {
+        see(speed = 20f)
+        assertEquals(Source.LOST, see(speed = 20f, fresh = false).source)
+    }
+
+    @Test
+    fun `a car that sends speed only when it changes counts as stopped after zero`() {
+        see(speed = 20f)
+        see(speed = 0f)
+        assertTrue(see(speed = 0f, fresh = false).restrictions.isEmpty())
+    }
+
+    @Test
+    fun `an old zero from a car never seen moving proves nothing`() {
+        see(speed = 0f)
+        assertEquals(Source.UNKNOWN, see(speed = 0f, fresh = false).source)
+    }
+
+    @Test
+    fun `GPS movement outranks an old zero from the car`() {
+        see(speed = 20f)
+        see(speed = 0f)
+        see(speed = 0f, fresh = false, gps = true)
+        assertEquals(Source.LOST, see(speed = 0f, fresh = false).source)
+    }
+
+    @Test
+    fun `a status that is always zero proves nothing`() {
+        assertEquals(Source.UNKNOWN, see(status = 0).source)
+        see(gps = true, status = 0)
+        assertEquals(Source.LOST, see(status = 0).source)
+    }
+
+    @Test
+    fun `a status that has locked before unlocks at zero`() {
+        assertEquals(setOf(Restriction.VIDEO, Restriction.KEYBOARD), see(status = 3).restrictions)
+        assertTrue(see(status = 0).restrictions.isEmpty())
+    }
+}

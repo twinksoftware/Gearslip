@@ -19,6 +19,7 @@ import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.car.CarSettings
 import app.seb3thehacker.gearslip.SessionReport
 import app.seb3thehacker.gearslip.carplay.CarPlaySession
+import app.seb3thehacker.gearslip.car.DrivingState
 import app.seb3thehacker.gearslip.carplay.CarReadings
 import app.seb3thehacker.gearslip.carplay.NowPlayingInfo
 import app.seb3thehacker.gearslip.carplay.audio.AudioSender
@@ -335,6 +336,9 @@ object AppleCarLink {
                 override fun onCarReadings(readings: CarReadings) {
                     carReadingsFlow.value = readings
                 }
+
+                override fun onCarSpeed(metersPerSecond: Double) =
+                    DrivingState.onCarPlaySpeed(metersPerSecond.toFloat())
 
                 override fun onKnobTurn(steps: Int) = CarKeys.onRotate(steps)
 
