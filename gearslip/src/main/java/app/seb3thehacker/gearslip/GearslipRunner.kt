@@ -430,6 +430,7 @@ class GearslipRunner(
                 val guidance = guidanceLink
                 if (guidance != null && guidance.expectsFocusAnswer()) guidance.onFocus(state) else audioLink?.onFocus(state)
             }
+            MSG_NAV_FOCUS_RESPONSE -> log.i("<- NavigationFocusResponse: type=${Protobuf.readInt32Field(body, 1)} (1 the car's, 2 Gearslip's)")
             else -> log.i("unhandled control message id=$messageId (${body.size} bytes) - continuing")
         }
     }
@@ -975,9 +976,15 @@ class GearslipRunner(
         }
         val channel = navigation.serviceId
         log.i("navigation status channel: $channel")
-        clusterNav = ClusterNav(channel, navigation.minimumIntervalMs.toLong()) { id, body ->
-            send(id, body, encrypted = true, channel = channel)
-        }
+        clusterNav = ClusterNav(
+            channel,
+            navigation.minimumIntervalMs.toLong(),
+            requestFocus = { projected ->
+                val type = if (projected) NAV_FOCUS_PROJECTED else NAV_FOCUS_NATIVE
+                send(MSG_NAV_FOCUS_REQUEST, Protobuf.varintField(1, type), encrypted = true)
+                log.i("-> NavigationFocusRequest(${if (projected) "PROJECTED" else "NATIVE"})")
+            },
+        ) { id, body -> send(id, body, encrypted = true, channel = channel) }
         openChannel(channel)
     }
 
@@ -2221,6 +2228,10 @@ class GearslipRunner(
         const val MSG_PING_RESPONSE = 12
         private const val PHONE_PING_MS = 1_000L
         private const val PING_LOG_EVERY = 60
+        const val MSG_NAV_FOCUS_REQUEST = 13
+        const val MSG_NAV_FOCUS_RESPONSE = 14
+        const val NAV_FOCUS_NATIVE = 1L
+        const val NAV_FOCUS_PROJECTED = 2L
         const val MSG_BYEBYE_REQUEST = 15
         const val MSG_BYEBYE_RESPONSE = 16
         const val BYEBYE_USER_SELECTION = 1L

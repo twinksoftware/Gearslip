@@ -52,6 +52,23 @@ class ClusterNavTest {
         }
     }
 
+    @Test fun `navigation focus is asked for with a route and given back after it`() {
+        val sent = mutableListOf<String>()
+        val nav = ClusterNav(6, requestFocus = { sent += if (it) "focus" else "release" }) { id, _ -> sent += "$id" }
+        val sendStatus = ClusterNav::class.java.getDeclaredMethod("sendStatus", Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+        fun status(value: Int): List<String> {
+            sent.clear()
+            sendStatus.invoke(nav, value)
+            return sent.toList()
+        }
+        assertEquals("no route yet, so the car's own navigation is left alone", listOf("32771"), status(2))
+        assertEquals(listOf("32771", "focus"), status(1))
+        assertEquals("rerouting keeps the focus", listOf("32771"), status(3))
+        assertEquals(listOf("32771"), status(1))
+        assertEquals(listOf("32771", "release"), status(2))
+    }
+
     @Test fun `missing channel open status does not start publishing`() {
         val nav = ClusterNav(6) { _, _ -> error("channel was not accepted") }
         nav.onMessage(8, byteArrayOf())

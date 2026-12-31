@@ -19,6 +19,10 @@ import app.seb3thehacker.gearslip.notify.PhoneNavigation
  *   -> NavigationNextTurnDistanceEvent { distance_meters = 1; time_to_turn_seconds = 2;
  *                                        display_distance_e3 = 3; display_distance_unit = 4 }
  *
+ * Gearslip asks for navigation focus on the control channel as a route starts, and gives it back
+ * as the route ends, as Android Auto does. Without it a 2023 Renault Zoe took the turns and left
+ * its dashboard empty; that the focus is what it waits for is untested (issue #206).
+ *
  * Newer cars also take a NavigationState message; the deprecated pair above is what a 2018
  * Uconnect understands. The turn comes from the map app's trip (what the Car App Library hands
  * to clusters), or from its routing card when it sends no trip.
@@ -26,6 +30,8 @@ import app.seb3thehacker.gearslip.notify.PhoneNavigation
 class ClusterNav(
     val channelId: Int,
     minimumIntervalMs: Long = 0,
+    /** Asks the car for navigation focus (true), or gives it back (false). */
+    private val requestFocus: (projected: Boolean) -> Unit = {},
     private val sendOnChannel: (messageId: Int, body: ByteArray) -> Unit,
 ) {
     private val updateIntervalMs = maxOf(TICK_MS, minimumIntervalMs)
@@ -33,6 +39,7 @@ class ClusterNav(
     private var worker: Thread? = null
     private var updatesRequested = true
     private var sentStatus = -1
+    private var focusAsked = false
     private var sentTurn: String? = null
     private var sentDistance: String? = null
 
@@ -90,15 +97,24 @@ class ClusterNav(
             turn.rerouting -> STATUS_REROUTING
             else -> STATUS_ACTIVE
         }
-        if (status != sentStatus) {
-            sendOnChannel(MSG_STATUS, Protobuf.varintField(1, status.toLong()))
-            GearslipLog.i("cluster: -> ${STATUS_NAMES[status]}")
-            sentStatus = status
-            if (status == STATUS_INACTIVE) { sentTurn = null; sentDistance = null }
-        }
+        sendStatus(status)
         if (turn == null || status == STATUS_REROUTING) return
         sendTurn(turn.step)
         turn.distance?.let { sendDistance(it, turn.seconds) }
+    }
+
+    /** Says whether a route is running, and takes or gives back navigation focus with it. */
+    private fun sendStatus(status: Int) {
+        if (status == sentStatus) return
+        sendOnChannel(MSG_STATUS, Protobuf.varintField(1, status.toLong()))
+        GearslipLog.i("cluster: -> ${STATUS_NAMES[status]}")
+        sentStatus = status
+        val guiding = status != STATUS_INACTIVE
+        if (guiding != focusAsked) {
+            focusAsked = guiding
+            requestFocus(guiding)
+        }
+        if (status == STATUS_INACTIVE) { sentTurn = null; sentDistance = null }
     }
 
     private fun sendTurn(step: Step) {
