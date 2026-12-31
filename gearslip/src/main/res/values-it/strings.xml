@@ -179,7 +179,7 @@
     <string name="summary_experimental_hidden">Funzioni sperimentali nascoste</string>
     <string name="home_car">Auto</string>
     <string name="car_group_same">Sono le stesse impostazioni di Impostazioni nell’auto. Una modifica qui si vede anche lì.</string>
-    <string name="car_open_on_connect">Apri alla connessione</string>
+    <string name="car_open_on_connect">Apri alla prima connessione</string>
     <string name="car_size">Dimensione</string>
     <string name="car_app_theme">Tema dell’app</string>
     <string name="car_dark_mode">Modalità scura</string>
@@ -398,7 +398,7 @@
     <string name="carset_version">Versione</string>
     <string name="carset_build">Build</string>
     <string name="carset_whats_new_after">Novità dopo gli aggiornamenti</string>
-    <string name="carset_whats_new_after_sub">Mostra l’elenco delle modifiche una volta, la prima volta che l’auto si connette dopo un aggiornamento.</string>
+    <string name="carset_whats_new_after_sub">Mostra l’elenco delle modifiche, la prima volta che l’auto si connette dopo un aggiornamento.</string>
     <string name="carset_web_default">Pagina iniziale (predefinita): tocca per impostare una pagina</string>
     <string name="carset_web_note">Mostrata dall’app Browser nel launcher. Vale dalla prossima connessione.</string>
     <string name="carset_screen_fit">Adattamento schermo</string>
@@ -406,7 +406,7 @@
     <string name="carset_bottom">Basso</string>
     <string name="carset_save_vehicle">Salva per questo veicolo</string>
     <string name="carset_no_profile">Nessun profilo veicolo corrispondente</string>
-    <string name="carset_audio_note">Tramite Gearslip manda il suono del telefono attraverso la connessione con l’auto, via cavo o senza fili. Android chiede di condividere lo schermo a ogni viaggio, e alcune app lo bloccano. Il Bluetooth suona come farebbe normalmente il telefono, e Android non chiede mai.</string>
+    <string name="carset_audio_note">\"Tramite Gearslip\" manda il suono del telefono all’auto, via cavo o senza fili. Android chiede di condividere lo schermo ad ogni viaggio, e alcune app lo bloccano. Il Bluetooth funziona come farebbe normalmente dal telefono, e Android non chiederà ulteriormente.</string>
     <string name="carset_directions_note">Gearslip legge ad alta voce ogni svolta dagli altoparlanti dell’auto, e la musica si abbassa mentre parla. Disattivalo se la voce della tua app di navigazione si sente già in auto.</string>
     <string name="carset_phone_speech_note">Gearslip attiva questa funzione quando il telefono è in grado di comprendere il parlato offline, in modo che la tua voce rimanga all\'interno del dispositivo. In caso contrario, il servizio del telefono potrebbe inviare la tua voce al suo creatore, ad esempio Google.</string>
     <string name="carset_vehicle_data_note">Aggiunge un riquadro Dati del veicolo: un elenco grezzo e in diretta del canale sensori dell’autoradio. Le etichette dei campi (velocità, giri, carburante...) vengono da altri progetti di reverse engineering e non sono verificate su questa auto: considerale un’ipotesi, non un fatto, finché non ne vedi cambiare una con i tuoi occhi.</string>
@@ -629,7 +629,7 @@
     <string name="phoneapps_touch_off">Il tocco è disattivato. Attiva Gearslip in Impostazioni &gt; Accessibilità sul telefono.</string>
     <!-- What's new in the car -->
     <string name="whatsnew_show_after">Mostra dopo gli aggiornamenti</string>
-    <string name="whatsnew_got_it">Ho capito</string>
+    <string name="whatsnew_got_it">Ok</string>
     <string name="whatsnew_title">Novità della versione %1$s</string>
     <!-- Car keyboard -->
     <string name="keyboard_space">spazio</string>
@@ -946,7 +946,7 @@
     <string name="choice_touch_auto">Auto</string>
     <string name="choice_touch_as_sent">Come li invia l\'auto</string>
     <string name="choice_touch_scaled">Adattato allo schermo</string>
-    <string name="audio_shizuku">Attraverso Gearslip con Shizuku</string>
+    <string name="audio_shizuku">Tramite Gearslip con Shizuku</string>
     <string name="audio_shizuku_sub">Tutte le app si collegano all\'impianto audio dell\'auto, Spotify incluso, senza bisogno di alcun input a ogni avvio. Anche la voce dell\'app di navigazione viene riprodotta. È necessario che l\'app gratuita Shizuku sia in esecuzione.</string>
     <string name="audio_shizuku_missing">Installa l\'app gratuita Shizuku e avviala per prima. Fino a quel momento, Gearslip richiederà, come di consueto, di condividere lo schermo.</string>
     <string name="car_voice_assistant">Assistente vocale</string>
@@ -1089,10 +1089,10 @@
     <string name="notif_hidden">Messaggio nascosto</string>
     <string name="notif_dnd">Non disturbare</string>
     <string name="notif_dnd_on">Non disturbare attiva</string>
-    <string name="notif_dnd_note">Nessun messaggio pop up. Le notifiche finiranno comunque nell\'elenco.</string>
+    <string name="notif_dnd_note">Nessun messaggio pop-up. Le notifiche finiranno comunque nell\'elenco.</string>
     <string name="car_auto_send">Invia risposte automaticamente</string>
     <string name="hot_phone_toast">Il telefono si sta surriscaldando, quindi la risoluzione si abbassa finché non si raffredda.</string>
-    <string name="status_idle_cable">Collega un cavo USB e Gearslip si avvia da solo.</string>
+    <string name="status_idle_cable">Collega un cavo USB e Gearslip si avvierà da solo.</string>
     <string name="status_idle_wireless">Abbina il telefono all\'auto, quindi effettua la connessione.</string>
     <string name="status_almost_ready">Quasi pronto</string>
     <string name="status_almost_ready_detail">Android Auto richiede un certificato, tramite cavo o in modalità wireless.</string>
@@ -1102,11 +1102,11 @@
     <string name="connect_set_up_cert">Configura un certificato</string>
     <string name="connect_wireless_instead">Connettiti in modalità senza fili</string>
     <string name="connect_cable_is_aa">Un cavo utilizza Android Auto.</string>
-    <string name="connect_wireless_uses">Wireless usa: %1$s</string>
+    <string name="connect_wireless_uses">Wireless sta usando: %1$s</string>
     <string name="connect_uses_aa_note">È necessario un certificato</string>
     <string name="connect_uses_carplay_note">Sperimentale, non è richiesto alcun certificato</string>
     <string name="connect_uses_chosen">Scelto</string>
-    <string name="connection_wireless_uses">Wireless usa</string>
+    <string name="connection_wireless_uses">Wireless sta usando</string>
     <string name="wireless_uses_hint_carplay">Sperimentale. Non richiede un certificato, ma un cavo utilizza sempre Android Auto, che invece lo richiede.</string>
     <string name="status_not_working">Non funziona?</string>
     <string name="status_tips">Utilizza un cavo che trasmetta dati, non solo alimentazione. Scollegalo, attendi qualche secondo e ricollegalo.</string>
