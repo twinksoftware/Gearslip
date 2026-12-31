@@ -19,6 +19,7 @@ import android.os.SystemClock
 object CarMotion {
 
     private const val MOVING_MS = 2.0f          // about 7 km/h
+    private const val MAX_ERROR_MS = 3.0f
     private const val STALE_MS = 15_000L
 
     private var listener: LocationListener? = null
@@ -32,6 +33,12 @@ object CarMotion {
     val moving: Boolean
         get() = hasFix && speed > MOVING_MS
 
+    /**
+     * Whether a fix's speed says anything. With a poor signal, as in a garage or a tunnel, a phone
+     * can report 0 give or take 20 m/s, which is no proof of standing still. A fast one always counts.
+     */
+    internal fun believable(speed: Float, error: Float?): Boolean = speed > MOVING_MS || error == null || error <= MAX_ERROR_MS
+
     fun permitted(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -44,6 +51,8 @@ object CarMotion {
             override fun onLocationChanged(location: Location) {
                 // A fix with no speed says nothing about moving.
                 if (!location.hasSpeed()) return
+                val error = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond else null
+                if (!believable(location.speed, error)) return
                 speed = location.speed
                 fixAt = SystemClock.elapsedRealtime()
             }

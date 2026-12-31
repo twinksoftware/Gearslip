@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.car
 
 import app.seb3thehacker.gearslip.car.DrivingState.Restriction
 import app.seb3thehacker.gearslip.car.DrivingState.Source
+import app.seb3thehacker.gearslip.notify.CarMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,5 +110,13 @@ class MotionJudgeTest {
         see(gps = true, park = true, at = 0L)
         see(gps = true, park = true, at = 20_000L)
         assertEquals(Source.LOST, see(park = true, at = 40_000L).source)
+    }
+
+    @Test
+    fun `a zero the phone is unsure of is no proof of standing still`() {
+        assertFalse(CarMotion.believable(0f, 20f))
+        assertTrue(CarMotion.believable(0f, 0.5f))
+        assertTrue(CarMotion.believable(0f, null))
+        assertTrue(CarMotion.believable(15f, 20f))
     }
 }
