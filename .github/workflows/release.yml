@@ -27,6 +27,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Before the signing key is there: a failing test stops the release.
+      - name: Run the unit tests
+        run: ./gradlew :gearslip:testGithubDebugUnitTest :carplay:testDebugUnitTest --continue
+
       - name: Write signing key and properties
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > gearslip-release.jks

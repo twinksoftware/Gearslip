@@ -208,8 +208,9 @@ to try it in theirs. Drivers have confirmed Gearslip in dozens of models, listed
 No one can try every change in every car, so the release notes say what hasn't been tried in one
 yet. If something breaks, please open an issue. I read them all.
 
-Nearly 300 automated tests cover the parts that are hard to check by hand, such as the car
-protocol, sound, voice commands, and the driving lock.
+About 300 automated tests cover the parts that are hard to check by hand, such as the car
+protocol, sound, voice commands, and the driving lock. They run on every push and pull request,
+and a release isn't built unless they pass.
 
 Automated checks run on every push and pull request, and again each week.
 [CodeQL](https://codeql.github.com/) reads the Kotlin and the GitHub workflows for security
