@@ -127,7 +127,8 @@ fun CarHome() {
         }
         androidx.compose.animation.AnimatedVisibility(
             splitScreen,
-            Modifier.align(if (playerLeft) Alignment.CenterStart else Alignment.CenterEnd),
+            // At the bottom: the tall player is only as tall as it needs, and the map shows above it.
+            Modifier.align(if (playerLeft) Alignment.BottomStart else Alignment.BottomEnd),
             enter = androidx.compose.animation.slideInHorizontally(tween(220)) { if (playerLeft) -it / 3 else it / 3 } +
                 androidx.compose.animation.fadeIn(tween(180)),
             exit = androidx.compose.animation.slideOutHorizontally(tween(180)) { if (playerLeft) -it / 3 else it / 3 } +
@@ -136,7 +137,6 @@ fun CarHome() {
             val card = Modifier
                 .padding(start = railStart, end = railEnd)
                 .width(column)
-                .fillMaxHeight()
                 .padding(
                     start = if (playerLeft) CARD_GAP else 0.dp,
                     end = if (playerLeft) 0.dp else CARD_GAP,
@@ -144,8 +144,8 @@ fun CarHome() {
                     bottom = LocalNavBarInset.current + CARD_GAP,
                 )
             when {
-                shown.value == SidePanel.LYRICS -> SideLyrics(now, card)
-                LocalShortScreen.current -> CoverPlayer(now, card)
+                shown.value == SidePanel.LYRICS -> SideLyrics(now, card.fillMaxHeight())
+                LocalShortScreen.current -> CoverPlayer(now, card.fillMaxHeight())
                 else -> DockedPlayer(now, card)
             }
         }
@@ -258,12 +258,12 @@ private fun DockedPlayer(now: NowPlaying, modifier: Modifier) {
     // The theme's surface, with a faint wash of the cover's colours behind the top of it. A solid
     // slab of album colour beside the map fought it for attention; this only hints at the song.
     Surface(modifier = modifier.gsPanelShadow(CARD_SHAPE), shape = CARD_SHAPE, color = scheme.surfaceContainer) {
-        AlbumGlow(art, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().padding(12.dp)) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The cover gets everything the controls leave, as big a square as fits, sitting
-                // right on top of the title; the controls stay pinned to the bottom.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        Box {
+            AlbumGlow(art, Modifier.matchParentSize())
+            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The cover is as big a square as the width and the height the controls leave
+                // allow, and the card ends just above it.
+                BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                     val artSize = minOf(maxWidth, maxHeight).coerceAtLeast(0.dp)
                     // Art opens the full media screen, same as on the pill.
                     val coverShape = RoundedCornerShape(16.dp)
