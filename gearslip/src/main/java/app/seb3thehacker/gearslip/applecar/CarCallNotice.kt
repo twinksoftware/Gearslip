@@ -36,7 +36,7 @@ object CarCallNotice {
             NotificationChannel(CHANNEL, context.getString(R.string.apple_notice_channel), NotificationManager.IMPORTANCE_HIGH),
         )
         val open =
-            Intent(context, GearslipActivity::class.java)
+            app.seb3thehacker.gearslip.wireless.WirelessAuto.sign(context, Intent(context, GearslipActivity::class.java))
                 .setAction(ACTION_ANSWER)
                 .putExtra(app.seb3thehacker.gearslip.wireless.WirelessAuto.EXTRA_ADDRESS, address)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

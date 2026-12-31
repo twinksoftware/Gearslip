@@ -27,6 +27,8 @@ object WirelessAuto {
     /** Action on the activity's intent when the car came up on its own. */
     const val ACTION_CAR_NEARBY = "app.seb3thehacker.gearslip.CAR_NEARBY"
     const val EXTRA_ADDRESS = "address"
+    private const val EXTRA_TOKEN = "token"
+    private const val KEY_TOKEN = "intent_token"
 
     private const val PREFS = "gearslip_wireless_auto"
     /** Before the car's address. Older builds saved the bare address for a yes and a no alike. */
@@ -193,12 +195,30 @@ object WirelessAuto {
         carAppeared(context, address)
     }
 
+    /**
+     * Known only to Gearslip. Its activity is exported, so any app can send it an intent that names
+     * a car to connect to; only one that carries this is Gearslip's own. Saved, because a
+     * notification can be tapped after the process that posted it has ended.
+     */
+    @Synchronized
+    private fun token(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_TOKEN, null)
+            ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString(KEY_TOKEN, it).commit() }
+    }
+
+    /** Marks an intent to the activity as Gearslip's own. */
+    fun sign(context: Context, intent: Intent): Intent = intent.putExtra(EXTRA_TOKEN, token(context))
+
+    /** Whether [intent] went through [sign], and isn't one another app made up. */
+    fun isOurs(context: Context, intent: Intent): Boolean = intent.getStringExtra(EXTRA_TOKEN) == token(context)
+
     /** From [CarPresenceService]: the car is here, so bring Gearslip up to connect to it. */
     fun carAppeared(context: Context, address: String) {
         log.i("auto-connect: a car Gearslip knows connected over Bluetooth")
         runCatching {
             context.startActivity(
-                Intent(context, GearslipActivity::class.java)
+                sign(context, Intent(context, GearslipActivity::class.java))
                     .setAction(ACTION_CAR_NEARBY)
                     .putExtra(EXTRA_ADDRESS, address)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

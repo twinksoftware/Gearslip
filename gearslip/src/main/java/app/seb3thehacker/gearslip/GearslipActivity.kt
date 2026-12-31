@@ -501,6 +501,13 @@ class GearslipActivity : ComponentActivity(), Projection {
         }
         // Debug builds only: opens the audio choice for a look, without turning down a real prompt.
         if (BuildConfig.DEV_BUILD && intent?.getBooleanExtra("show_audio_choice", false) == true) offerBluetooth.value = true
+        if ((intent?.action == app.seb3thehacker.gearslip.wireless.WirelessAuto.ACTION_CAR_NEARBY ||
+                intent?.action == app.seb3thehacker.gearslip.applecar.CarCallNotice.ACTION_ANSWER) &&
+            !app.seb3thehacker.gearslip.wireless.WirelessAuto.isOurs(this, intent)
+        ) {
+            GearslipLog.w("auto-connect: another app asked to connect to a car - ignored")
+            return
+        }
         if (intent?.action == app.seb3thehacker.gearslip.wireless.WirelessAuto.ACTION_CAR_NEARBY) {
             stepAsideOnVideo = !shownOnPhone
             connectToNearbyCar(intent.getStringExtra(app.seb3thehacker.gearslip.wireless.WirelessAuto.EXTRA_ADDRESS))

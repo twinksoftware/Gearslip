@@ -522,7 +522,18 @@ object WirelessLink {
             }
         }, "gearslip-wireless-knock").apply { isDaemon = true; start() }
         return try {
-            server.accept(LISTEN_MS).also {
+            // Any paired device can call this service: only the car being waited for gets in.
+            val until = android.os.SystemClock.elapsedRealtime() + LISTEN_MS
+            var caller: BluetoothSocket
+            while (true) {
+                val left = until - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0) throw IOException("timed out")
+                caller = server.accept(left.toInt())
+                if (caller.remoteDevice.address.equals(device.address, ignoreCase = true)) break
+                log.w("Bluetooth: a device other than $name called the Android Auto service - hung up")
+                runCatching { caller.close() }
+            }
+            caller.also {
                 if (!done.compareAndSet(false, true)) runCatching { knocked.get()?.close() }
                 val from = runCatching { it.remoteDevice.name }.getOrNull() ?: "a device"
                 log.i("Bluetooth: $from connected to the Android Auto service")
