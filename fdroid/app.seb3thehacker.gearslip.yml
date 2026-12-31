@@ -13,7 +13,8 @@ AutoName: Gearslip
 
 RepoType: git
 Repo: https://github.com/twinksoftware/gearslip.git
-Binaries: https://github.com/twinksoftware/gearslip/releases/download/v%v/Gearslip-fdroid.apk.reference
+Binaries: 
+  https://github.com/twinksoftware/gearslip/releases/download/v%v/Gearslip-fdroid.apk.reference
 
 Builds:
   - versionName: 0.6.1-alpha
@@ -22,15 +23,15 @@ Builds:
     subdir: gearslip
     sudo:
       - apt-get update
-      - apt-get install -y cmake
+      - apt-get install -y cmake make
+    gradle:
+      - fdroid
     output: ../build/Gearslip-fdroid-release.apk
     rm:
       - gearslip/src/github/jniLibs
     prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
     build: ../fdroid/build-sherpa.sh
     ndk: r28c
-    gradle:
-      - fdroid
 
 AllowedAPKSigningKeys: 4cc56ebdd13a54d260eca9b7e2b2ae6b30e2f225bfda8f508f0709edf084948b
 
