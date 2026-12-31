@@ -52,6 +52,7 @@ internal fun TermsScreen(onAgree: () -> Unit) {
                 Text(stringResource(R.string.terms_driver), color = color, style = body)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(stringResource(R.string.setup_disclaimer), color = color, style = body)
+                Text(stringResource(R.string.terms_translation), color = color, style = body)
                 Column {
                     TextButton(onClick = { GearslipLinks.open(context, GearslipLinks.LICENSE) }) {
                         Text(stringResource(R.string.terms_license))
