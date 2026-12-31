@@ -19,8 +19,11 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import androidx.core.content.IntentCompat
 import app.seb3thehacker.gearslip.GearslipLog
 import kotlin.math.abs
@@ -44,6 +47,9 @@ class AudioCaptureService : Service() {
     private var muteGuard: BroadcastReceiver? = null
     /** The capture thread unmutes while the guard runs on the main one: never both at once. */
     private val muteLock = Any()
+    private val main = Handler(Looper.getMainLooper())
+    /** Mutes the phone again once a burst of unmutes has had its pause; null when none is waiting. */
+    private var muteLater: Runnable? = null
 
     /**
      * Silence the phone's own speaker while the car is being fed.
@@ -72,14 +78,32 @@ class AudioCaptureService : Service() {
     private fun keepPhoneMuted() {
         if (muteGuard != null) return
         val audio = getSystemService(AudioManager::class.java)
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                synchronized(muteLock) {
-                    if (!mutedPhone || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
-                    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+        val limit = MuteLimit()
+        var gaveUp = false
+        fun muteAgain() {
+            synchronized(muteLock) {
+                if (gaveUp || muteLater != null || !mutedPhone || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
+                when (limit.unmuted(SystemClock.elapsedRealtime())) {
+                    MuteLimit.Answer.MUTE -> {
+                        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                        GearslipLog.i("audio: the phone's speaker came back on - muted it again")
+                    }
+                    MuteLimit.Answer.PAUSE -> {
+                        GearslipLog.w("audio: the phone's speaker keeps coming back on - waiting before muting it again")
+                        muteLater = Runnable {
+                            synchronized(muteLock) { muteLater = null }
+                            muteAgain()
+                        }.also { main.postDelayed(it, MuteLimit.PAUSE_MS) }
+                    }
+                    MuteLimit.Answer.GIVE_UP -> {
+                        gaveUp = true
+                        GearslipLog.w("audio: something keeps turning the phone's speaker on - leaving it on")
+                    }
                 }
-                GearslipLog.i("audio: the phone's speaker came back on - muted it again")
             }
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = muteAgain()
         }
         runCatching {
             registerReceiver(
@@ -96,6 +120,8 @@ class AudioCaptureService : Service() {
         mutedPhone = false
         muteGuard?.let { runCatching { unregisterReceiver(it) } }
         muteGuard = null
+        muteLater?.let(main::removeCallbacks)
+        muteLater = null
         unmute(this, "audio: gave the phone's speaker back")
     }
 
