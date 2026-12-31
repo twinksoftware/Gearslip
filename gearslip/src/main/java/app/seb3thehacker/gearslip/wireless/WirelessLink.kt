@@ -12,6 +12,7 @@ import android.net.MacAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.provider.Settings
 import app.seb3thehacker.gearslip.GearslipLog
@@ -121,6 +122,12 @@ object WirelessLink {
     /** This start-up's Bluetooth channel is done, and the session handed over has ended: see [sessionEnded]. */
     @Volatile private var channelDone = false
     @Volatile private var sessionDone = false
+    /**
+     * Held while a session runs. Without it the link to a Renault Zoe froze for half a second
+     * every 20 seconds, most likely as Android looked for other networks, and the music cut out
+     * (issue #261). In force only while Gearslip is on the phone's screen; Android ignores it otherwise.
+     */
+    private var wifiLock: WifiManager.WifiLock? = null
     private val keepAliveLock = Any()
     private val writeLock = Any()
 
@@ -213,6 +220,7 @@ object WirelessLink {
      * once the car's Bluetooth channel has closed too; while it's open, the car may ask again.
      */
     fun sessionEnded(context: Context) {
+        releaseWifiLock()
         synchronized(keepAliveLock) {
             sessionDone = true
             if (channelDone) WirelessKeepAlive.stop(context)
@@ -238,8 +246,31 @@ object WirelessLink {
         }
     }
 
+    @Synchronized
+    private fun holdWifiLock(context: Context) {
+        if (wifiLock != null) return
+        runCatching {
+            wifiLock = context.applicationContext.getSystemService(WifiManager::class.java)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "gearslip:car")
+                .apply { setReferenceCounted(false); acquire() }
+            log.i("Wi-Fi: low-latency lock held")
+        }.onFailure {
+            wifiLock = null
+            log.w("Wi-Fi: no low-latency lock (${it.message})")
+        }
+    }
+
+    @Synchronized
+    private fun releaseWifiLock() {
+        val lock = wifiLock ?: return
+        wifiLock = null
+        runCatching { lock.release() }
+        log.i("Wi-Fi: low-latency lock released")
+    }
+
     private fun release(context: Context) {
         tcpRun++
+        releaseWifiLock()
         runCatching { listener?.close() }
         listener = null
         runCatching { rfcomm?.close() }
@@ -706,6 +737,7 @@ object WirelessLink {
                     log.w("TCP: connected, but nothing is waiting for the socket")
                     socket.close()
                 } else {
+                    holdWifiLock(context)
                     start(socket)
                 }
                 return
