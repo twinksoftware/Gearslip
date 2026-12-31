@@ -68,6 +68,13 @@ internal object ShellAudio {
     /** When the recording was last started over because it heard nothing; see [pump]. */
     @Volatile private var restartedAt = 0L
 
+    /**
+     * Start-overs since the recording last heard sound or the player last stopped. Each one lets
+     * the music out of the phone for a moment, and where the first few don't help, more only
+     * repeat that every minute of the drive (issue #261).
+     */
+    @Volatile private var fruitlessRestarts = 0
+
     private fun pump(pipe: ParcelFileDescriptor, rate: Int, channels: Int, restarted: Boolean = false) {
         Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -100,9 +107,18 @@ internal object ShellAudio {
                         // after a reconnect while every sample read was zero, until the driver
                         // switched the sound setting away and back (issue #209). Starting the
                         // recording over does the same.
-                        if (chunkPeak > 0 || !mediaPlaying()) silentSince = now
-                        if (now - silentSince >= SILENT_RESTART_MS && now - restartedAt >= RESTART_GAP_MS) {
-                            log.w("music is playing but the Shizuku recording hears nothing - starting it over")
+                        if (chunkPeak > 0 || !mediaPlaying()) {
+                            silentSince = now
+                            fruitlessRestarts = 0
+                        }
+                        if (fruitlessRestarts < MAX_FRUITLESS_RESTARTS &&
+                            now - silentSince >= SILENT_RESTART_MS && now - restartedAt >= RESTART_GAP_MS
+                        ) {
+                            fruitlessRestarts++
+                            log.w(
+                                "music is playing but the Shizuku recording hears nothing - starting it over " +
+                                    "($fruitlessRestarts of $MAX_FRUITLESS_RESTARTS)",
+                            )
                             restartedAt = now
                             restart = true
                             break
@@ -228,4 +244,5 @@ internal object ShellAudio {
 private const val SILENT_RESTART_MS = 6_000L
 /** At most one start-over in this long, so music that is truly silent isn't restarted forever. */
 private const val RESTART_GAP_MS = 60_000L
+private const val MAX_FRUITLESS_RESTARTS = 2
 }
