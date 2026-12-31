@@ -1106,14 +1106,8 @@
     <string name="drive_lock_body">Se palaa takaisin, kun pysäköit.</string>
     <string name="drive_lock_body_video">Videokuva pysyy pois päältä, kun auto on liikkeellä.</string>
     <string name="drive_lock_prompt_body">Kuljettajan ei tule koskaan avata tätä lukitusta. Pidä painiketta painettuna kahden sekunnin ajan.</string>
-    <string name="drive_lock_prompt_phone">Napauta puhelimessa ”Avaa lukitus” lopettaaksesi.</string>
     <string name="drive_lock_hold">Pidä painettuna avataksesi lukituksen</string>
-    <string name="drive_lock_channel">Matkustajan lukituksen avaus</string>
-    <string name="drive_lock_phone_title">Poista lukitus matkustajalle?</string>
-    <string name="drive_lock_phone_body">Matkustaja pyysi saada käyttää tätä auton näytöllä ajon aikana.</string>
-    <string name="drive_lock_phone_action">Poista lukitus</string>
     <string name="car_passenger_unlock">Matkustajan lukituksen avaus</string>
-    <string name="car_passenger_unlock_note">Kun auto on liikkeellä, matkustaja voi avata kirjoitusnäytön ja pysäköintitilan näytöt viideksi minuutiksi. Myös verkkoselaimen käyttö edellyttää napautusta tällä puhelimella. Videkuvaa ei voi koskaan avata.</string>
     <string name="passenger_unlock_warning_body">Kuljettaja ei saa missään tapauksessa käyttää sitä. Näytön käyttö ajon aikana on vaarallista ja monissa paikoissa lainvastaista. Laitteen käyttö on omalla vastuulla.</string>
     <string name="certsetup_keep">Pidä tämä</string>
     <string name="setup_cert_needed">Tarvitaan Android Autoa varten.</string>
