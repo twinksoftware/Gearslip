@@ -47,7 +47,8 @@ internal fun BarItemRows() {
     val names = remember(items) { items.associate { item -> item.key to BarItems.packageOf(item.key)?.let { appName(context, it) } } }
     val shown = items.filter {
         when (it.key) {
-            BarItems.TURN, BarItems.MUSIC, BarItems.CONTACTS -> true
+            BarItems.TURN, BarItems.MUSIC -> true
+            BarItems.CONTACTS -> false
             BarItems.OTHERS -> cardsOn
             else -> cardsOn && names[it.key] != null
         }
@@ -55,10 +56,12 @@ internal fun BarItemRows() {
     shown.forEachIndexed { i, item ->
         BarItemRow(item, names[item.key], above = shown.getOrNull(i - 1), below = shown.getOrNull(i + 1))
     }
+    // Always beside the clock, so it has a switch and no arrows.
+    items.find { it.key == BarItems.CONTACTS }?.let { BarItemRow(it, null, above = null, below = null, ranked = false) }
 }
 
 @Composable
-private fun BarItemRow(item: BarItem, appName: String?, above: BarItem?, below: BarItem?) {
+private fun BarItemRow(item: BarItem, appName: String?, above: BarItem?, below: BarItem?, ranked: Boolean = true) {
     val context = LocalContext.current
     val position by CarSettings.navBarPosition.collectAsState()
     val title = when (item.key) {
@@ -79,11 +82,13 @@ private fun BarItemRow(item: BarItem, appName: String?, above: BarItem?, below: 
         subtitle = note,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ above?.let { BarItems.swap(context, item.key, it.key) } }, enabled = above != null) {
-                    Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.bar_item_up, title))
-                }
-                IconButton({ below?.let { BarItems.swap(context, item.key, it.key) } }, enabled = below != null) {
-                    Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.bar_item_down, title))
+                if (ranked) {
+                    IconButton({ above?.let { BarItems.swap(context, item.key, it.key) } }, enabled = above != null) {
+                        Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.bar_item_up, title))
+                    }
+                    IconButton({ below?.let { BarItems.swap(context, item.key, it.key) } }, enabled = below != null) {
+                        Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.bar_item_down, title))
+                    }
                 }
                 Switch(
                     checked = item.on,

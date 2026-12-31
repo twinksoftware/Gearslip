@@ -212,8 +212,21 @@ internal fun CarNavBar(navigator: CarNavigator) {
                 // The media app's own icon opens the player, so only without one does the bar owe
                 // the driver another way in when the player's pill isn't up.
                 val mediaIcon = (shownPins + runningEntries).any { running[it.componentId] == RunningSlot.MEDIA }
-                BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    NavPills(navigator, entries, running, maxWidth, player = true, musicButton = !mediaIcon)
+                BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    // Favourites stay put beside the clock. How many show depends on the bar's room and
+                    // never on what the middle holds, so no face moves as a turn or the player comes and goes.
+                    val faces = rememberBarFavourites().take(favouritesThatFit(maxWidth.value))
+                    val facesWidth = (FAVOURITE_WIDTH + BAR_GAP) * faces.size
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            NavPills(navigator, entries, running, this@BoxWithConstraints.maxWidth - facesWidth.dp, player = true, musicButton = !mediaIcon)
+                        }
+                        val photos = rememberFavouritePhotos(LocalContext.current, faces)
+                        faces.forEach { person ->
+                            Spacer(Modifier.width(BAR_GAP.dp))
+                            NavFavourite(person, photos[person.number], navigator)
+                        }
+                    }
                 }
 
                 NavClock(navigator)
@@ -239,12 +252,16 @@ internal fun CarNavRail(navigator: CarNavigator) {
     val position by CarSettings.navBarPosition.collectAsState()
     val overPlayer = navigator.current == CarScreen.Media
     Surface(color = if (overPlayer) Color.Transparent else MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.width(NAV_RAIL_WIDTH).fillMaxHeight().padding(vertical = 6.dp),
+        BoxWithConstraints(Modifier.width(NAV_RAIL_WIDTH).fillMaxHeight().padding(vertical = 6.dp)) { Column(
+            Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NavClock(navigator)
+            // Beside the clock here too, and clear of the scrolling buttons below.
+            val faces = rememberBarFavourites().take(favouritesThatFitRail(this@BoxWithConstraints.maxHeight.value))
+            val photos = rememberFavouritePhotos(LocalContext.current, faces)
+            faces.forEach { NavFavourite(it, photos[it.number], navigator) }
             // Scrolls, so a short screen with many apps open still reaches them all.
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -254,9 +271,6 @@ internal fun CarNavRail(navigator: CarNavigator) {
                 NavHomeButton(navigator, entries, running)
                 NavItem(MediaIcons.Apps, navigator.current == CarScreen.Apps) { navigator.apps() }
                 if (navMic) NavAssistantIcon()
-                val favourites = rememberBarFavourites()
-                val photos = rememberFavouritePhotos(LocalContext.current, favourites)
-                favourites.forEach { NavFavourite(it, photos[it.number], navigator) }
                 val runningEntries = running.keys
                     .filter { it !in pinnedIds && running[it] != RunningSlot.NAV }
                     .mapNotNull { id -> entries.find { it.componentId == id } ?: phoneEntryFor(id) }
@@ -274,7 +288,7 @@ internal fun CarNavRail(navigator: CarNavigator) {
                 }
                 runningEntries.forEach { entry -> NavEntryIcon(entry, running, navigator, frame) }
             }
-        }
+        } }
     }
 }
 
@@ -326,9 +340,6 @@ private fun NavPills(
     val docked = navigator.sidePanel == SidePanel.CONTROLS && navigator.current == CarScreen.Home
     val music = hasMusic && (isOn(BarItems.MUSIC) || docked)
     val cards = CarCards.ranked(rememberLiveCards(), items, cardsOn)
-    // At the side they're among the rail's own buttons instead.
-    val favourites = if (player) rememberBarFavourites() else emptyList()
-    val photos = rememberFavouritePhotos(context, favourites)
 
     // Left to right in the driver's order, the call standing where the player would.
     val order = buildList {
@@ -339,8 +350,8 @@ private fun NavPills(
                     call != null -> add(BarWant(CALL_KEY, PLAYER_MIN_WIDTH))
                     music -> add(BarWant(BarItems.MUSIC, PLAYER_MIN_WIDTH))
                 }
-                // One place each, so a short bar still shows the first few.
-                BarItems.CONTACTS -> favourites.forEachIndexed { i, _ -> add(BarWant("$FAVOURITE_KEY$i", FAVOURITE_WIDTH)) }
+                // Beside the clock, or among the rail's buttons.
+                BarItems.CONTACTS -> Unit
                 else -> cards.filter { it.sender == item.key }.forEach { add(BarWant(it.key, it.minWidth)) }
             }
         }
@@ -370,9 +381,7 @@ private fun NavPills(
                     }
                     CALL_KEY -> call?.let { NavCallPill(it, if (player) share else share.widthIn(max = 360.dp)) }
                     BarItems.MUSIC -> NavNowPlaying(navigator, selected = false, modifier = share)
-                    else -> if (want.key.startsWith(FAVOURITE_KEY)) {
-                        favourites.getOrNull(want.key.removePrefix(FAVOURITE_KEY).toInt())?.let { NavFavourite(it, photos[it.number], navigator) }
-                    } else cards.find { it.key == want.key }?.let { card ->
+                    else -> cards.find { it.key == want.key }?.let { card ->
                         // A tap opens the sender's own app, and only when it has a screen for the car.
                         val app = BarItems.packageOf(card.sender)?.let { pkg ->
                             entries.find { it.packageName == pkg && it.phoneApp == null }
@@ -426,8 +435,16 @@ private fun NavFavourite(person: Favourites.Person, photo: ImageBitmap?, navigat
 
 private const val FAVOURITE_WIDTH = 44f
 
-/** Names a favourite's place among the bar's pills, followed by its position. */
-private const val FAVOURITE_KEY = "favourite/"
+/** The rail's height in dp kept for the clock and the first few buttons. */
+private const val RAIL_BUTTONS_HEIGHT = 330f
+
+/** How many faces fit in a rail [height] dp tall. The buttons scroll, so there's always room for one. */
+internal fun favouritesThatFitRail(height: Float): Int =
+    ((height - RAIL_BUTTONS_HEIGHT) / (FAVOURITE_WIDTH + 6f)).toInt().coerceAtLeast(1)
+
+/** How many faces fit in [room] dp while the next turn, the widest pill, still has its place. */
+internal fun favouritesThatFit(room: Float): Int =
+    ((room - TURN_MIN_WIDTH) / (FAVOURITE_WIDTH + BAR_GAP)).toInt().coerceAtLeast(0)
 
 /** The cards to show now. Looks once a second at most, so no app can make the bar redraw faster. */
 @Composable

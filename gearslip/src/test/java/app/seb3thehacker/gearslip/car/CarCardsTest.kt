@@ -111,4 +111,14 @@ class CarCardsTest {
         assertEquals(setOf("turn"), fitBar(listOf(turn, small), 100f))
         assertTrue(fitBar(emptyList(), 100f).isEmpty())
     }
+
+    @Test
+    fun favouritesLeaveRoomForTheTurn() {
+        assertEquals(0, favouritesThatFit(200f))
+        assertEquals(0, favouritesThatFit(343f))
+        assertEquals(1, favouritesThatFit(344f))
+        assertEquals(3, favouritesThatFit(460f))
+        assertEquals(1, favouritesThatFitRail(300f))
+        assertEquals(3, favouritesThatFitRail(480f))
+    }
 }

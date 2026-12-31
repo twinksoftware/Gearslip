@@ -20,6 +20,8 @@ data class BarItem(val key: String, val on: Boolean, val ask: Boolean = false)
 object BarItems {
     const val TURN = "turn"
     const val MUSIC = "music"
+
+    /** The favourites. They have a fixed place in the bar, so only [BarItem.on] counts, not the rank. */
     const val CONTACTS = "contacts"
 
     /** Every sender Gearslip can't name, such as Tasker. Any app can use it, so it starts off. */
