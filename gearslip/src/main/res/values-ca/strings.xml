@@ -1262,4 +1262,13 @@
     <string name="terms_license">Llicència</string>
     <string name="terms_agree">D\'acord</string>
     <string name="favourites_confirm">Confirma abans de trucar</string>
+    <string name="favourites_confirm_note">Pregunta primer quan toquis un favorit al cotxe</string>
+    <string name="update_mode_auto_when">A la Wi-Fi sense cotxe connectat, després de l\'espera que triïs.</string>
+    <string name="update_hold_title">Espera abans d\'instal·lar</string>
+    <string name="update_hold_none">Cap</string>
+    <plurals name="update_hold_days">
+        <item quantity="one">dia %d</item>
+        <item quantity="many">dies %d</item>
+        <item quantity="other">%d dia/dies</item>
+    </plurals>
 </resources>
