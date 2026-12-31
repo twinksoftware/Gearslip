@@ -204,7 +204,6 @@
     <string name="car_audio_bt">Bluetooth (anbefalet)</string>
     <string name="car_audio_bt_sub">Der vises ingen meddelelse ved hvert kørsel, og stemmen fra din kortapp kan høres i bilen</string>
     <string name="car_audio_usb_sub">Bedre lyd uden forsinkelse. Hver gang du starter appen, beder Android dig om at dele din skærm, hvilket gør det muligt for Gearslip at sende lyden</string>
-    <string name="car_audio_usb_footer">Kør kommandoen i Hjælp én gang, og Android stopper med at spørge.</string>
     <string name="car_audio_bt_footer">Opkald går altid over Bluetooth.</string>
     <string name="screen_car_size">Bil skærm størrelse</string>
     <string name="screen_use_cars">Brug bilens</string>
@@ -323,10 +322,7 @@
     <string name="car_wallpaper_single">Foto</string>
     <string name="home_intro_title_version">Hvad er nyt i %1$s</string>
     <string name="home_audio_usb_warning">Vejledninger fra navigations apps afspilles på telefonen, ikke i bilen. Vælg Bluetooth for at høre dem i bilen.</string>
-    <string name="home_intro_sub">En kort rundvisning i ændringerne, med indstillingerne der værd at kigge på</string>
     <string name="home_intro_hide">Skjul</string>
-    <string name="settings_intro">Rundvisning i appen</string>
-    <string name="settings_intro_sub">Afspil Introduktionen til de nye funktioner og deres indstillinger igen</string>
     <string name="help_usb_data">Tillad USB-data.</string>
     <string name="help_usb_data_detail">GrapheneOS kan blokere data på USB-porten. Hvis USB-C portstyringen er indstillet til kun opladning , så ser bilen aldrig telefonen, selv med et datakabel. Ret så den tillader data.</string>
     <string name="help_bluetooth_first">Tilslut Bluetooth før kablet.</string>
@@ -385,8 +381,6 @@
     <string name="certsetup_retry">Prøv igen</string>
     <string name="certsetup_import_sub">En .p12 fil med sin private nøgle. Brug din egen, hvis din bil afviser aasdk-certifikatet.</string>
     <string name="certsetup_skip">Spring bilens forbindelsesopsætningen over</string>
-    <string name="certsetup_loaded">Biler accepterer kun Google-certificerede certifikater, og du har én indlæst.</string>
-    <string name="certsetup_choose">Biler accepterer kun Google-certificerede certifikater. Gearslip inkluderer ikke en, så vælg din der hvor du kommer fra.</string>
     <string name="certsetup_aasdk_sub">Open-source aasdk-projektet udgiver dette certifikat på github.com/opencardev/aasdk. De fleste biler accepterer det. Nogle fra omkring 2020 afviser det, og så skal du importerer din egen.</string>
     <string name="storage_title">Gearslip opbevaring</string>
     <string name="storage_measuring">Måler…</string>
@@ -446,14 +440,12 @@
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Downloadet. %1$s</string>
     <string name="voice_downloading">Downloader, %1$d%%</string>
-    <string name="home_help">Hjælp</string>
     <string name="home_preview">Forhåndsvisning</string>
     <string name="home_logs">Logfiler</string>
     <string name="home_preview_title">Forhånvisning af bilen skærm</string>
     <string name="home_preview_sub">Se bilens skærm på telefonen</string>
     <string name="home_general">Generelt</string>
     <string name="home_general_sub">Sprog, opdateringer, certifikat, log filer, om</string>
-    <string name="home_help_sub">Sådan opretter du forbindelse, og hvilke biler virker</string>
     <string name="home_logs_sub">Se, hvad der skete, og send en log med en fejlrapport</string>
     <string name="home_disconnect">Afbryd forbindelsen</string>
     <string name="home_bt_title">Bluetooth er ikke tilsluttet</string>
@@ -474,9 +466,6 @@
     <string name="about_licenses_sub">Koden Gearslip bruger fra andre projekter</string>
     <string name="apple_connect">Apple-hovedenhed (beta)</string>
     <string name="apple_address_title">Din telefons Bluetooth-adresse</string>
-    <string name="apple_address_body">Telefonen tjekker denne adresse, og Android skjuler den for apps. Du finder den under Indstillinger, Om telefonen, Status – indtast den derefter her.</string>
-    <string name="apple_address_label">Bluetooth-adresse</string>
-    <string name="apple_address_bad">Skriv den som seks par, eks. 12:34:56:AB:CD:EF.</string>
     <string name="audio_bt_body">Android behandler den musik, som Gearslip sender til bilen, den beder om tilladelse hver gang du kører, uanset om det er via kabel eller trådløst. Via Bluetooth beder den aldrig om tilladelse. Du kan ændre dette senere under \"Lyd og stemme\" på startskærmen.</string>
     <string name="audio_keep_usb">Eller lad lyden komme gennem Gearslip og få problemet løst en gang for alle: Tilslut telefonen til en computer, hvor USB-fejlfinding er aktiveret, og kør dette én gang.</string>
     <string name="audio_mic_body">Android lader en app sende andre apps lyd til bilen, kun hvis den har mikrofon tilladelse. Der er slukket for Gearslip, så musik spiller på telefonen. Slå det til det under tilladelser, så mikrofon.</string>

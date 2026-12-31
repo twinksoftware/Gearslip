@@ -210,7 +210,6 @@
     <string name="car_audio_bt">Bluetooth (consigliato)</string>
     <string name="car_audio_bt_sub">Nessuna richiesta a ogni viaggio, e la voce dell’app di navigazione arriva all’auto</string>
     <string name="car_audio_usb_sub">Audio più nitido e senza ritardi, ma le indicazioni vocali delle app di navigazione vengono riprodotte sul telefono anziché nell\'auto.\nA ogni utilizzo, Android richiede l\'autorizzazione alla condivisione dello schermo, passaggio necessario affinché Gearslip possa trasmettere l\'audio.</string>
-    <string name="car_audio_usb_footer">Esegui una volta il comando nella Guida, e Android smette di chiedere.</string>
     <string name="car_audio_bt_footer">Le chiamate passano comunque dal Bluetooth.</string>
     <!-- Car screen size -->
     <string name="screen_car_size">Dimensione dello schermo dell’auto</string>
@@ -310,8 +309,6 @@
     <string name="certsetup_retry">Riprova</string>
     <string name="certsetup_import_sub">Un file .p12 con la sua chiave privata. Usa il tuo quando l’auto rifiuta il certificato aasdk.</string>
     <string name="certsetup_skip">Salta per ora</string>
-    <string name="certsetup_loaded">Le auto accettano solo certificati emessi da Google, e ne hai uno caricato.</string>
-    <string name="certsetup_choose">Le auto accettano solo certificati emessi da Google. Gearslip non ne include uno, quindi scegli da dove arriva il tuo.</string>
     <string name="certsetup_aasdk_sub">Il progetto open source aasdk pubblica questo certificato su github.com/opencardev/aasdk. Alcune auto dal 2020 circa in poi lo rifiutano.</string>
     <!-- Storage -->
     <string name="storage_title">Spazio di Gearslip</string>
@@ -361,8 +358,6 @@
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Scaricato. %1$s</string>
     <string name="voice_downloading">Download, %1$d%%</string>
-    <!-- Home -->
-    <string name="home_help">Guida</string>
     <string name="home_preview">Anteprima</string>
     <string name="home_logs">Log</string>
     <string name="home_disconnect">Disconnetti</string>
@@ -387,7 +382,6 @@
     <!-- Copyable command -->
     <string name="command_tap_copy">Tocca per copiare</string>
     <string name="command_copied">Comando copiato</string>
-    <string name="whats_new_this_version">%1$s (questa versione)</string>
     <!-- Car settings screen -->
     <string name="carset_theme">Tema</string>
     <string name="carset_imperial">Imperiali (mi, ft, °F)</string>
@@ -745,7 +739,6 @@
     <string name="car_cluster_video_note">Per un’auto con un secondo schermo nel quadro strumenti: Gearslip vi mostra la prossima svolta. Vale dalla prossima connessione.</string>
     <!-- Connection status on Home -->
     <string name="status_idle">Non connesso</string>
-    <string name="status_idle_detail">Collega il telefono alla porta USB dell’auto, o connettiti senza fili. Gearslip si apre da solo quando l’auto risponde.</string>
     <string name="status_connecting">Connessione</string>
     <string name="status_projecting">Proiezione</string>
     <string name="status_projecting_detail">Streaming verso l’autoradio.</string>
@@ -891,8 +884,6 @@
     <string name="car_apps_as_messaging_note">Le sue notifiche, lette ad alta voce, con risposte.</string>
     <string name="car_apps_added_by_you">Aggiunta da te</string>
     <string name="car_apps_remove">Rimuovi %1$s</string>
-    <string name="cert_link">Scarica da un link</string>
-    <string name="cert_link_sub">Un file di certificato di cui ti fidi, a un indirizzo che incolli</string>
     <string name="cert_link_title">Certificato da un link</string>
     <string name="cert_link_note">Incolla l’indirizzo di un file .p12, o di un certificato e della sua chiave in PEM o DER. Gearslip lo converte nel formato che serve all’auto.</string>
     <string name="cert_link_label">Link del certificato o del .p12</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="touch_relay_description">Το Gearslip επιτρέπει την αναπαραγωγή των αγγιγμάτων από την οθόνη του αυτοκινήτου στο τηλέφωνο κατά τη διάρκεια του κατόπτρου οθόνης (mirroring). Το Gearslip δεν διαβάζει το περιεχόμενο της οθόνης.</string>
-
     <!-- Setup guide -->
     <string name="guide_usage_title">Βοηθήστε άλλους οδηγούς.</string>
     <string name="guide_safety_title">Οδηγήστε με ασφάλεια.</string>
@@ -58,7 +57,6 @@
     <string name="guide_next">Επόμενο</string>
     <string name="guide_done">Ολοκλήρωση</string>
     <string name="guide_back">Πίσω</string>
-
     <!-- Usage notes -->
     <string name="usage_intro">Ενεργοποιήστε το και το Gearslip στέλνει μια σύντομη σημείωση όταν την ανοίγετε και μετά από κάθε ταξίδι. &lt;b&gt;Η σημείωση δεν περιέχει όνομα, λογαριασμό ή θέση. Ένας τυχαίος αριθμός μετρά το τηλέφωνό σας μία φορά και ο διακομιστής δεν κρατά διεύθυνση IP.&lt;/b&gt; Οι σημειώσεις δείχνουν ποια αυτοκίνητα λειτουργούν και πού αποτυγχάνουν τα άλλα.</string>
     <string name="usage_send">Αποστολή σημειώσεων χρήσης</string>
@@ -79,7 +77,6 @@
     <string name="worked_body">Κοινοποιήστε το ώστε ο επόμενος οδηγός να ξέρει ότι λειτουργεί; Χωρίς όνομα, λογαριασμό ή θέση.</string>
     <string name="worked_not_now">Όχι τώρα</string>
     <string name="worked_share">Κοινοποίηση</string>
-
     <!-- Recommended apps -->
     <string name="recommended_intro">Αυτές οι δωρεάν εφαρμογές εκτελούνται στην οθόνη του αυτοκινήτου Gearslip. Κάθε κουμπί ανοίγει τη σελίδα της εφαρμογής στο GitHub.</string>
     <string name="recommended_title">Προτεινόμενες εφαρμογές</string>
@@ -94,7 +91,6 @@
     <string name="recommended_about_ytm">Αναπαραγωγέας YouTube Music.</string>
     <string name="recommended_about_antennapod">Podcasts, κεφάλαια και όλα.</string>
     <string name="recommended_about_rfsentinel">Εντοπισμός εντοπιστικών συσκευών και φωτογράφων κοντά σας.</string>
-
     <!-- Settings -->
     <string name="settings_title">Ρυθμίσεις</string>
     <string name="settings_whats_new">Τι νέο υπάρχει</string>
@@ -136,7 +132,6 @@
     <string name="cert_password">Κωδικός</string>
     <string name="cert_password_hint">Αφήστε κενό αν το αρχείο δεν έχει κωδικό.</string>
     <string name="cert_import_button">Εισαγωγή</string>
-
     <!-- Certificate summary -->
     <string name="cancel">Άκυρο</string>
     <string name="cert_none">Κανένα φορτωμένο (self-signed· τα αυτοκίνητα το απορρίπτουν)</string>
@@ -144,8 +139,6 @@
     <string name="cert_kind_downloaded">Ληφθέν: %1$s</string>
     <string name="cert_kind_adb">Αποθηκευμένο μέσω adb: %1$s</string>
     <string name="cert_kind_self">Self-signed: %1$s</string>
-
-
     <!-- Car settings on the phone -->
     <string name="car_apps_sub">Επιλέξτε ποιες εφαρμογές θα εμφανίζονται στο αυτοκίνητο</string>
     <string name="car_apps_finding">Αναζήτηση εφαρμογών…</string>
@@ -224,9 +217,7 @@
     <string name="car_audio_bt">Bluetooth (Προτεινόμενο)</string>
     <string name="car_audio_bt_sub">Χωρίς προτροπή κάθε φορά που οδηγείτε και η φωνή της εφαρμογής χάρτη σας φτάνει στο αυτοκίνητο</string>
     <string name="car_audio_usb_sub">Καθαρότερος ήχος χωρίς καθυστέρηση. Κάθε φορά που οδηγείτε, το Android σας ζητά να κοινοποιήσετε την οθόνη σας, η οποία επιτρέπει στο Gearslip να στείλει τον ήχο</string>
-    <string name="car_audio_usb_footer">Εκτελέστε την εντολή στην Βοήθεια μία φορά και το Android θα σταματήσει να ζητά.</string>
     <string name="car_audio_bt_footer">Οι κλήσεις περνούν από το Bluetooth ούτως ή άλλως.</string>
-
     <!-- Car screen size -->
     <!-- Car screen size -->
     <string name="screen_car_size">Μέγεθος οθόνης αυτοκινήτου</string>
@@ -252,11 +243,9 @@
     <string name="screen_width">Πλάτος</string>
     <string name="screen_height">Ύψος</string>
     <string name="save">Αποθήκευση</string>
-
     <!--  -->
     <string name="screen_car_size_note">Χρησιμοποιήστε το αν η εικόνα του αυτοκινήτου φαίνεται παραμορφωμένη. Πληκτρολογήστε τα πραγματικά dimensions της οθόνης, π.χ. 1280x480. Ισχύει την επόμενη σύνδεση.</string>
     <string name="screen_set_by_you">%1$s, ορίστηκε από εσάς</string>
-
     <!-- Help -->
     <string name="help_title">Πώς να συνδεθείτε</string>
     <string name="help_which_cars">Σε ποια αυτοκίνητα λειτουργεί</string>
@@ -264,7 +253,6 @@
     <string name="help_first_drive">Πριν την πρώτη σας διαδρομή</string>
     <string name="help_in_car">Μέσα στο αυτοκίνητο</string>
     <string name="help_usb_audio">Ήχος μέσω Gearslip</string>
-
     <!--  -->
     <string name="help_aa_off">Απενεργοποιήστε το Android Auto.</string>
     <string name="help_aa_off_detail">Απενεργοποιήστε ή αφαιρέστε την εφαρμογή Android Auto, ώστε το αυτοκίνητο να επικοινωνεί με το Gearslip αντί για αυτό.</string>
@@ -285,7 +273,6 @@
     <string name="help_readable">Διατηρήστε τις ειδοποιήσεις αναγνώσιμες.</string>
     <string name="help_readable_detail">Το Android κρύπτει τι λένε οι ειδοποιήσεις ενώ μοιράζεται ήχο. Εκτελέστε το και αυτό και το Gearslip αφαιρεί αυτό μόνο όταν η μουσική πηγαίνει στο αυτοκίνητο.</string>
     <string name="help_which_cars_body">Οι περισσότερες αυτοκίνες αποδέχονται το πιστοποιητικό aasdk. Από περίπου το 2020, κάποιες αυτοκίνες πρόσθεσαν νεότερους ελέγχους ασφαλείας που το απορρίπτουν και σε αυτές το Gearslip χρειάζεται δικό σας πιστοποιητικό.</string>
-
     <!-- Updates -->
     <string name="update_downloaded_ask">Κατεβήκε. Το Android ρωτάει πριν την εγκατάσταση.</string>
     <string name="update_install">Εγκατάσταση</string>
@@ -298,7 +285,6 @@
     <string name="update_check_now">Έλεγχος τώρα</string>
     <string name="update_check_auto">Αυτόματος έλεγχος</string>
     <string name="update_once_a_day">Μία φορά την ημέρα</string>
-
     <!--  -->
     <string name="update_unplug_first">Αποσυνδέστε από το αυτοκίνητο για εγκατάσταση. Η εγκατάσταση κλείνει το Gearslip.</string>
     <string name="update_card_title">Gearslip %1$s είναι διαθέσιμο</string>
@@ -308,7 +294,6 @@
     <string name="update_version_out">Η έκδοση %1$s είναι διαθέσιμη</string>
     <string name="update_version_ready">Η έκδοση %1$s είναι έτοιμη για εγκατάσταση</string>
     <string name="update_dialog_status">Έκδοση %1$s. %2$s.</string>
-
     <!-- About and support -->
     <string name="about_bmac_sub" formatted="false">Κάντε δωρεά μία φορά ή μηνιαία, με κάρτα</string>
     <string name="about_give_once">Κάντε δωρεά μία φορά</string>
@@ -326,12 +311,10 @@
     <string name="about_source">Πηγαίος κώδικας</string>
     <string name="about_source_sub">Αναγνώστε ή αλλάξτε τον κώδικα του Gearslip υπό το AGPL</string>
     <string name="about_voice_credits">Credits φωνής</string>
-
     <!--  -->
     <string name="about_no_wallet">Δεν βρέθηκε εφαρμογή πορτοφολιού Monero. Αντιγράψτε τη διεύθυνση.</string>
     <string name="about_monero_copied">Η διεύθυνση Monero αντιγράφηκε</string>
     <string name="about_voice_credits_sub">Αναγνώριση φωνής από sherpa-onnx (Apache 2.0), με Kroko ASR από Banafo (CC BY-SA 4.0) και Parakeet και Canary από NVIDIA (CC BY 4.0)</string>
-
     <!-- Certificate setup -->
     <string name="certsetup_title">Ρύθμιση Πιστοποιητικού</string>
     <string name="certsetup_installed">Το πιστοποιητικό εγκαταστάθηκε.</string>
@@ -340,12 +323,7 @@
     <string name="certsetup_retry">Επανάληψη</string>
     <string name="certsetup_import_sub">Αρχείο .p12 με το ιδιωτικό του κλειδί. Χρησιμοποιήστε το δικό σας όταν το αυτοκίνητό σας απορρίπτει το πιστοποιητικό aasdk.</string>
     <string name="certsetup_skip">Παράλειψη ρύθμισης σύνδεσης αυτοκινήτου</string>
-
-    <!--  -->
-    <string name="certsetup_loaded">Τα αυτοκίνητα αποδέχονται μόνο πιστοποιητικά που εξέδωσε η Google και έχετε ένα φορτωμένο.</string>
-    <string name="certsetup_choose">Τα αυτοκίνητα αποδέχονται μόνο πιστοποιητικά που εξέδωσε η Google. Το Gearslip δεν περιλαμβάνει ένα τέτοιο, οπότε επιλέξτε το δικό σας.</string>
     <string name="certsetup_aasdk_sub">Το open-source έργο aasdk δημοσιεύει αυτό το πιστοποιητικό στο github.com/opencardev/aasdk. Οι περισσότερες εταιρείες το αποδέχονται. Κάποιες από περίπου το 2020 και μετά το απορρίπτουν και τότε χρειάζεται να εισάγετε το δικό σας.</string>
-
     <!-- Storage -->
     <string name="storage_title">Αποθήκευση Gearslip</string>
     <string name="storage_measuring">Μέτρηση…</string>
@@ -356,7 +334,6 @@
     <string name="storage_logs">Παλιά αρχεία καταγραφής</string>
     <string name="storage_other">Άλλα προσωρινά αρχεία</string>
     <string name="storage_delete_all">Διαγραφή όλων των δεδομένων Gearslip</string>
-
     <!--  -->
     <string name="storage_total">Τα δεδομένα του Gearslip καταλαμβάνουν %1$s της αποθήκευσης του τηλεφώνου.</string>
     <plurals name="storage_lyrics_detail">
@@ -370,15 +347,12 @@
     <string name="storage_delete_sub">Ρυθμίσεις, πιστοποιητικά, μοντέλα φωνής, στίχοι και αρχεία καταγραφής.</string>
     <string name="storage_delete">Διαγραφή</string>
     <string name="storage_delete_ellipsis">Διαγραφή…</string>
-
     <!-- Donate prompt -->
     <string name="donate_title">Χαιρόμαστε που λειτούργησε</string>
     <string name="donate_bmac">Πάρε μου έναν καφέ</string>
     <string name="donate_card">Μια δωρεά με κάρτα</string>
-
     <!--  -->
     <string name="donate_body">Το Gearslip είναι δωρεάν, χωρίς διαφημίσεις και χωρίς παρακολούθηση. Αν σας βοηθά να ξεκινήσετε, η υποστήριξή σας το κρατά ζωντανό.</string>
-
     <!-- Wireless -->
     <string name="wireless_needs_permission">Το Gearslip χρειάζεται άδεια Bluetooth και πρόσβαση σε κοντινό Wi-Fi για αυτό.</string>
     <string name="wireless_enable_permission">Ενεργοποίηση άδειας γειτονικών συσκευών</string>
@@ -389,32 +363,25 @@
     <string name="wireless_auto_off">Χωρίς αυτόματη σύνδεση</string>
     <string name="wireless_auto_turn_on">Αυτόματη σύνδεση</string>
     <string name="bluetooth_settings">Ρυθμίσεις Bluetooth</string>
-
     <!-- Voice models -->
     <string name="voice_live_title">Φωνή: ζωντανά λόγια</string>
     <string name="voice_final_title">Φωνή: τελικά λόγια</string>
     <string name="voice_none">Κανένα</string>
     <string name="voice_none_sub">Διατήρηση των ζωντανών λέξεων. Ταχύτερο, λιγότερο ακριβές</string>
-
     <!--  -->
     <string name="voice_live_body">Η φωνητική βοηθός μετατρέπει τον λόγο σε κείμενο σε αυτή τη συσκευή και κανένα από τα λεκτά σας δεν φεύγει. Χρειάζεται δύο μοντέλα, περίπου 270 MB μαζί, που κατεβαίνουν μία φορά. Αυτό γράφει τις λέξεις σας καθώς μιλάτε.</string>
     <string name="voice_final_body">Όταν σταματήσετε να μιλάτε, αυτό το μοντέλο διαβάζει ξανά όλη τη φράση. Πιάνει ονόματα και τοποθεσίες που χάνονται στο ζωντανό μοντέλο.</string>
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Κατεβήκε. %1$s</string>
     <string name="voice_downloading">Κατεβάσμα, %1$d%%</string>
-
-    <!-- Home -->
-    <string name="home_help">Βοήθεια</string>
     <string name="home_preview">Προεπισκόπηση</string>
     <string name="home_logs">Αρχεία καταγραφής</string>
     <string name="home_disconnect">Αποσύνδεση</string>
     <string name="home_bt_title">Το Bluetooth δεν είναι συνδεδεμένο</string>
-
     <!--  -->
     <string name="home_debug_build">%1$s · έκδοση debug</string>
     <string name="home_bt_body">Η μουσική παίζει μέσω Bluetooth, αλλά το τηλέφωνό σας δεν έχει συνδεθεί με το αυτοκίνητο. Συνδέστε το εδώ ή από τις ρυθμίσεις Bluetooth του αυτοκινήτου.</string>
     <string name="home_voice_downloading">Κατέβασμα φωνής, %1$d%%</string>
-
     <!-- Car audio dialogs -->
     <string name="audio_bt_title">Αναπαραγωγή ήχου αυτοκινήτου μέσω Bluetooth;</string>
     <string name="audio_never_ask">Ποτέ ξανά, χρησιμοποιώντας υπολογιστή</string>
@@ -422,25 +389,17 @@
     <string name="audio_keep_asking">Συνεχής επανάταση ερωτήματος</string>
     <string name="audio_mic_title">Ο ήχος αυτοκινήτου χρειάζεται άδεια μικροφώνου</string>
     <string name="audio_open_settings">Άνοιγμα ρυθμίσεων εφαρμογής</string>
-
     <!--  -->
     <string name="audio_bt_body">Το Android θεωρεί τη μουσική που στέλνει το Gearslip στο αυτοκίνητο σαν κοινοποίηση οθόνης, οπότε ζητάει κάθε φορά. Μέσω Bluetooth δεν ζητάει ποτέ. Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις.</string>
     <string name="audio_keep_usb">Ή συνεχίστε τον ήχο μέσω Gearslip και σταματήστε μόνιμα το ερώτημα: συνδέστε το τηλέφωνο με υπολογιστή μέσω USB με ενεργό την debug και τρέξτε αυτό μία φορά.</string>
     <string name="audio_mic_body">Το Android επιτρέπει σε μια εφαρμογή να στέλνει ήχο άλλων εφαρμογών στο αυτοκίνητο μόνο αν έχει άδεια μικροφώνου. Είναι απενεργοποιημένο για το Gearslip, οπότε η μουσική παίζει στο τηλέφωνο. Ενεργοποιήστε την στην ενότητα Άδειες → Μικρόφωνο.</string>
-
     <!-- Phone keyboard -->
     <string name="typing_close">Κλείσιμο πληκτρολογίου αυτοκινήτου</string>
     <string name="typing_label">Πληκτρολογήστε για την οθόνη του αυτοκινήτου</string>
     <string name="typing_search">Αναζήτηση στην οθόνη του αυτοκινήτου</string>
-
     <!-- Copyable command -->
     <string name="command_tap_copy">Πατήστε για αντιγραφή</string>
-
     <string name="command_copied">Η εντολή αντιγράφηκε</string>
-
-    <!--  -->
-    <string name="whats_new_this_version">%1$s (η τρέχουσα έκδοση)</string>
-
     <!-- Car settings screen -->
     <string name="carset_theme">Θέμα</string>
     <string name="carset_imperial">Αυτοκρατορικό (mi, ft, °F)</string>
@@ -465,7 +424,6 @@
     <string name="carset_bottom">Κάτω</string>
     <string name="carset_save_vehicle">Αποθήκευση για αυτό το όχημα</string>
     <string name="carset_no_profile">Δεν βρέθηκε προφίλ οχήματος</string>
-
     <!--  -->
     <string name="carset_audio_note">Η λειτουργία Through Gearslip στέλνει τον ήχο του τηλεφώνου μέσω της σύνδεσης με το αυτοκίνητο, καλωδίου ή ασύρματα. Το Android ζητά να μοιραστείτε την οθόνη κάθε φορά που οδηγείτε και μερικές εφαρμογές το μπλοκάρουν. Το Bluetooth αναπαράγει τον ήχο όπως κανονικά και το Android δεν ζητάει ποτέ.</string>
     <string name="car_directions_over_music">Οδηγίες μέσω του καναλιού μουσικής</string>
@@ -478,7 +436,6 @@
     <string name="carset_saved_to">Αποθηκεύτηκε στο %1$s</string>
     <string name="carset_save_failed">Αδυναμία αποθήκευσης</string>
     <string name="carset_px">%1$dpx</string>
-
     <!-- Car media app -->
     <string name="media_now_playing">Αναπαραγωγή τώρα</string>
     <string name="media_up_next">Επόμενο</string>
@@ -487,7 +444,6 @@
     <string name="media_looking_lyrics">Αναζήτηση στίχων…</string>
     <string name="media_nothing_playing">Καμία αναπαραγωγή</string>
     <string name="media_press_play">Πατήστε αναπαραγωγή για να συνεχίσετε από όπου σταματήσατε, ή βρείτε κάτι στην Περιήγηση.</string>
-
     <!--  -->
     <string name="media_keeps_library">%1$s διατηρεί τη βιβλιοθήκη του κλειστή.</string>
     <string name="media_needs_access">Το Gearslip μπορεί να το ελέγξει μόλις έχει πρόσβαση Ειδοποιήσεων στο τηλέφωνο. Να το επιτρέψετε στις Ρυθμίσεις &gt; Ειδοποιήσεις &gt; Πρόσβαση ειδοποιήσεων.</string>
@@ -506,7 +462,6 @@
     <string name="media_searching_for">Αναζήτηση %1$s για \"%2$s\"…</string>
     <string name="media_nothing_playing_dot">Καμία αναπαραγωγή.</string>
     <string name="media_no_lyrics">Δεν βρέθηκαν στίχοι για αυτό το κομμάτι.</string>
-
     <!-- Car media browsing -->
     <string name="media_up">Πάνω</string>
     <string name="media_loading">Φόρτωση…</string>
@@ -515,23 +470,19 @@
     <string name="media_nothing_here">Κανένα στοιχείο εδώ.</string>
     <string name="media_nothing_queued">Κανένα στοιχείο στην ουρά.</string>
     <string name="media_play">Αναπαραγωγή</string>
-
     <!--  -->
     <string name="media_queue_empty_idle">Κανένα αναπαραγόμενο - δεν ενημερώνει κάθε εφαρμογή το Gearslip για το επόμενο.</string>
     <string name="media_queue_empty_playing">Μόνο ό,τι παίζει ήδη - δεν ενημερώνει κάθε εφαρμογή το Gearslip για το επόμενο.</string>
-
     <!-- Player controls -->
     <string name="player_previous">Προηγούμενο</string>
     <string name="player_next">Επόμενο</string>
     <string name="player_repeat">Επανάληψη</string>
-
     <!--  -->
     <string name="player_pause">Παύση</string>
     <string name="player_unlike">Δεν μου αρέσει</string>
     <string name="player_like">Μου αρέσει</string>
     <string name="player_shuffle_off">Τυχαία αναπαραγωγή εκτός</string>
     <string name="player_shuffle_on">Τυχαία αναπαραγωγή ενεργή</string>
-
     <!-- Car home -->
     <string name="home_choose_app">Επιλέξτε άλλη εφαρμογή</string>
     <string name="home_no_maps">Δεν βρέθηκαν εφαρμογές χαρτών.</string>
@@ -543,13 +494,11 @@
     <string name="home_back_nav">Επιστροφή στη γραμμή πλοήγησης</string>
     <string name="home_show_player">Εμφάνιση του παίκτη</string>
     <string name="home_hide_lyrics">Απόκρυψη στίχων</string>
-
     <!--  -->
     <string name="home_starting">Έναρξη %1$s…</string>
     <string name="home_starting_map">Έναρξη του χάρτη…</string>
     <string name="home_failed">%1$s δεν μπόρεσε να ξεκινήσει.</string>
     <string name="home_failed_map">Η εφαρμογή χάρτη δεν μπόρεσε να ξεκινήσει.</string>
-
     <!-- Breadcrumbs -->
     <string name="crumb_home">Αρχική</string>
     <string name="crumb_media">Πολυμέσα</string>
@@ -557,7 +506,6 @@
     <string name="crumb_dashboard">Πίνακας ελέγχου</string>
     <string name="crumb_weather">Καιρός</string>
     <string name="crumb_reply">Απάντηση</string>
-
     <!-- Built-in apps -->
     <string name="app_browser">Περιηγητής</string>
     <string name="app_screen_sharing">Κοινή χρήση οθόνης</string>
@@ -569,7 +517,6 @@
     <string name="navapps_move_left">Μετακίνηση αριστερά</string>
     <string name="navapps_move_right">Μετακίνηση δεξιά</string>
     <string name="navapps_reset">Επαναφορά σειράς εφαρμογών</string>
-
     <!-- Message popup -->
     <string name="msg_dismiss">Απόρριψη</string>
     <string name="msg_read">Ανάγνωση</string>
@@ -577,7 +524,6 @@
     <string name="msg_no">Όχι</string>
     <string name="msg_send_now">Αποστολή τώρα</string>
     <string name="msg_type">Πληκτρολογήστε</string>
-
     <!--  -->
     <plurals name="msg_burst">
         <item quantity="one">%1$s · %2$d νέο</item>
@@ -588,12 +534,10 @@
     <string name="msg_sending_to">Αποστολή στο/στην %1$s</string>
     <string name="msg_sent_to">Εστάλη στο/στην %1$s</string>
     <string name="msg_reply_failed">Δεν μπόρεσε να απαντήσει</string>
-
     <!-- Bluetooth pairing -->
     <string name="bt_pair_unfinished">Η σύζευξη δεν ολοκληρώθηκε. Συζεύξτε από το μενού Bluetooth του αυτοκινήτου αντί για αυτό.</string>
     <string name="bt_pair_not_started">Η σύζευξη δεν ξεκίνησε. Συζεύξτε από το μενού Bluetooth του αυτοκινήτου αντί για αυτό.</string>
     <string name="bt_paired">Συζεύχθηκε. Οι κλήσεις αναπαράγονται τώρα μέσω του αυτοκινήτου.</string>
-
     <!-- Car overlays -->
     <string name="overlay_dont_show">Να μην εμφανιστεί ξανά</string>
     <string name="overlay_ok">Εντάξει</string>
@@ -602,13 +546,11 @@
     <string name="overlay_pair">Σύζευξη</string>
     <string name="overlay_confirm_title">Επιβεβαίωση στο τηλέφωνό σας</string>
     <string name="overlay_confirm_body">Ελέγξτε τον κωδικό στο τηλέφωνό σας και πατήστε Σύζευξη. Το αυτοκίνητο μπορεί να ζητήσει επίσης.</string>
-
     <!--  -->
     <string name="overlay_bt_body">Η μουσική παίζει μέσω Bluetooth, αλλά το τηλέφωνό σας δεν είναι συνδεδεμένο στο αυτοκίνητο. Συνδεθείτε από τις ρυθμίσεις Bluetooth του αυτοκινήτου ή του τηλεφώνου.</string>
     <string name="overlay_location_body">Οι εφαρμογές χάρτων δεν μπορούν να δείξουν πού βρίσκεστε ή να δώσουν κατευθύνσεις. Ενεργοποιήστε το εντοπισμό θέσης στις γρήγορες ρυθμίσεις του τηλεφώνου σας όταν είστε σταθμευμένοι.</string>
     <string name="overlay_pair_body_music">Κλήσεις και μουσική παίζουν από τα ηχεία του αυτοκινήτου μόλις συζευχτούν το τηλέφωνο και το αυτοκίνητο. Στη συνέχεια, το τηλέφωνο σας ζητά να επιβεβαιώσετε έναν κωδικό.</string>
     <string name="overlay_pair_body">Οι κλήσεις παίζουν από τα ηχεία του αυτοκινήτου μόλις συζευχτούν το τηλέφωνο και το αυτοκίνητο. Στη συνέχεια, το τηλέφωνο σας ζητά να επιβεβαιώσετε έναν κωδικό.</string>
-
     <!-- Weather -->
     <string name="weather_waiting_fix">Αναμονή για σήμα θέσης.</string>
     <string name="weather_allow_location">Επιτρέψτε στη Gearslip πρόσβαση στη θέση για να βλέπετε τον καιρό.</string>
@@ -624,29 +566,24 @@
     <string name="weather_rain_showers">Βροχοπτώσεις</string>
     <string name="weather_snow_showers">Χιονοπτώσεις</string>
     <string name="weather_thunderstorm">Καταιγίδα</string>
-
     <!-- Weather screen -->
     <string name="weather_getting">Λήψη καιρού…</string>
     <string name="weather_next_hours">Επόμενες ώρες</string>
     <string name="weather_this_week">Αυτή την εβδομάδα</string>
     <string name="weather_today">Σήμερα</string>
     <string name="weather_credit">Δεδομένα καιρού από Open-Meteo.com (CC BY 4.0)</string>
-
     <!--  -->
     <string name="weather_feels_like">Αίσθηση: %1$s</string>
     <string name="weather_humidity">Υγρασία %1$d%%</string>
     <string name="weather_wind">Ανέμος %1$s</string>
-
     <!-- Dashboard -->
     <string name="dash_today">Σήμερα</string>
     <string name="dash_getting_weather">Λήψη καιρού…</string>
     <string name="dash_coming_up">Επόμενα</string>
     <string name="dash_loading_calendar">Φόρτωση ημερολογίου…</string>
     <string name="dash_nothing_week">Κανένα ραντεβού την επόμενη εβδομάδα.</string>
-
     <!--  -->
     <string name="dash_all_day">Όλη μέρα</string>
-
     <!-- Phone dialer -->
     <string name="dialer_contacts">Επαφές</string>
     <string name="dialer_keypad">Πλήκτρο αριθμών</string>
@@ -655,51 +592,42 @@
     <string name="dialer_call">Κλήση</string>
     <string name="dialer_no_contacts">Δεν βρέθηκαν επαφές με αριθμό τηλεφώνου.</string>
     <string name="dialer_search">Αναζήτηση επαφών</string>
-
     <!--  -->
     <string name="dialer_needs_permission">Η Gearslip χρειάζεται άδεια Τηλέφωνο και Επαφές για κλήσεις από εδώ. Επιτρέψτε τις στο τηλέφωνο όταν είστε σταθμευμένοι.</string>
     <string name="dialer_no_match">Καμία επαφή δεν ταιριάζει με \"%1$s\".</string>
     <string name="dialer_call_who">Κλήση σε %1$s;</string>
-
     <!-- Car screen -->
     <string name="carui_exit_fullscreen">Έξοδος από πλήρη οθόνη</string>
     <string name="carui_drive_safely">Οδηγείτε με προσοχή</string>
     <string name="carui_understand">Το καταλαβαίνω</string>
-
     <!--  -->
     <string name="carui_unofficial">Η Gearslip είναι μη επίσημο λογισμικό: δεν έχει δημιουργηθεί ή ελεγχθεί από κανέναν κατασκευαστή αυτοκινήτων και μπορεί να αποτύχει χωρίς προειδοποίηση.</string>
     <string name="carui_never_interact">Μην αλληλεπιδράσετε ποτέ με αυτή την οθόνη ενώ οδηγείτε. Ορίστε τη διαδρομή ή το τραγούδι πριν φύγετε και κρατήστε την προσοχή σας στο δρόμο.</string>
     <string name="carui_this_app">Η εφαρμογή</string>
     <string name="carui_app_unsupported">%1$s δεν λειτουργεί ακόμη με τη Gearslip.</string>
     <string name="carui_app_unsupported_body">Δεν ξεκίνησε. Ορισμένες εφαρμογές τρέχουν μόνο στο Google Android Auto.</string>
-
     <!-- Nav bar -->
     <string name="navbar_on_call">Σε κλήση</string>
     <string name="navbar_end_call">Τερματισμός κλήσης</string>
-
     <!--  -->
     <string name="navbar_unmute">Ενεργοποίηση ήχου</string>
     <string name="navbar_mute">Σίγαση</string>
     <string name="navbar_close_panel">Κλείσιμο πλευρικού πάνελ</string>
     <string name="navbar_dock_player">Μετακίνηση του player δίπλα στον χάρτη</string>
-
     <!-- Browser -->
     <string name="web_search">Αναζήτηση ή πληκτρολόγηση διεύθυνσης</string>
     <string name="web_forward">Εμπρός</string>
     <string name="web_reload">Επανφόρτωση</string>
     <string name="web_start_page">Αρχική σελίδα</string>
     <string name="web_fullscreen">Πλήρης οθόνη</string>
-
     <!-- Notifications -->
     <string name="notif_title">Ειδοποιήσεις</string>
     <string name="notif_clear_all">Καθαρισμός όλων</string>
     <string name="notif_empty">Ακόμα τίποτα. Οι νέες ειδοποιήσεις από το τηλέφωνο θα εμφανιστούν εδώ.</string>
     <string name="notif_off">Οι ειδοποιήσεις είναι απενεργοποιημένες. Επιτρέψτε στην Gearslip πρόσβαση στις ειδοποιήσεις under Ρυθμίσεις &gt; Ειδοποιήσεις &gt; Πρόσβαση ειδοποιήσεων στο τηλέφωνο.</string>
     <string name="notif_replied">Απαντήθηκε</string>
-
     <!-- Messages -->
     <string name="msg_mark_read">Επισήμανση ως αναγνωσμένο</string>
-
     <!--  -->
     <string name="msg_messages">Μηνύματα</string>
     <string name="msg_none_recent">Δεν υπάρχουν πρόσφατα μηνύματα. Τα νέα μηνύματα %1$s θα εμφανιστούν εδώ καθώς φτάνουν στο τηλέφωνο.</string>
@@ -711,56 +639,43 @@
     <string name="msg_quick">Γρήγορη απάντηση</string>
     <string name="msg_you">Εσείς: </string>
     <string name="msg_sender">%1$s: </string>
-
     <!-- Car app navigation -->
     <string name="nav_finding_route">Εύρεση διαδρομής…</string>
     <string name="nav_then">Στη συνέχεια</string>
     <string name="nav_stop">Διακοπή πλοήγησης</string>
     <string name="nav_finding_routes">Εύρεση διαδρομών…</string>
-
     <!--  -->
     <string name="nav_lane_recommended">Συνιστώμενη λωρίδα</string>
     <string name="nav_lane">Λωρίδα</string>
     <string name="nav_arrive">Άφιξη σε %1$s</string>
-
     <!-- Car app screens -->
     <string name="template_nothing_playing">Δεν παίζει κάτι ακόμη.</string>
-
     <!--  -->
     <string name="template_search">Αναζήτηση</string>
-
     <!-- Car app screens, more -->
     <string name="template_start">Έναρξη</string>
-
     <!-- Calls -->
     <string name="call_incoming">Εισερχόμενη κλήση</string>
     <string name="call_decline">Απόρψη</string>
     <string name="call_answer">Απάντηση</string>
     <string name="call_ringing">Ήδη χτυπά δυνατά - απαντήστε εδώ, ή αφήστε το να χτυπήσει.</string>
-
     <!-- Screen sharing -->
     <string name="phoneapps_touch_off">Η αφή είναι απενεργοποιημένη. Ενεργοποιήστε την Gearslip under Ρυθμίσεις &gt; Προσβασιμότητα στο τηλέφωνο.</string>
-
     <!-- What's new in the car -->
     <string name="whatsnew_show_after">Εμφάνιση μετά από ενημερώσεις</string>
     <string name="whatsnew_got_it">Το κατάλαβα</string>
-
     <!--  -->
     <string name="whatsnew_title">Τι νέο υπάρχει στο %1$s</string>
-
     <!-- Car keyboard -->
     <string name="keyboard_space">διάστημα</string>
     <string name="keyboard_hide">Απόκρυψη πληκτρολογίου</string>
     <string name="keyboard_submit">Υποβολή</string>
-
     <!-- Launcher -->
     <string name="launcher_broken">Δεν λειτουργεί με τη Gearslip</string>
-
     <!-- Car app stage -->
     <string name="stage_car_app">Εφαρμογή αυτοκινήτου</string>
     <string name="stage_close">Κλείσιμο %1$s</string>
     <string name="stage_close_app">Κλείσιμο εφαρμογής</string>
-
     <!-- Spoken directions -->
     <string name="dir_slight_left">Στροφή ελαφρώς αριστερά</string>
     <string name="dir_slight_left_onto">Στροφή ελαφρώς αριστερά στην/στον %1$s</string>
@@ -847,20 +762,15 @@
         <item quantity="one">%1$d μέτρο</item>
         <item quantity="other">%1$d μέτρα</item>
     </plurals>
-
     <!--  -->
     <string name="certsetup_installed_hint">Αν το αυτοκίνητό σας δεν συνδέεται, ίσως απορρίψει αυτό το πιστοποιητικό. Εισάγετε δικό σας στις Ρυθμίσεις, dưới το Πιστοποιητικό.</string>
-
     <!--  -->
     <string name="cert_downloaded_footer">Δεν συνδέεται το αυτοκίνητο; Ορισμένα αυτοκίνητα από το 2020 και μετά απορρίπτουν το πιστοποιητικό aasdk, οπότε εισάγετε δικό σας. Οι αλλαγές ισχύουν στην επόμενη σύνδεση.</string>
-
     <!-- Cluster screen -->
     <string name="car_cluster_video">Εμφάνιση της κάρτας στην οθόνη του πίνακα</string>
     <string name="car_cluster_video_note">Για αυτοκίνητο με δεύτερη οθόνη στον πίνακα οργάνων: το Gearslip εμφανίζει εκεί την επόμενη στροφή. Ισχύει στην επόμενη σύνδεση.</string>
-
     <!-- Connection status on Home -->
     <string name="status_idle">Μη συνδεδεμένο</string>
-    <string name="status_idle_detail">Συνδέστε στη θύρα USB του αυτοκινήτου ή συνδεθείτε ασύρματα. Το Gearslip ανοίγει αυτόματα όταν το αυτοκίνητο απαντήσει.</string>
     <string name="status_no_car">Το τηλέφωνο φορτίζει, αλλά κανένα αυτοκίνητο δεν απάντησε. Ορισμένα καλώδια φορτίζουν μόνο· δοκιμάστε ένα που μεταφέρει δεδομένα.</string>
     <string name="status_no_car_graphene">Το τηλέφωνο φορτίζει, αλλά κανένα αυτοκίνητο δεν απάντησε. Ελέγξτε ότι ο έλεγχος θύρας USB-C, υπό Ασφάλεια &amp; ιδιωτικότητα, επιτρέπει τα δεδομένα και δεν είναι ρυθμισμένο σε Φόρτιση-μόνο.</string>
     <string name="status_stuck_cable">Το αυτοκίνητο δεν έχει εμφανίσει το Gearslip ακόμα. Αποσυνδέστε το καλώδιο, περιμένετε λίγα δευτερόλεπτα και ξανασυνδέστε το. Αν συνεχιστεί, δοκιμάστε άλλο καλώδιο ή θύρα USB και κοινοποιήστε το αρχείο καταγραφής σε ένα θέμα.</string>
@@ -897,4 +807,3 @@
     <string name="settings_language_phone">Ίδια με το τηλέφωνο</string>
     <string name="player_next_chapter">Επόμενο κεφάλαιο</string>
 </resources>
-

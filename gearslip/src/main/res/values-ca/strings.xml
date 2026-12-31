@@ -397,8 +397,6 @@
     <string name="certsetup_retry">Reintentar</string>
     <string name="certsetup_import_sub">Un fitxer .p12 amb la seva clau privada. Usa la teva pròpia clau si el teu cotxe rebutja el certificat aasdk.</string>
     <string name="certsetup_skip">Salta per ara</string>
-    <string name="certsetup_loaded">Els cotxes només accepten certificats emesos per Google, i en teniu un de carregat.</string>
-    <string name="certsetup_choose">Els cotxes només accepten certificats emesos per Google. Gearslip no n\'inclou cap; per tant, tria d\'on prové el teu.</string>
     <string name="certsetup_aasdk_sub">El projecte de codi obert aasdk publica aquest certificat a github.com/opencardev/aasdk. La majoria de cotxes l\'accepten. Alguns, a partir del 2020 aproximadament, el rebutgen.</string>
     <string name="storage_title">Emmagatzematge de Gearslip</string>
     <string name="storage_measuring">Mesurant…</string>
@@ -439,9 +437,6 @@
     <string name="wireless_wifi_off_body">El cotxe es connecta mitjançant la seva pròpia xarxa Wi-Fi; per tant, activa la Wi-Fi per connectar-te sense fils.</string>
     <string name="apple_connect">Protocol CarPlay</string>
     <string name="apple_address_title">L\'adreça Bluetooth del teu telèfon</string>
-    <string name="apple_address_body">El cotxe comprova aquesta adreça, i l\'Android la manté per les seves aplicacions. La trobaràs a Configuració &gt; Quant al telèfon &gt; Estat; després, introdueix-la aquí.</string>
-    <string name="apple_address_label">Adreça Bluetooth</string>
-    <string name="apple_address_bad">Escriu-ho en sis parells, com ara 12:34:56:AB:CD:EF.</string>
     <string name="wireless_wifi_turn_on">Activa el Wi-Fi</string>
     <string name="cable_connect">Connecta amb cable</string>
     <string name="cable_none_title">Cap cotxe al cable</string>
@@ -464,14 +459,12 @@
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Descarregat. %1$s</string>
     <string name="voice_downloading">Descarregant, %1$d%%</string>
-    <string name="home_help">Ajuda</string>
     <string name="home_preview">Previsualització</string>
     <string name="home_logs">Registres</string>
     <string name="home_preview_title">Previsualització cotxe</string>
     <string name="home_preview_sub">Mostra la pantalla del cotxe al teu telefon</string>
     <string name="home_general">General</string>
     <string name="home_general_sub">Llengua, actualitzacions, certificat, notes d\'ús, sobre</string>
-    <string name="home_help_sub">Com connectar, i en quins cotxes funciona</string>
     <string name="home_logs_sub">Mostra que passa, i envia el log amb el fitxer de depuració</string>
     <string name="home_disconnect">Desconnecta</string>
     <string name="home_bt_title">Connexió inal·làmbrica Desconnectada</string>
@@ -886,7 +879,6 @@
     <string name="car_cluster_video">Gira la targeta a la pantalla del quadre d\'instruments</string>
     <string name="car_cluster_video_note">En el cas d\'un cotxe amb una segona pantalla al tauler d\'instruments: Gearslip hi mostra el següent gir. S\'aplica a la propera connexió.</string>
     <string name="status_idle">No connectat</string>
-    <string name="status_idle_detail">Connecta al cotxe, o escull Connectar.</string>
     <string name="status_off">Gearslip està desactivat</string>
     <string name="status_off_detail">El sistema no respondrà a un cotxe fins que no el tornis a engegar.</string>
     <string name="status_turn_on">Encendre</string>
@@ -990,8 +982,6 @@
     <string name="car_apps_as_messaging_note">Les seves notificacions, llegides en veu alta, amb respostes.</string>
     <string name="car_apps_added_by_you">Afegit per tu</string>
     <string name="car_apps_remove">Elimina %1$s</string>
-    <string name="cert_link">Descarregar des d\'un enllaç</string>
-    <string name="cert_link_sub">Un fitxer de certificat en què confieu, a una adreça que enganxeu</string>
     <string name="cert_link_title">Certificat des d\'un enllaç</string>
     <string name="cert_link_note">Enganxeu l\'adreça d\'un fitxer .p12, o d\'un certificat i una clau en format PEM o DER. Gearslip els converteix al format que necessita el cotxe.</string>
     <string name="cert_link_label">Certificat o enllaç .p12</string>
@@ -1042,8 +1032,6 @@
     <string name="setup_system_aa">Android Auto</string>
     <string name="setup_system_aa_body">Es connecta per cable o sense fils, i requereix un certificat per al vehicle.</string>
     <string name="setup_system_carplay_body">És experimental i està inacabat, així que és possible que falli. Només es connecta de manera sense fils i no requereix cap certificat. La connexió per cable funciona com a Android Auto, i només un cop s\'ha configurat un certificat.</string>
-    <string name="car_system_hint_aa">Android Auto es connecta per cable o de manera sense fils, i necessita un certificat.</string>
-    <string name="car_system_hint_carplay">El protocol CarPlay és experimental. Es connecta només de manera sense fils i no requereix cap certificat. En canvi, la connexió per cable funciona com a Android Auto, que sí que en necessita un.</string>
     <string name="setup_system_carplay_cert">Configura un certificat per al cable</string>
     <string name="alpha_badge">Alfa</string>
     <string name="home_cable_cert_title">Un cable necessita un certificat</string>
@@ -1084,7 +1072,6 @@
     <string name="update_mode_auto">Instal·la automàticament</string>
     <string name="update_prereleases">Inclou preversions</string>
     <string name="update_prereleases_sub">Aconseguiu versions de prova aviat. Poden contenir errors.</string>
-    <string name="update_mode_auto_sub">Tres dies després del llançament, amb Wi-Fi i sense cap cotxe connectat.</string>
     <string name="perm_section">Permisos de l\'aplicació</string>
     <string name="perm_footer">Tots els permisos són opcionals. Cadascun activa només la funcionalitat que indica.</string>
     <string name="perm_allowed">Permès</string>
@@ -1187,11 +1174,6 @@
     <string name="home_map_location_open">Obrir informació de l\'Aplicació</string>
     <string name="status_not_working">No funciona ?</string>
     <string name="status_tips">Usa un cable que envii dades, no només energia. Desconneca\'l, espera una segons i torna\'l a connectar un altre cop.</string>
-    <string name="connect">Connecta</string>
-    <string name="connect_link_label">Connectat per: %1$s</string>
-    <string name="connect_link_auto">Automàtic</string>
-    <string name="connect_link_cable">Cable</string>
-    <string name="connect_link_wireless">Inal·làmbric</string>
     <string name="status_stuck_carplay">El teu cotxe no respon, i Gearslip ho continua intentant. Si continua igual, oblida el cotxe en el telefon i el telefon en el teu cotxe, llavors emparellels un altre cop.</string>
     <string name="cert_link_add">Usa un enllaç</string>
     <string name="cert_link_add_sub">Enganxa la direcció on es troba el certificat a GitHub o qualsevol altre ubicació on es trobi</string>
