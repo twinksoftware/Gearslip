@@ -53,7 +53,7 @@ Questions, ideas? [Join the discussion on Matrix](https://matrix.to/#/!mf0_mgBd5
 | ![The voice assistant listening over Vela Maps](docs/screenshots/assistant.png) | ![Two routes to Parliament Hill in Vela Maps, each with its time and distance](docs/screenshots/places.png) |
 | Ask for a place, a song, or an app. | Pick a route. Each one shows its time and distance. |
 | ![DuckDuckGo open in Gearslip's web browser](docs/screenshots/web.png) | ![Gearslip's settings on the car screen](docs/screenshots/settings.png) |
-| Browse the web while parked. | Set the screen's size and theme from the driver's seat. |
+| Browse the web while parked. | Set the screen's size and theme before you drive. |
 
 ## Features
 
@@ -117,6 +117,21 @@ with the output of `apksigner verify --print-certs`.
 app.seb3thehacker.gearslip
 4C:C5:6E:BD:D1:3A:54:D2:60:EC:A9:B7:E2:B2:AE:6B:30:E2:F2:25:BF:DA:8F:50:8F:07:09:ED:F0:84:94:8B
 ```
+
+## The driving lock
+
+While the car moves, Gearslip turns off typing, video, the browser, screen sharing, and phone apps
+that aren't made for driving. Maps, music, calls, and voice keep working.
+
+- **How it knows.** It reads the car's speed or the phone's GPS. If the speed drops out on the
+  move, as in a tunnel, the lock stays on.
+- **When it can't tell.** Video, the browser, screen sharing, and phone apps stay locked until the
+  car says it's in Park or you tap **I'm parked** on the phone.
+- **Passengers.** An experimental setting, off by default, lets a passenger unlock typing for five
+  minutes. It never unlocks video or the browser.
+
+The lock is a safeguard, not a guarantee. It depends on what the car and the phone report, so it
+can be late or wrong. You are responsible for driving safely and obeying the law.
 
 ## Good to know
 
@@ -183,18 +198,25 @@ changes made in git collide with it.
 ## How Gearslip is made
 
 Gearslip is my beloved child. I decide what it does and how it looks, and Claude writes nearly
-all of the code. I test every change myself before it ships: in a real car, with both a
-GrapheneOS phone and a stock Android phone, and on [LIVI](https://github.com/f-io/LIVI), the
-open-source head unit software. I watch the phone's temperature too, so a new feature doesn't
-cook it. Then I beg my friends to try it in their cars, so it works in as many makes, models,
-and years as possible. If something breaks, that's on me, so please open an issue.
+all of the code. I use it on my own drives and hold it to that standard. I try changes on
+GrapheneOS and stock Android phones, on a simulated car screen, on
+[LIVI](https://github.com/f-io/LIVI), the open-source head unit software, and in real cars when I
+can. I watch the phone's temperature too, so a new feature doesn't cook it. Then I beg my friends
+to try it in theirs. Drivers have confirmed Gearslip in dozens of models, listed in
+[CARS.md](CARS.md).
+
+No one can try every change in every car, so the release notes say what hasn't been tried in one
+yet. If something breaks, please open an issue. I read them all.
+
+Nearly 300 automated tests cover the parts that are hard to check by hand, such as the car
+protocol, sound, voice commands, and the driving lock.
 
 Automated checks run on every push and pull request, and again each week.
 [CodeQL](https://codeql.github.com/) reads the Kotlin and the GitHub workflows for security
 bugs. [Trivy](https://trivy.dev/) looks for leaked secrets, libraries with known holes, and
 risky build settings. GitHub's secret scanning watches every commit, and Dependabot opens a
-fix as soon as a library Gearslip uses has a security update. I clear what they find before
-each release.
+fix as soon as a library Gearslip uses has a security update. I go through what they find
+before each release.
 
 ## Building
 
