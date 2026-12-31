@@ -39,7 +39,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
@@ -58,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -385,8 +383,6 @@ private fun CertPage(
         )
         AndroidAutoStep(c, androidAutoOff, next, openAndroidAuto)
     }
-    Spacer(Modifier.height(12.dp))
-    Notice(c)
 }
 
 @Composable
@@ -623,24 +619,6 @@ private fun GroupLabel(c: IntroColors, text: String, first: Boolean = false) {
         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, top = if (first) 0.dp else 16.dp, bottom = 4.dp),
     )
-}
-
-/** The small print, in one quiet card: Gearslip is unofficial, and comes with no warranty. */
-@Composable
-private fun Notice(c: IntroColors) {
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.extraLarge)
-            .padding(18.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(Icons.Outlined.Info, contentDescription = null, tint = c.onVariant, modifier = Modifier.size(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(stringResource(R.string.setup_disclaimer), color = c.onVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }
 
 /**

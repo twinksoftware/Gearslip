@@ -47,6 +47,23 @@ object AppSettings {
         prefs(context).edit().putBoolean(KEY_SKIPPED_CERT_SETUP, true).apply()
     }
 
+    /** Raise this when the terms change enough that everyone should agree to them again. */
+    private const val TERMS_VERSION = 1
+    private const val KEY_TERMS_VERSION = "agreed_terms_version"
+    private const val KEY_TERMS_AT = "agreed_terms_at"
+
+    /** Whether the current terms were agreed to on this phone; see ui/TermsScreen.kt. */
+    fun hasAgreedToTerms(context: Context): Boolean =
+        prefs(context).getInt(KEY_TERMS_VERSION, 0) >= TERMS_VERSION
+
+    /** Records which terms were agreed to, and when. It stays on the phone. */
+    fun setAgreedToTerms(context: Context) {
+        prefs(context).edit()
+            .putInt(KEY_TERMS_VERSION, TERMS_VERSION)
+            .putLong(KEY_TERMS_AT, System.currentTimeMillis())
+            .apply()
+    }
+
     /** Whether the one-by-one permissions wizard has already run once. */
     fun hasSeenPermissionsSetup(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SEEN_PERMISSIONS_SETUP, false)

@@ -1352,7 +1352,12 @@
     <string name="setup_group_voice">Voice commands</string>
     <string name="setup_updates_body">Gearslip can check GitHub for new versions. Choose what it does when one comes out.</string>
     <string name="setup_update_off_sub">Check any time under Updates on the home screen.</string>
-    <!-- Setup's first page, under the safety note -->
+    <!-- The terms, shown once before setup or Home, with links to the license and privacy policy -->
+    <string name="terms_title">Before you start</string>
+    <string name="terms_driver">You are responsible for driving safely and obeying the law.</string>
+    <string name="terms_license">License</string>
+    <string name="terms_agree">I agree</string>
+    <!-- On the terms screen, and in the car screen's first warning -->
     <string name="setup_disclaimer">Gearslip comes as is, with no warranty of any kind. You use it at your own risk. Twink Software LLC is not liable for any crash, injury, damage, fine or other loss that comes from using it.</string>
     <!-- Favourites at the top of the car's Phone app -->
     <string name="favourites_title">Favourites</string>

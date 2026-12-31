@@ -51,6 +51,7 @@ internal object GearslipLinks {
     const val SOURCE = "https://github.com/twinksoftware/gearslip"
     const val CARS = "$SOURCE/blob/main/CARS.md"
     const val PRIVACY = "$SOURCE/blob/main/PRIVACY.md"
+    const val LICENSE = "$SOURCE/blob/main/LICENSE"
     const val TRANSLATE = "https://hosted.weblate.org/engage/gearslip/"
 
     /** This version's release notes on GitHub; every release is tagged v plus its version name. */

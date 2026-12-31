@@ -8,6 +8,7 @@ import app.seb3thehacker.gearslip.call.CallUiState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -539,9 +540,13 @@ private fun CarSafetyWizard(onDone: () -> Unit) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
             ) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Scrolls on a short screen, so the button always stays in view.
+                Column(
+                    Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(stringResource(R.string.carui_drive_safely), style = ChromeType.headline, fontWeight = FontWeight.Bold)
                     Text(
                         stringResource(R.string.carui_unofficial),
@@ -549,6 +554,10 @@ private fun CarSafetyWizard(onDone: () -> Unit) {
                     )
                     Text(
                         stringResource(R.string.carui_never_interact),
+                        style = ChromeType.body,
+                    )
+                    Text(
+                        stringResource(R.string.setup_disclaimer),
                         style = ChromeType.body,
                     )
                 }

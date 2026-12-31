@@ -65,11 +65,13 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
         }
     }
     var screen by rememberSaveable { mutableStateOf(start) }
+    // Outside [screen], so neither back nor a restored screen gets past the terms.
+    var agreed by remember { mutableStateOf(AppSettings.hasAgreedToTerms(context)) }
     // Recommended apps and Connection help open from Home and from Settings; back returns to whichever.
     var backTo by rememberSaveable { mutableStateOf(Screen.HOME) }
     // Which of the car's setting groups Home opened.
     var carGroup by rememberSaveable { mutableStateOf(CarGroup.SCREEN) }
-    BackHandler(enabled = screen != Screen.HOME) {
+    BackHandler(enabled = agreed && screen != Screen.HOME) {
         screen = when (screen) {
             // The same place their own back arrows go: Home or Settings, whichever opened them.
             Screen.HELP, Screen.LOGS, Screen.CAR_PREVIEW, Screen.RECOMMENDED_APPS -> backTo
@@ -84,8 +86,8 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { CertSummary.read(context) } }
     }
-    LaunchedEffect(Unit) {
-        if (!needsSetupGuide &&
+    LaunchedEffect(agreed) {
+        if (agreed && !needsSetupGuide &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -93,7 +95,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
     }
 
     // On a debug build, Home's yellow header runs up behind the status bar, whose icons then go dark.
-    val debugHeader = BuildConfig.DEV_BUILD && screen == Screen.HOME
+    val debugHeader = BuildConfig.DEV_BUILD && agreed && screen == Screen.HOME
     val view = LocalView.current
     val darkTheme = gearslipDark()
     SideEffect {
@@ -120,7 +122,7 @@ fun GearslipApp(onDisconnect: () -> Unit, onRequestCallScreening: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             androidx.compose.runtime.CompositionLocalProvider(LocalOpenCertSetup provides { screen = Screen.CERT_SETUP }) {
-                when (screen) {
+                if (!agreed) TermsScreen(onAgree = { agreed = true }) else when (screen) {
                     Screen.HOME -> HomeScreen(
                         onOpenHelp = { backTo = Screen.HOME; screen = Screen.HELP },
                         onOpenUsageNotes = { carGroup = CarGroup.USAGE; screen = Screen.CAR_GROUP },
