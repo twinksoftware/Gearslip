@@ -1,6 +1,6 @@
 # Security
 
-## Reporting a hole
+## Reporting an issue
 
 Report security problems privately through
 [GitHub's vulnerability reporting](https://github.com/twinksoftware/gearslip/security/advisories/new),
