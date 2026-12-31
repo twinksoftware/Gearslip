@@ -86,7 +86,7 @@ fun CarAppStage(
             // and the app hears that side is covered, so its map centres in the rest.
             val panel = LocalSidePanelInset.current
             val panelAtStart = LocalCardsAtEnd.current
-            // A side bar covers an edge too, on the player's side.
+            // A side bar covers an edge too, on either side.
             val atStart = LocalNavRailStart.current + if (panelAtStart) panel else 0.dp
             val atEnd = LocalNavRailEnd.current + if (panelAtStart) 0.dp else panel
             TemplateChrome(

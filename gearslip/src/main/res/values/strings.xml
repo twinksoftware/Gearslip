@@ -240,7 +240,7 @@
     <string name="car_units">Units</string>
     <string name="car_nav_bar">Nav bar</string>
     <string name="car_nav_bar_position">Nav bar position</string>
-    <string name="car_nav_bar_position_note">With the bar at the side, the player stays beside the map while something plays.</string>
+    <string name="car_nav_bar_position_note">With the bar at the side, the player stays beside the map while something plays. Tap Maps to hide it or bring it back.</string>
     <string name="choice_nav_bottom">Bottom</string>
     <string name="car_nav_bar_size">Nav bar size</string>
     <string name="choice_size_same">Same as Size</string>
@@ -266,7 +266,7 @@
     <string name="bar_item_up">Move %1$s up</string>
     <string name="bar_item_down">Move %1$s down</string>
     <string name="car_player_beside_map">Player beside the map</string>
-    <string name="car_player_beside_map_note">The side of the map the player docks to when you tap its dock button.</string>
+    <string name="car_player_beside_map_note">The side of the map the player sits on.</string>
     <string name="car_right">Right</string>
     <string name="car_left">Left</string>
     <string name="car_autoplay">Autoplay on connect</string>

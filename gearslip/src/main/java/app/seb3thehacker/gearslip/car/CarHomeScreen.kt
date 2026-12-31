@@ -100,13 +100,13 @@ fun CarHome() {
         if (onHome && seenHome[0]) CarServices.nav.replaceDeadSurface()
         if (onHome) seenHome[0] = true
     }
-    // With the bar at the side there is no player in it, so the player stays beside the map, on
-    // the bar's side, for as long as something plays.
+    // With the bar at the side there is no player in it, so the player stays beside the map for as
+    // long as something plays, unless a tap on Maps hid it.
     val position by CarSettings.navBarPosition.collectAsStateWithLifecycle()
     val sideBar = position != NavBarPosition.BOTTOM
-    val splitScreen = phase == CarMedia.Phase.READY && now.isActive && (sideBar || panel != SidePanel.NONE)
-    val playerLeftChoice by CarSettings.playerLeft.collectAsStateWithLifecycle()
-    val playerLeft = if (sideBar) position == NavBarPosition.LEFT else playerLeftChoice
+    val splitScreen = phase == CarMedia.Phase.READY && now.isActive &&
+        (if (sideBar) !navigator.sidePlayerHidden else panel != SidePanel.NONE)
+    val playerLeft by CarSettings.playerLeft.collectAsStateWithLifecycle()
     val railStart = LocalNavRailStart.current
     val railEnd = LocalNavRailEnd.current
     // What the card showed last, so it still has something to show while it slides away.

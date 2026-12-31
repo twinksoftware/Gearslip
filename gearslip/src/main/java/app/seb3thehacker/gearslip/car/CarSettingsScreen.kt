@@ -234,7 +234,7 @@ fun CarSettingsScreen() {
                     item {
                         SwitchRow(stringResource(R.string.car_autoplay), stringResource(R.string.car_autoplay_note), autoplay) { CarSettings.setAutoplay(it) }
                     }
-                    // A side bar holds no player, and the player takes the bar's side.
+                    // A side bar holds no player.
                     if (navBarPosition == NavBarPosition.BOTTOM) {
                         item {
                             ChoiceRow(
@@ -243,15 +243,15 @@ fun CarSettingsScreen() {
                                 playerTitle,
                             ) { CarSettings.setPlayerTitle(it) }
                         }
-                        item {
-                            ChoiceRow(
-                                stringResource(R.string.car_player_beside_map),
-                                listOf(false to stringResource(R.string.car_right), true to stringResource(R.string.car_left)),
-                                playerLeft,
-                            ) { CarSettings.setPlayerLeft(it) }
-                        }
-                        item { Note(stringResource(R.string.car_player_beside_map_note)) }
                     }
+                    item {
+                        ChoiceRow(
+                            stringResource(R.string.car_player_beside_map),
+                            listOf(false to stringResource(R.string.car_right), true to stringResource(R.string.car_left)),
+                            playerLeft,
+                        ) { CarSettings.setPlayerLeft(it) }
+                    }
+                    item { Note(stringResource(R.string.car_player_beside_map_note)) }
                     item { SubGroup(stringResource(R.string.carset_directions)) }
                     item {
                         SwitchRow(stringResource(R.string.car_spoken_directions), stringResource(R.string.carset_directions_note), speakDirections) { CarSettings.setSpeakDirections(it) }

@@ -508,8 +508,11 @@ private fun NavHomeButton(navigator: CarNavigator, entries: List<Entry>, running
     val navId = running.entries.firstOrNull { it.value == RunningSlot.NAV }?.key
     val navEntry = navId?.let { id -> entries.find { it.componentId == id } }
     val backdrop = rememberBackdrop(navEntry?.icon)
+    val position by CarSettings.navBarPosition.collectAsState()
+    val phase by CarServices.media.phase.collectAsState()
+    val now by CarServices.media.now.collectAsState()
     GsIconBox(
-        { navigator.home() },
+        { navigator.mapsTapped(position != NavBarPosition.BOTTOM, phase == CarMedia.Phase.READY && now.isActive) },
         colors = if (backdrop != null) GsColors(backdrop, if (backdrop.luminance() > 0.5f) Color.Black else Color.White)
         else navColors(selected),
         latched = selected,
