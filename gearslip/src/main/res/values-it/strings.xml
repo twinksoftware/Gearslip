@@ -141,7 +141,7 @@
     <string name="cert_kind_self">Autofirmato: %1$s</string>
     <!-- Car settings on the phone -->
     <string name="car_group_screen">Schermo</string>
-    <string name="car_group_nav_bar">Barra di navigazione e lettore</string>
+    <string name="car_group_nav_bar">Barra di navigazione e lettore musicale</string>
     <string name="car_group_sound">Suono e voce</string>
     <string name="car_group_warnings">Avvisi</string>
     <string name="car_group_more">Altro</string>
@@ -178,8 +178,8 @@
     <string name="summary_experimental_shown">Funzioni sperimentali visibili</string>
     <string name="summary_experimental_hidden">Funzioni sperimentali nascoste</string>
     <string name="home_car">Auto</string>
-    <string name="car_group_same">Sono le stesse impostazioni di Impostazioni nell’auto. Una modifica qui si vede anche lì.</string>
-    <string name="car_open_on_connect">Apri alla prima connessione</string>
+    <string name="car_group_same">Sono le stesse impostazioni di quelle nell’auto. Una modifica qui avrà effetto anche lì.</string>
+    <string name="car_open_on_connect">Apri alla connessione</string>
     <string name="car_size">Dimensione</string>
     <string name="car_app_theme">Tema dell’app</string>
     <string name="car_dark_mode">Modalità scura</string>
@@ -217,7 +217,7 @@
     <string name="screen_preview_size">Dimensione dell’anteprima</string>
     <string name="screen_preview_note">La dimensione con cui viene disegnata l’anteprima dell’auto, ad esempio 1920x720.</string>
     <string name="screen_car_screen">Schermo dell’auto</string>
-    <string name="screen_footer">Gearslip usa la dimensione indicata dall’auto, a meno che tu non ne imposti una.</string>
+    <string name="screen_footer">Gearslip usa la dimensione indicata dall’auto, a meno che tu non ne imposti una diversa.</string>
     <string name="screen_size">Dimensione dello schermo</string>
     <string name="screen_from_car">Dall’auto</string>
     <string name="screen_crop">Ritaglia i bordi</string>
@@ -226,7 +226,7 @@
     <string name="screen_squash_sub">Per un’auto che schiaccia tutta l’immagine, così i cerchi sembrano ovali</string>
     <string name="screen_preview_title">Dimensione dell’anteprima auto</string>
     <string name="screen_last_car">Ultima auto</string>
-    <string name="screen_last_car_sub">La dimensione dell’ultima auto a cui ti sei connesso</string>
+    <string name="screen_last_car_sub">La dimensione dello schermo dell’ultima auto a cui ti sei connesso</string>
     <string name="screen_this_screen">Questo schermo</string>
     <string name="screen_this_screen_sub">Riempie lo schermo di questo dispositivo, per un’autoradio che esegue Gearslip direttamente</string>
     <string name="screen_custom">Personalizzata</string>
@@ -426,7 +426,7 @@
     <string name="media_keeps_library">%1$s tiene la sua libreria per sé.</string>
     <string name="media_needs_access">Gearslip può comunque riprodurlo appena ha l\'accesso alle notifiche. Consentilo sul telefono quando sei parcheggiato.</string>
     <string name="media_not_running">%1$s non è in esecuzione.</string>
-    <string name="media_not_running_body">%1$s suona tramite il lettore di Gearslip, ma solo mentre è aperta sul telefono. Aprila una volta e continua a suonare qui in auto.</string>
+    <string name="media_not_running_body">%1$s riproduce tramite il lettore di Gearslip, ma solo mentre è aperta sul telefono. Aprila una volta e continuerà a riprodurre qui in auto.</string>
     <string name="media_open_app">Apri %1$s</string>
     <string name="media_refused">%1$s non ha permesso a Gearslip di sfogliarla.</string>
     <string name="media_refused_body">Alcune app multimediali accettano solo l’host di Google.</string>
@@ -913,7 +913,7 @@
     <string name="choice_map_size_auto">Automatico</string>
     <string name="car_map_size">Dimensioni app mappe</string>
     <string name="car_video_quality">Qualità video</string>
-    <string name="car_video_quality_note">La modalità Light è più adatta a un telefono che si surriscalda o che chiude le app. Si attiva alla prossima connessione.</string>
+    <string name="car_video_quality_note">La modalità Bassa è più adatta a un telefono che si surriscalda o che chiude le app. Si attiva alla prossima connessione.</string>
     <string name="choice_video_light">Bassa (720p)</string>
     <string name="choice_video_standard">Standard (fino a 1080p)</string>
     <string name="choice_video_high">Alta (massima, 60 fps)</string>
@@ -969,7 +969,7 @@
     <string name="bar_item_music_note">Con questa opzione disattivata, puoi comunque aprire il lettore dalla barra.</string>
     <string name="bar_item_music_note_side">Viene visualizzato solo quando la barra si trova in basso.</string>
     <string name="bar_item_others">Tasker e altre app di automazione</string>
-    <string name="bar_item_contacts">Preferiti</string>
+    <string name="bar_item_contacts">Contatti preferiti</string>
     <string name="bar_item_contacts_note">Le loro foto nella barra. Toccane una per chiamare.</string>
     <string name="card_ask_yes">Consenti</string>
     <string name="card_ask_no">Non Consentire</string>
@@ -1222,8 +1222,8 @@
     <string name="setup_group_voice">Comandi vocali</string>
     <string name="setup_updates_body">Gearslip può controllare su GitHub la presenza di nuove versioni. Scegli cosa deve fare quando ne viene rilasciata una.</string>
     <string name="setup_update_off_sub">Controlla in qualsiasi momento nella sezione Aggiornamenti, sulla schermata iniziale.</string>
-    <string name="setup_disclaimer">Gearslip viene fornito così com\'è, senza alcuna garanzia. L\'utilizzo avviene a proprio rischio e pericolo. Twink Software LLC non è responsabile per eventuali crash, lesioni, danni, multe o altri danni derivanti dal suo utilizzo.</string>
-    <string name="favourites_title">Preferiti</string>
+    <string name="setup_disclaimer">Gearslip viene fornito così com\'è, senza alcuna garanzia. L\'utilizzo avviene a proprio rischio e pericolo. Twink Software LLC non è responsabile per eventuali incidenti, lesioni, danni, multe o altri danni derivanti dal suo utilizzo.</string>
+    <string name="favourites_title">Contatti preferiti</string>
     <string name="favourites_sub">Persone da chiamare dall\'auto con un solo tocco</string>
     <string name="favourites_add">Aggiungi qualcuno</string>
     <string name="favourites_add_note">Scegli un numero dai tuoi contatti. C\'è spazio per altri %1$d.</string>
@@ -1349,7 +1349,7 @@
     <string name="mic_keep_alive_channel">Voce in auto</string>
     <string name="make_app_badge_wide_note">Ampio, per un sito web o per la parte superiore del file README.</string>
     <string name="make_app_badge_flat_note">Piatto, per una serie di badge README.</string>
-    <string name="choice_size_same">Uguale a Dimensione</string>
+    <string name="choice_size_same">Adatta</string>
     <string name="native_app_unlock">Sblocca il telefono per aprire questa app. Gearslip lo chiederà una volta per ogni viaggio.</string>
     <string name="terms_title">Prima di partire</string>
     <string name="terms_driver">Sei tenuto a guidare in modo sicuro e a rispettare la legge.</string>
@@ -1367,4 +1367,5 @@
     <string name="car_locked_phone_apps">Apri le app del telefono mentre è bloccato</string>
     <string name="car_locked_phone_apps_note">Chiunque dallo schermo dell\'auto può aprire le app del tuo telefono senza sbloccare il dispositivo. È richiesto Shizuku.</string>
     <string name="drive_lock_channel_name">Blocco durante la guida</string>
+    <string name="terms_translation">In caso di discrepanza tra le traduzioni, prevale la versione in inglese.</string>
 </resources>
