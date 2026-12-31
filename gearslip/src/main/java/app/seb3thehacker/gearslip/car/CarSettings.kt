@@ -169,6 +169,7 @@ private const val KEY_APP_COLORS = "car_app_colors"
     private const val KEY_SYSTEM_SPEECH = "car_system_speech"
     private const val KEY_CAR_SENSORS = "car_sensors_enabled"
     private const val KEY_PASSENGER_UNLOCK = "car_passenger_unlock"
+    private const val KEY_LOCKED_PHONE_APPS = "car_locked_phone_apps"
     private const val KEY_ADAPTIVE_VIDEO = "adaptive_video_enabled"
 private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_DEBUG_BADGE = "debug_badge"
@@ -245,6 +246,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val systemSpeechFlow = MutableStateFlow(false)
     private val carSensorsFlow = MutableStateFlow(false)
     private val passengerUnlockFlow = MutableStateFlow(false)
+    private val lockedPhoneAppsFlow = MutableStateFlow(false)
     private val adaptiveVideoFlow = MutableStateFlow(true)
     private val clusterVideoFlow = MutableStateFlow(true)
     private val debugBadgeFlow = MutableStateFlow(true)
@@ -734,6 +736,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     val passengerUnlockActive: Boolean get() = passengerUnlockFlow.value && experimentalFeaturesFlow.value
 
     /**
+     * Phone apps open on the car screen without the phone being unlocked first: see [PhoneAppUnlock].
+     * Off by default, and applies only while [experimentalFeaturesEnabled] is on too. Set on the
+     * phone only, so nobody at the car's screen can turn it on.
+     */
+    val lockedPhoneApps: StateFlow<Boolean> = lockedPhoneAppsFlow
+
+    /** [lockedPhoneApps] as it applies right now, with the experimental switch taken in. */
+    val lockedPhoneAppsActive: Boolean get() = lockedPhoneAppsFlow.value && experimentalFeaturesFlow.value
+
+    /**
      * Video bitrate that backs off when the car, or the Wi-Fi to it, falls behind. Takes effect
      * only while [experimentalFeaturesEnabled] is on too; untested in a car so far.
      */
@@ -820,6 +832,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         }
         carSensorsFlow.value = AppSettings.getString(app, KEY_CAR_SENSORS, "false") == "true"
         passengerUnlockFlow.value = AppSettings.getString(app, KEY_PASSENGER_UNLOCK, "false") == "true"
+        lockedPhoneAppsFlow.value = AppSettings.getString(app, KEY_LOCKED_PHONE_APPS, "false") == "true"
         adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "true") == "true"
         clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "true") == "true"
         debugBadgeFlow.value = AppSettings.getString(app, KEY_DEBUG_BADGE, "true") == "true"
@@ -1020,6 +1033,11 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setPassengerUnlock(on: Boolean) {
         passengerUnlockFlow.value = on
         AppSettings.putString(app, KEY_PASSENGER_UNLOCK, on.toString())
+    }
+
+    fun setLockedPhoneApps(on: Boolean) {
+        lockedPhoneAppsFlow.value = on
+        AppSettings.putString(app, KEY_LOCKED_PHONE_APPS, on.toString())
     }
 
     fun setCarSensorsEnabled(on: Boolean) {

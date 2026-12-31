@@ -897,6 +897,8 @@ class GearslipActivity : ComponentActivity(), Projection {
             CarEnvironment.frameRate = frameRate
             CarEnvironment.setDisplay(width, height, densityDpi)
             CarEnvironment.start(this)
+            // A new connection: phone apps on the car screen wait for the phone to be unlocked again.
+            app.seb3thehacker.gearslip.car.PhoneAppUnlock.carConnected(this)
             showCarUi()
             if (stepAsideOnVideo) stepAside()
             app.seb3thehacker.gearslip.car.CarKeys.focusSink = { code, down ->

@@ -702,6 +702,7 @@ private fun GroupRows(group: CarGroup) {
     val speakDirections by CarSettings.speakDirections.collectAsState()
     val turnGlow by CarSettings.turnGlow.collectAsState()
     val turnChime by CarSettings.turnChime.collectAsState()
+    val lockedPhoneApps by CarSettings.lockedPhoneApps.collectAsState()
     val systemSpeech by CarSettings.systemSpeech.collectAsState()
     val bluetoothWarning by CarSettings.bluetoothWarning.collectAsState()
     val locationWarning by CarSettings.locationWarning.collectAsState()
@@ -887,6 +888,8 @@ val appColors by CarSettings.appColors.collectAsState()
                 Toggle(stringResource(R.string.car_turn_glow), turnGlow, CarSettings::setTurnGlow, note = stringResource(R.string.car_turn_glow_note))
                 SettingsDivider()
                 PassengerUnlockToggle()
+                SettingsDivider()
+                Toggle(stringResource(R.string.car_locked_phone_apps), lockedPhoneApps, CarSettings::setLockedPhoneApps, note = stringResource(R.string.car_locked_phone_apps_note))
             }
         }
     }

@@ -924,6 +924,7 @@
     <string name="car_wallpaper_chosen">Tap to change it.</string>
     <string name="car_wallpaper_remove">Remove</string>
     <string name="native_app_failed">This app couldn\'t open on the car screen. Check that Shizuku is running, then try again.</string>
+    <string name="native_app_unlock">Unlock your phone to open this app. Gearslip asks once a drive.</string>
     <string name="settings_shizuku">Shizuku</string>
     <string name="settings_shizuku_footer">Shizuku gives Gearslip the powers of adb without a computer. With it, Android stops asking to share the screen every drive, and any phone app can open on the car screen.</string>
     <string name="shizuku_set_up">Set up with Shizuku</string>
@@ -1449,6 +1450,8 @@
     <string name="drive_lock_phone_action">Unlock</string>
     <string name="car_passenger_unlock">Passenger unlock</string>
     <string name="car_passenger_unlock_note">While the car moves, a passenger can unlock typing and parked-only screens for five minutes. The web browser also needs a tap on this phone. Video never unlocks.</string>
+    <string name="car_locked_phone_apps">Open phone apps while locked</string>
+    <string name="car_locked_phone_apps_note">Anyone at the car\'s screen can open your phone apps without unlocking the phone. Needs Shizuku.</string>
     <string name="passenger_unlock_warning_title">For passengers only</string>
     <string name="passenger_unlock_warning_body">The driver must never use it. Using a screen while driving is dangerous and against the law in many places. You turn this on at your own risk.</string>
     <string name="passenger_unlock_warning_confirm">Turn on</string>

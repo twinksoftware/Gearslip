@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.shizuku.ShellBridge
+import kotlinx.coroutines.delay
 
 /** What [CarApps.find] answers to for a phone app opened through Shizuku. */
 internal const val NATIVE_APP_PREFIX = "native:"
@@ -49,6 +51,14 @@ fun NativePhoneAppScreen(packageName: String) {
     val log = remember { GearslipLog.tagged("phone-app") }
     val component = remember(packageName) {
         context.packageManager.getLaunchIntentForPackage(packageName)?.component?.flattenToString()
+    }
+    // The display below is never locked, so the app would open on a locked phone too, for anyone
+    // at the car's screen. It waits until the phone has been unlocked this drive (PhoneAppUnlock).
+    // The driver can turn the wait off, under Experimental on the phone.
+    var unlocked by remember { mutableStateOf(CarSettings.lockedPhoneAppsActive || PhoneAppUnlock.mayOpen(context)) }
+    LaunchedEffect(Unit) {
+        while (!CarSettings.lockedPhoneAppsActive && !PhoneAppUnlock.mayOpen(context)) delay(UNLOCK_CHECK_MS)
+        unlocked = true
     }
 
     DisposableEffect(packageName) {
@@ -86,6 +96,14 @@ fun NativePhoneAppScreen(packageName: String) {
         if (component == null || failed) {
             Text(
                 stringResource(R.string.native_app_failed),
+                Modifier.align(Alignment.Center).padding(32.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            return@Box
+        }
+        if (!unlocked) {
+            Text(
+                stringResource(R.string.native_app_unlock),
                 Modifier.align(Alignment.Center).padding(32.dp),
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -140,3 +158,6 @@ private fun sendKey(shell: app.seb3thehacker.gearslip.shizuku.IShellService, cod
 
 /** Long enough for an app to finish its last activity after Back, before checking what's left. */
 private const val BACK_SETTLE_MS = 400L
+
+/** How often a phone app waiting for the phone to be unlocked checks again. */
+private const val UNLOCK_CHECK_MS = 500L
