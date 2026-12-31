@@ -294,7 +294,8 @@ internal fun CarNavRail(navigator: CarNavigator) {
 
 /**
  * The next turn, the call under way and other apps' cards, floating over the top of the screen
- * while the bar is at the side and has no room for them.
+ * while the bar is at the side and has no room for them. Only over the map: anywhere else they'd
+ * cover the app's own content. The call stays up everywhere, since its pill hangs up.
  */
 @Composable
 internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
@@ -303,8 +304,9 @@ internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // The rail covers one edge, and what floats is centred, so both edges stay clear. Over the
         // map it keeps to the middle half, off the map app's own buttons.
-        val room = if (navigator.current == CarScreen.Home) maxWidth / 2 else maxWidth - NAV_RAIL_WIDTH * 2 - 20.dp
-        NavPills(navigator, entries, running, room, player = false, musicButton = false)
+        val onMap = navigator.current == CarScreen.Home
+        val room = if (onMap) maxWidth / 2 else maxWidth - NAV_RAIL_WIDTH * 2 - 20.dp
+        NavPills(navigator, entries, running, room, player = false, musicButton = false, callOnly = !onMap)
     }
 }
 
@@ -313,6 +315,7 @@ internal fun NavFloats(navigator: CarNavigator, modifier: Modifier = Modifier) {
  * for, in the driver's order ([BarItems]). A call beats them all and takes the player's place
  * until it ends. [player] is off at the side, where the player stays beside the map, and
  * [musicButton] puts a small button in when music has neither its pill nor its app's icon up.
+ * [callOnly] leaves out everything but the call.
  */
 @Composable
 private fun NavPills(
@@ -322,6 +325,7 @@ private fun NavPills(
     room: Dp,
     player: Boolean,
     musicButton: Boolean,
+    callOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val items by BarItems.items.collectAsState()
@@ -331,7 +335,7 @@ private fun NavPills(
 
     // Off the map only: the map shows its own. A turn from the phone has no map in the car to show
     // it, so it shows on Home too.
-    val turn = rememberNextTurn()?.takeIf { isOn(BarItems.TURN) && (it.fromPhone || navigator.current != CarScreen.Home) }
+    val turn = rememberNextTurn()?.takeIf { !callOnly && isOn(BarItems.TURN) && (it.fromPhone || navigator.current != CarScreen.Home) }
     val call = CarCalls.state.collectAsState().value as? CallUiState.Active
     val phase by CarServices.media.phase.collectAsState()
     val now by CarServices.media.now.collectAsState()
@@ -339,7 +343,7 @@ private fun NavPills(
     // Docked beside the map, the pill holds the button that closes the player, so it stays.
     val docked = navigator.sidePanel == SidePanel.CONTROLS && navigator.current == CarScreen.Home
     val music = hasMusic && (isOn(BarItems.MUSIC) || docked)
-    val cards = CarCards.ranked(rememberLiveCards(), items, cardsOn)
+    val cards = if (callOnly) emptyList() else CarCards.ranked(rememberLiveCards(), items, cardsOn)
 
     // Left to right in the driver's order, the call standing where the player would.
     val order = buildList {
