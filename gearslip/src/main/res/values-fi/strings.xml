@@ -236,7 +236,7 @@
     <string name="worked_body">Jaetaanko tämä, jotta seuraava kuljettaja tietää, että se toimii? Ei nimeä, tiliä tai sijaintia.</string>
     <string name="recommended_intro">Nämä ilmaiset sovellukset toimivat Gearslipin autonäytöllä. Jokainen painike avaa sovelluksen sivun GitHubissa.</string>
     <string name="recommended_about_organic">Offline-kartat ja reittiohjaus.</string>
-    <string name="recommended_about_vela">Askel askeleelta -navigointi ilman Googlea.</string>
+    <string name="recommended_about_vela">Askel askeleelta -navigointi ja ilmaiset reaaliaikaiset liikennetiedot.</string>
     <string name="recommended_about_antennapod">Podcastit, jaksot ja kaikki muu.</string>
     <string name="recommended_about_rfsentinel">Tunnistaa lähistöllä olevat paikannuslaitteet ja kamerat.</string>
     <string name="app_page_get_hint">Asenna se, niin Gearslip näyttää sen auton näytöllä.</string>
@@ -259,7 +259,7 @@
     <string name="cert_subject">Aihe</string>
     <string name="cert_issuer">Julkaisija</string>
     <string name="cert_download">Lataa aasdk:sta</string>
-    <string name="cert_download_sub">Sertifikaatti, jonka avoimen lähdekoodin aasdk-projekti julkaisee GitHubissa. Useimmat autot hyväksyvät sen, mutta jotkut noin vuodesta 2020 lähtien hylkäävät sen</string>
+    <string name="cert_download_sub">Sertifikaatti, jonka avoimen lähdekoodin aasdk-projekti julkaisee GitHubissa. Jotkut noin vuodesta 2020 lähtien valmistetut autot hylkäävät sen</string>
     <string name="cert_import">Tuo oma tiedosto</string>
     <string name="cert_import_sub">.p12-tiedosto, jossa on sen yksityinen avain. Käytä omaa, jos autosi hylkää aasdk-varmenteen</string>
     <string name="cert_import_failed">Tuontia ei voitu suorittaa: salasana on väärä tai tiedosto ei ole PKCS#12-tiedosto, jossa on yksityinen avain.</string>
@@ -304,7 +304,7 @@
     <string name="car_skip_buttons">Ohita-painikkeet</string>
     <string name="car_song_title">Kappaleen nimi</string>
     <string name="car_player_beside_map">Soitin kartan vieressä</string>
-    <string name="car_player_beside_map_note">Se puoli kartasta, johon soitin kiinnittyy, kun napautat sen kiinnityspainiketta.</string>
+    <string name="car_player_beside_map_note">Se puoli kartasta, jolla soitin sijaitsee.</string>
     <string name="car_right">Oikea</string>
     <string name="car_left">Vasen</string>
     <string name="car_autoplay">Automaattinen toisto yhteyden muodostamisen yhteydessä</string>
@@ -1137,4 +1137,24 @@
     <string name="drive_lock_ask_title">Oletko pysäköinyt?</string>
     <string name="drive_lock_ask_body">Vahvista vain, jos auto on pysäköity.</string>
     <string name="car_passenger_unlock_typing">Auton liikkuessa matkustaja voi avata viideksi minuutiksi kirjoittamisen ja vain pysäköitynä toimivien painikkeiden lukituksen. Selain, näytön jakaminen ja video pysyvät lukittuina.</string>
+    <string name="choice_units_uk">Iso-Britannia</string>
+    <string name="car_nav_bar_position">Navigointipalkin sijainti</string>
+    <string name="choice_nav_bottom">Alhaalla</string>
+    <string name="car_nav_bar_size">Navigointipalkin koko</string>
+    <string name="choice_size_same">Sama kuin koko</string>
+    <string name="car_app_cards">Kortit toisista sovelluksista</string>
+    <string name="bar_items">Järjestys palkissa</string>
+    <string name="bar_item_turn">Seuraava käännös</string>
+    <string name="bar_item_music">Musiikki</string>
+    <string name="bar_item_others">Tasker ja muut automatisointisovellukset</string>
+    <string name="bar_item_contacts">Suosikit</string>
+    <string name="card_ask_title">Anna %1$s näyttää kortit?</string>
+    <string name="card_ask_yes">Salli</string>
+    <string name="card_ask_no">Älä salli</string>
+    <string name="bar_item_up">Siirrä %1$s ylös</string>
+    <string name="bar_item_down">Siirrä %1$s alas</string>
+    <string name="car_voice_assistant">Ääniavustin</string>
+    <string name="assistant_app_title">Käytä %1$s?</string>
+    <string name="assistant_app_turn_on">Laita päälle</string>
+    <string name="certsetup_skip_note">Android Auto ei yhdisty ilman sertifikaattia.</string>
 </resources>
