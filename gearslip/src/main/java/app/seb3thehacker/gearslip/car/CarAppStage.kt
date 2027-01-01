@@ -2,6 +2,7 @@ package app.seb3thehacker.gearslip.car
 
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
+import app.seb3thehacker.gearslip.applecar.AppleCarLink
 import app.seb3thehacker.gearslip.car.theme.*
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -85,23 +86,23 @@ fun CarAppStage(
             // and the app hears that side is covered, so its map centres in the rest.
             val panel = LocalSidePanelInset.current
             val panelAtStart = LocalCardsAtEnd.current
+            // A side bar covers an edge too, on either side.
+            val atStart = LocalNavRailStart.current + if (panelAtStart) panel else 0.dp
+            val atEnd = LocalNavRailEnd.current + if (panelAtStart) 0.dp else panel
             TemplateChrome(
                 template,
                 Modifier.fillMaxSize().padding(
                     top = if (embedded) 0.dp else CHROME_BAR,
                     bottom = navBar,
-                    start = if (panelAtStart) panel else 0.dp,
-                    end = if (panelAtStart) 0.dp else panel,
+                    start = atStart,
+                    end = atEnd,
                 ),
             )
-            if (panel > 0.dp) {
-                Box(
-                    Modifier
-                        .align(if (panelAtStart) Alignment.CenterStart else Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .width(panel)
-                        .covers("side-panel", if (panelAtStart) CoverEdge.START else CoverEdge.END),
-                )
+            if (atStart > 0.dp) {
+                Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(atStart).covers(if (panel > 0.dp && panelAtStart) "side-panel" else "side-rail", CoverEdge.START))
+            }
+            if (atEnd > 0.dp) {
+                Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(atEnd).covers(if (panel > 0.dp && !panelAtStart) "side-panel" else "side-rail", CoverEdge.END))
             }
             BottomCover(navBar, Modifier.align(Alignment.BottomCenter))
         }
@@ -195,10 +196,14 @@ private fun SurfaceHost(
     onSize: (Pair<Int, Int>) -> Unit,
     modifier: Modifier,
 ) {
+    // Set while a double tap zooms, so lifting the finger doesn't also fling the map.
+    val zoom = remember { OneFingerZoomState() }
     AndroidView(
         modifier = modifier
+            .oneFingerZoom(connection, zoom) { AppleCarLink.oneFingerScreen }
             .pointerInput(connection) {
-                detectTapGestures { connection.surfaceClick(it.x, it.y) }
+                // A one-finger screen's taps come from oneFingerZoom, which waits for a second.
+                detectTapGestures { if (!AppleCarLink.oneFingerScreen) connection.surfaceClick(it.x, it.y) }
             }
             .pointerInput(connection) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
@@ -224,7 +229,7 @@ private fun SurfaceHost(
                         tracker.addPosition(change.uptimeMillis, change.position)
                         if (!change.pressed) {
                             val v = tracker.calculateVelocity()
-                            if (!pinched && hypot(v.x, v.y) >= FLING_MIN_PX_S) {
+                            if (!pinched && !zoom.zooming && hypot(v.x, v.y) >= FLING_MIN_PX_S) {
                                 connection.surfaceFling(v.x, v.y)
                             }
                             break

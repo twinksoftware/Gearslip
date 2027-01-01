@@ -9,9 +9,6 @@
       grants it, but its server only hands its binder to apps whose manifest asks for it, so
       without it Gearslip sees Shizuku as stopped while it runs.
     -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Lets an update Gearslip installed itself skip Android's prompt. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!--
       Phone mirroring. Android refuses to hand over a MediaProjection unless a foreground
@@ -41,6 +38,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Wireless auto-connect: Android tells Gearslip when a car it manages connects. -->
     <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <!--
+        Lets WirelessKeepAlive start with Gearslip in the background, for a car it manages. Refused,
+        Android also refused the car's Wi-Fi a moment later (issues #58 and #187).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission
@@ -50,6 +52,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- The Wi-Fi lock held while a wireless car is connected. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
@@ -89,6 +93,8 @@
 
     <!-- Placing a call from the car screen's dial pad or contacts list needs this. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Calls are optional: a tablet with no telephony can still install Gearslip. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!--
       Declared, not just requested. Templated apps decide whether to talk to a host by asking
@@ -98,14 +104,17 @@
       and Gearslip has to define it to be able to hold it. Signature, so no other app on the
       phone can hold it too and pass as a trusted host to every templated app.
     -->
+    <!-- The "android." name is the one car apps check for, so lint's reserved prefix rule can't apply. -->
     <permission
         android:name="android.car.permission.TEMPLATE_RENDERER"
-        android:protectionLevel="signature" />
+        android:protectionLevel="signature"
+        tools:ignore="ReservedSystemPermission" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
     <!--
       A Gearslip app's service requires this, so only an app signed with Gearslip's own key can
-      bind it and read what it shows (docs/BUILDING_APPS.md, "Gearslip apps").
+      bind it and read what it shows (docs/BUILDING_APPS.md, "Gearslip apps"). A voice
+      assistant's service requires it too.
     -->
     <permission
         android:name="app.seb3thehacker.gearslip.permission.BIND_APP"
@@ -127,9 +136,17 @@
     <intent>
         <action android:name="app.seb3thehacker.gearslip.APP" />
     </intent>
+    <!-- Apps that answer what the driver says when Gearslip has no command for it. -->
+    <intent>
+        <action android:name="app.seb3thehacker.gearslip.ASSISTANT" />
+    </intent>
     <intent>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <!-- Apps that send cards, told when a car connects so they can send a fresh one. -->
+    <intent>
+        <action android:name="app.seb3thehacker.gearslip.action.CARDS_WANTED" />
     </intent>
     <!-- Templated apps are invisible to us without this, and the catalog comes back empty. -->
     <intent>
@@ -292,6 +309,24 @@
             </intent-filter>
         </receiver>
 
+        <!--
+          Cards other apps put in the car's nav bar (see CarCards), off until the driver allows
+          them. Apps call the provider, which knows who is calling. The broadcast is for automation
+          apps such as Tasker, and carries text only.
+        -->
+        <provider
+            android:name=".car.CardProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="true" />
+        <receiver
+            android:name=".car.CardReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.seb3thehacker.gearslip.action.SHOW_CARD" />
+                <action android:name="app.seb3thehacker.gearslip.action.REMOVE_CARD" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".car.AssistantLinkActivity"
             android:exported="true"
@@ -317,12 +352,8 @@
             android:exported="false" />
 
         <receiver
-            android:name=".update.UpdateReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
+            android:name=".car.ParkedReceiver"
+            android:exported="false" />
 
         <service
             android:name=".mirror.MirrorService"
@@ -339,6 +370,12 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- Lets voice hear the driver through the phone on a CarPlay drive with the phone locked. -->
+        <service
+            android:name=".speech.MicKeepAlive"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!--
           Holds the capture session that carries a media app's audio to the car. It also claims
           the microphone, so voice replies can hear the driver with the phone locked.
@@ -347,6 +384,20 @@
             android:name=".audio.AudioCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+
+        <!--
+          The map app in the car hands its own spoken directions to the car's directions channel
+          through this service. No permission guards it, since any map app may use it: shownMapCaller
+          in MapVoiceService refuses every caller but the map app the car is showing.
+        -->
+        <service
+            android:name=".car.MapVoiceService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="app.seb3thehacker.gearslip.action.MAP_VOICE" />
+            </intent-filter>
+        </service>
 
         <!--
           Touch on the car screen is replayed onto the phone through this service.

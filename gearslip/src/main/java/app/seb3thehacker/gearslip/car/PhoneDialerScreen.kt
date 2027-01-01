@@ -1,5 +1,11 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.CarStart
+import app.seb3thehacker.gearslip.call.Favourites
+import app.seb3thehacker.gearslip.call.SignalCalls
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -115,6 +121,34 @@ internal object CallPrompt {
     }
 }
 
+/**
+ * Asks about an app that has sent its first card. It waits until the car is parked, so a question
+ * never covers the screen on the move.
+ */
+@Composable
+internal fun CardPromptOverlay() {
+    val context = LocalContext.current
+    val items by BarItems.items.collectAsState()
+    val cardsOn by BarItems.cardsOn.collectAsState()
+    val driving by DrivingState.state.collectAsState()
+    if (!cardsOn || driving.moving) return
+    val (item, name) = items.filter { it.ask }.firstNotNullOfOrNull { item ->
+        val pkg = BarItems.packageOf(item.key) ?: return@firstNotNullOfOrNull null
+        runCatching {
+            val packages = context.packageManager
+            item to packages.getApplicationLabel(packages.getApplicationInfo(pkg, 0)).toString()
+        }.getOrNull()
+    } ?: return
+    ConfirmOverlay(
+        title = stringResource(R.string.card_ask_title, name),
+        line = stringResource(R.string.card_ask_note),
+        no = stringResource(R.string.card_ask_no),
+        yes = stringResource(R.string.card_ask_yes),
+        onYes = { BarItems.setOn(context, item.key, true) },
+        onNo = { BarItems.setOn(context, item.key, false) },
+    )
+}
+
 /** The dialer's own confirmation, drawn over the whole car screen for [CallPrompt]. */
 @Composable
 internal fun CallPromptOverlay() {
@@ -197,7 +231,7 @@ fun PhoneDialerScreen() {
             return@Column
         }
 
-        // Favourites ride above the recent calls: one tap calls.
+        // Favourites ride above the recent calls: one tap calls, or asks first if set to.
         if (tab == TAB_RECENTS) FavouriteBubbles(context)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
@@ -223,41 +257,55 @@ private val BUBBLE_FILLS = listOf(
 private fun FavouriteBubbles(context: Context) {
     val people by app.seb3thehacker.gearslip.call.Favourites.list.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { app.seb3thehacker.gearslip.call.Favourites.load(context) }
+    val confirm by app.seb3thehacker.gearslip.call.Favourites.confirm.collectAsState()
     if (people.isEmpty()) return
-    val photos by produceState(emptyMap<String, androidx.compose.ui.graphics.ImageBitmap>(), people) {
-        value = withContext(Dispatchers.IO) {
-            people.mapNotNull { p ->
-                app.seb3thehacker.gearslip.call.Favourites.photo(context, p.number)?.let { p.number to it.asImageBitmap() }
-            }.toMap()
-        }
-    }
+    val photos = rememberFavouritePhotos(context, people)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         items(people) { person ->
             Column(
-                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable { placeCall(context, person.number) },
+                Modifier.width(76.dp).clip(MaterialTheme.shapes.large).clickable { callFavourite(context, person, confirm) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val photo = photos[person.number]
-                Box(
-                    Modifier.size(64.dp).clip(CircleShape)
-                        .background(BUBBLE_FILLS[Math.floorMod(person.name.hashCode(), BUBBLE_FILLS.size)]),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (photo != null) {
-                        androidx.compose.foundation.Image(photo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    } else {
-                        Text(
-                            app.seb3thehacker.gearslip.call.Favourites.initials(person.name),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF15171A),
-                        )
-                    }
-                }
+                FavouriteFace(person, photos[person.number], 64.dp, MaterialTheme.typography.titleLarge)
                 Text(
                     person.name.substringBefore(' ').ifBlank { person.number },
                     style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/** Calls a favourite, asking first if the driver set it to. */
+internal fun callFavourite(context: Context, person: Favourites.Person, confirm: Boolean) {
+    if (confirm) CallPrompt.ask(person.name.ifBlank { person.number }, person.number)
+    else placeCall(context, person.number)
+}
+
+/** The favourites' contact photos, by number. Read off the main thread. */
+@Composable
+internal fun rememberFavouritePhotos(context: Context, people: List<Favourites.Person>): Map<String, ImageBitmap> {
+    val photos by produceState(emptyMap<String, ImageBitmap>(), people) {
+        value = withContext(Dispatchers.IO) {
+            people.mapNotNull { p -> Favourites.photo(context, p.number)?.let { p.number to it.asImageBitmap() } }.toMap()
+        }
+    }
+    return photos
+}
+
+/** A favourite's round face: their photo, or their initials on their own colour. */
+@Composable
+internal fun FavouriteFace(person: Favourites.Person, photo: ImageBitmap?, size: Dp, style: TextStyle) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(BUBBLE_FILLS[Math.floorMod(person.name.hashCode(), BUBBLE_FILLS.size)]),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photo != null) {
+            androidx.compose.foundation.Image(photo, person.name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        } else {
+            Text(Favourites.initials(person.name), style = style, fontWeight = FontWeight.SemiBold, color = Color(0xFF15171A))
         }
     }
 }
@@ -370,6 +418,7 @@ private fun RecentsList(context: Context) {
         loaded = true
     }
     var pendingCall by remember { mutableStateOf<Contact?>(null) }
+    val signal = rememberSignalCalls(context)
     val list = recents
 
     when {
@@ -394,7 +443,9 @@ private fun RecentsList(context: Context) {
                 val now = System.currentTimeMillis()
                 val ago = android.text.format.DateUtils.getRelativeTimeSpanString(call.at, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
                 val detail = if (call.missed) stringResource(R.string.dialer_missed, ago) else ago
-                ContactRow(call.contact, detail = detail, alert = call.missed) { pendingCall = call.contact }
+                ContactRow(call.contact, detail = detail, alert = call.missed, onSignal = signal.action(context, call.contact)) {
+                    pendingCall = call.contact
+                }
             }
         }
     }
@@ -416,6 +467,7 @@ private fun ContactsList(context: Context) {
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var pendingCall by remember { mutableStateOf<Contact?>(null) }
+    val signal = rememberSignalCalls(context)
 
     val filtered = remember(contacts, query) {
         if (query.isBlank()) contacts
@@ -443,7 +495,7 @@ private fun ContactsList(context: Context) {
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filtered) { contact ->
-                        ContactRow(contact) { pendingCall = contact }
+                        ContactRow(contact, onSignal = signal.action(context, contact)) { pendingCall = contact }
                     }
                 }
             }
@@ -467,6 +519,41 @@ private fun ContactsList(context: Context) {
     }
 }
 
+@Composable
+private fun rememberSignalCalls(context: Context): Map<String, Long> {
+    val calls by produceState(emptyMap<String, Long>(), context) {
+        value = withContext(Dispatchers.IO) { SignalCalls.load(context) }
+    }
+    return calls
+}
+
+private fun Map<String, Long>.action(context: Context, contact: Contact): (() -> Unit)? =
+    get(SignalCalls.key(contact.number))?.let { id -> { SignalCalls.call(context, id) } }
+
+/** A hosted app asked to call a number: nothing is dialled until the driver says so. */
+@Composable
+internal fun AppDialPrompt() {
+    val context = LocalContext.current
+    val request by CarServices.appRequest.collectAsState()
+    val asked = request ?: return
+    val dial = asked.start as? CarStart.Dial ?: return
+    val app = remember(asked) {
+        runCatching {
+            val packages = context.packageManager
+            packages.getApplicationInfo(asked.from.packageName, 0).loadLabel(packages).toString()
+        }.getOrDefault(asked.from.packageName)
+    }
+    ConfirmOverlay(
+        title = stringResource(R.string.dialer_call_who, dial.number),
+        line = app,
+        no = stringResource(R.string.cancel),
+        yes = stringResource(R.string.dialer_call),
+        onYes = { placeCall(context, dial.number); CarServices.appRequestDone(asked) },
+        onNo = { CarServices.appRequestDone(asked) },
+        onOutside = { CarServices.appRequestDone(asked) },
+    )
+}
+
 /**
  * A plain Compose overlay, not [androidx.compose.material3.AlertDialog] - that opens a real
  * Android Dialog/window, and this UI lives in a Presentation on a virtual display where a second
@@ -475,11 +562,33 @@ private fun ContactsList(context: Context) {
  */
 @Composable
 private fun ConfirmCallOverlay(contact: Contact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmOverlay(
+        title = stringResource(R.string.dialer_call_who, contact.name),
+        line = contact.number,
+        no = stringResource(R.string.cancel),
+        yes = stringResource(R.string.dialer_call),
+        onYes = onConfirm,
+        onNo = onDismiss,
+        onOutside = onDismiss,
+    )
+}
+
+/** A question over the whole car screen with two answers. A tap outside does [onOutside]. */
+@Composable
+private fun ConfirmOverlay(
+    title: String,
+    line: String,
+    no: String,
+    yes: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    onOutside: () -> Unit = {},
+) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(
             indication = null,
             interactionSource = remember { MutableInteractionSource() },
-            onClick = onDismiss,
+            onClick = onOutside,
         ),
         contentAlignment = Alignment.Center,
     ) {
@@ -494,14 +603,14 @@ private fun ConfirmCallOverlay(contact: Contact, onConfirm: () -> Unit, onDismis
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.dialer_call_who, contact.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(contact.number, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(line, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    GsButton(onClick = onDismiss, tone = GsTone.Outline, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleMedium)
+                    GsButton(onClick = onNo, tone = GsTone.Outline, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Text(no, style = MaterialTheme.typography.titleMedium)
                     }
-                    GsButton(onClick = onConfirm, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Text(stringResource(R.string.dialer_call), style = MaterialTheme.typography.titleMedium)
+                    GsButton(onClick = onYes, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Text(yes, style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -529,7 +638,13 @@ private fun ContactSearchField(query: String, active: Boolean, onToggle: () -> U
 }
 
 @Composable
-private fun ContactRow(contact: Contact, detail: String = contact.number, alert: Boolean = false, onClick: () -> Unit) {
+private fun ContactRow(
+    contact: Contact,
+    detail: String = contact.number,
+    alert: Boolean = false,
+    onSignal: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
@@ -560,6 +675,8 @@ private fun ContactRow(contact: Contact, detail: String = contact.number, alert:
                     color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // One tap calls over Signal; the rest of the row is the ordinary phone call.
+            if (onSignal != null) GsButton(onClick = onSignal, tone = GsTone.Tonal) { Text("Signal") }
             Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.dialer_call), tint = MaterialTheme.colorScheme.primary)
         }
     }

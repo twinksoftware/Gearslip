@@ -61,6 +61,7 @@ fun AppPage(app: PageApp, onDismiss: () -> Unit) {
     val declares = remember(app.packageName) { WorksWith.declares(context, app.packageName) }
     val about = remember(app.packageName) { app.about ?: WorksWith.about(context.packageManager, app.packageName) }
     val installed = icon != null
+    val bundled = remember(app.packageName) { bundledIcon(app.packageName) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -90,6 +91,8 @@ fun AppPage(app: PageApp, onDismiss: () -> Unit) {
                 ) {
                     if (icon != null) {
                         Image(icon.toBitmap(192, 192).asImageBitmap(), contentDescription = null, Modifier.fillMaxSize())
+                    } else if (bundled != null) {
+                        Image(painterResource(bundled), contentDescription = null, Modifier.fillMaxSize())
                     } else {
                         Text(app.name.take(1), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     }

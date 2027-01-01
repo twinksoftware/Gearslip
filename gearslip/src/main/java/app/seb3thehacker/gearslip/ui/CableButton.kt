@@ -2,7 +2,7 @@ package app.seb3thehacker.gearslip.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,15 +33,24 @@ import app.seb3thehacker.gearslip.R
  * wireless came up first or the car's first try was dismissed. Hidden with the cable switched off.
  */
 @Composable
-internal fun CableButton() {
+internal fun CableButton(request: Int = 0, showButton: Boolean = true) {
     val context = LocalContext.current
     if (!remember { AppSettings.cableEnabled(context) }) return
     var nothingPlugged by remember { mutableStateOf(false) }
-    FilledTonalButton(
-        onClick = {
-            if (CableLink.attached(context) == null) nothingPlugged = true else CableLink.connect?.invoke()
-        },
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp),
+    var needCert by remember { mutableStateOf(false) }
+    if (needCert) NeedCertDialog({ needCert = false })
+    val connect = {
+        when {
+            !app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context) -> needCert = true
+            CableLink.attached(context) == null -> nothingPlugged = true
+            else -> CableLink.connect?.invoke()
+        }
+        Unit
+    }
+    androidx.compose.runtime.LaunchedEffect(request) { if (request > 0) connect() }
+    if (showButton) FilledTonalButton(
+        onClick = connect,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
     ) {
         Icon(ImageVector.vectorResource(R.drawable.cable_24), contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
@@ -52,7 +61,7 @@ internal fun CableButton() {
             onDismissRequest = { nothingPlugged = false },
             title = { Text(stringResource(R.string.cable_none_title)) },
             text = { Text(stringResource(R.string.cable_none_body)) },
-            confirmButton = { TextButton(onClick = { nothingPlugged = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { nothingPlugged = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 }

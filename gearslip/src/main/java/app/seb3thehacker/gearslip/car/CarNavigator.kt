@@ -113,16 +113,46 @@ class CarNavigator(startId: String) {
      */
     fun togglePlayerDock() {
         if (current != CarScreen.Home) {
-            sidePanel = SidePanel.CONTROLS
+            showSidePlayer()
             home()
             return
         }
         sidePanel = if (sidePanel == SidePanel.NONE) SidePanel.CONTROLS else SidePanel.NONE
     }
 
-    fun showSidePlayer() { sidePanel = SidePanel.CONTROLS }
+    fun showSidePlayer() {
+        sidePanel = SidePanel.CONTROLS
+        sidePlayerHidden = false
+    }
 
-    fun showSideLyrics() { sidePanel = SidePanel.LYRICS }
+    fun showSideLyrics() {
+        sidePanel = SidePanel.LYRICS
+        sidePlayerHidden = false
+    }
+
+    /**
+     * With the bar at the side the player shows beside the map by itself while something plays,
+     * so this is what keeps it away: the driver asked for the map alone.
+     */
+    var sidePlayerHidden by mutableStateOf(false)
+        private set
+
+    /**
+     * The bar's Maps button. From another screen it goes to the map. On the map it leaves the map
+     * alone on the screen; with the bar at the side, where no other button brings the player
+     * back, another tap does. [playing] is whether there is a player to show at all, so a tap
+     * without one doesn't hide the next song's.
+     */
+    fun mapsTapped(sideBar: Boolean, playing: Boolean) {
+        when {
+            current != CarScreen.Home -> home()
+            !sideBar -> closeSidePanel()
+            playing -> {
+                sidePlayerHidden = !sidePlayerHidden
+                closeSidePanel()
+            }
+        }
+    }
 
     fun closeSidePanel() { sidePanel = SidePanel.NONE }
 

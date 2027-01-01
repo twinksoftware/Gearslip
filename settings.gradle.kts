@@ -25,5 +25,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Gearslip"
 include(":gearslip")
+include(":carplay")
 // include(":ksdump")
  

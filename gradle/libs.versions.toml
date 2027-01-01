@@ -22,6 +22,10 @@ webkit = "1.16.0"
 androidxMedia = "1.7.0"
 shizuku = "13.1.5"
 lottie = "6.7.1"
+bouncycastle = "1.87"
+suncalc = "3.11"
+# The newest 1.28 on Maven Central. fdroid/build-sherpa.sh checks its hash.
+onnxruntime = "1.28.0"
 
 [libraries]
 maplibre-android = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
@@ -64,9 +68,14 @@ shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuk
 # Plays the Meteocons weather icons (MIT), which ship as Lottie files.
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+# Curve25519 and Ed25519 for the CarPlay module's AirPlay pairing (lightweight API, no provider).
+bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+commons-suncalc = { group = "org.shredzone.commons", name = "commons-suncalc", version.ref = "suncalc" }
+onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 

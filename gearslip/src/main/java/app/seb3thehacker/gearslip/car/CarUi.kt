@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.CarStart
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Call
 import app.seb3thehacker.gearslip.call.CarCalls
@@ -7,6 +8,7 @@ import app.seb3thehacker.gearslip.call.CallUiState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,6 +99,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -122,6 +125,7 @@ fun CarUi() {
     val appContext = LocalContext.current.applicationContext
     val dark = when (appTheme) {
         AppTheme.PHONE -> phoneDark
+        AppTheme.AUTO -> darkOutside
         AppTheme.LIGHT -> false
         AppTheme.DARK -> true
     }
@@ -153,7 +157,7 @@ fun CarUi() {
     }
     // The knob counts as a touch: the map's buttons can't be found while they're faded out.
     LaunchedEffect(controlsWake) { CarKeys.focusMoves.collect { controlsWake.touch() } }
-    remember(appContext) { Prefetch.warm(appContext, force = true); CarServices.init(appContext) }
+    remember(appContext) { Prefetch.warm(appContext, force = true); CarServices.apply { init(appContext) } }
     DisposableEffect(Unit) { onDispose { CarServices.shutdown() } }
     // Ask for the phone's sound as soon as the car connects, not only when a media app opens:
     // a video in the web browser or a map's voice needs it too. Asks once, after the car offers
@@ -164,16 +168,32 @@ fun CarUi() {
     // The map follows the light outside, whatever the app's own theme is set to.
     LaunchedEffect(darkOutside) { CarServices.nav.pushConfiguration() }
 
+    // A hosted app asked for directions. Its request to call waits for AppDialPrompt instead.
+    LaunchedEffect(Unit) {
+        CarServices.appRequest.collect { request ->
+            val start = request?.start as? CarStart.Navigate ?: return@collect
+            if (CarServices.navigateFor(request, start.uri, CarEnvironment.frame.value)) navigator.home()
+            CarServices.appRequestDone(request)
+        }
+    }
+
     // The one place with a navigator and a frame to act a voice command on - CarAssistant itself
     // only knows how to listen and speak, not what "open Spotify" means.
     val frameForAssistant by CarEnvironment.frame.collectAsState()
     LaunchedEffect(navigator) {
         CarAssistant.carScreens++
         try {
-            CarAssistant.pendingCommand.collect { pending ->
+            // Latest: cancelling clears the command, which also stops the wait for an answer.
+            CarAssistant.pendingCommand.collectLatest { pending ->
                 if (pending != null) {
-                    val reply = AssistantCommands.handle(appContext, navigator, frameForAssistant, pending.text, pending.fromApp)
-                    CarAssistant.reply(reply)
+                    val reply = AssistantCommands.handle(
+                        appContext, navigator, frameForAssistant, pending.text, pending.fromApp, pending.isReply,
+                    )
+                    // The answer can arrive in the same moment as the cancel.
+                    if (CarAssistant.pendingCommand.value === pending) {
+                        // Another app's command never opens the microphone.
+                        CarAssistant.reply(reply.text, listenAgain = reply.expectsReply && !pending.fromApp)
+                    }
                 }
             }
         } finally {
@@ -258,6 +278,12 @@ fun CarUi() {
                     )
                 }
                 val screen = navigator.current
+                // A passenger's unlock lasts only as long as the screen it was made on.
+                LaunchedEffect(screen) { DrivingLock.screenChanged(screen) }
+                DisposableEffect(screen) {
+                    CarServices.screen = screen
+                    onDispose { CarServices.screen = null }
+                }
                 val safetyWarningSeen by CarSettings.hasSeenSafetyWarning.collectAsState()
                 val keyboardVisible by CarKeyboardVisibility.state
                 // The bar always lies over the map and every other screen rather than taking a row
@@ -275,8 +301,18 @@ fun CarUi() {
                 // A call keeps the bar up whatever the setting: End and Mute live on it.
                 val onCall = CarCalls.state.collectAsState().value is CallUiState.Active
                 val barShown = !keyboardVisible && (!barMayHide || controlsWake.navBarAwake || onCall)
+                // A bar of its own size is drawn at its own density; what it takes up, in the
+                // screen's dp, grows or shrinks to match.
+                val position by CarSettings.navBarPosition.collectAsState()
+                val navSize by CarSettings.navBarSize.collectAsState()
+                val barRatio = if (navSize == CarSettings.SIZE_AS_SCREEN) 1f else navSize / scale
+                val vertical = position != NavBarPosition.BOTTOM
+                val barHeight = if (vertical) 0.dp else NAV_BAR_HEIGHT * barRatio
+                val railWidth = if (vertical) NAV_RAIL_WIDTH * barRatio else 0.dp
+                val railStart = if (position == NavBarPosition.LEFT) railWidth else 0.dp
+                val railEnd = if (position == NavBarPosition.RIGHT) railWidth else 0.dp
                 // Up to the bar's top edge, so the map's cards and the player end above it.
-                val homeInset = if (barShown) NAV_BAR_HEIGHT else 0.dp
+                val homeInset = if (barShown) barHeight else 0.dp
                 // Only the screen that asked: going Home or anywhere else ends it.
                 val fullscreen = CarFullscreen.active && screen != CarScreen.Home
                 BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
@@ -292,7 +328,12 @@ fun CarUi() {
                         // Home never leaves the composition; other screens cover it. Dropping it
                         // would tear down the map's surface, and coming back would then show black
                         // while the nav app redrew on a new one.
-                        CompositionLocalProvider(LocalNavBarInset provides homeInset, LocalNavBarRow provides NAV_BAR_HEIGHT) { CarHome() }
+                        CompositionLocalProvider(
+                            LocalNavBarInset provides homeInset,
+                            LocalNavBarRow provides barHeight,
+                            LocalNavRailStart provides if (barShown) railStart else 0.dp,
+                            LocalNavRailEnd provides if (barShown) railEnd else 0.dp,
+                        ) { CarHome() }
                     }
                     // The keyboard takes the nav bar's row instead of squeezing in above it -
                     // nothing on the nav bar is useful mid-type, and the screen is too small to
@@ -335,7 +376,11 @@ fun CarUi() {
                                     )
                                     // The bar never hides here, so keep the screen clear of it. The
                                     // player runs on under the see-through bar and keeps clear itself.
-                                    .padding(bottom = if (!keyboardVisible && !fullscreen && shown != CarScreen.Media) NAV_BAR_HEIGHT else 0.dp)
+                                    .padding(
+                                        start = if (!keyboardVisible && !fullscreen) railStart else 0.dp,
+                                        end = if (!keyboardVisible && !fullscreen) railEnd else 0.dp,
+                                        bottom = if (!keyboardVisible && !fullscreen && shown != CarScreen.Media) barHeight else 0.dp,
+                                    )
                                     // Keeps touches that miss this screen's controls off the map.
                                     .pointerInput(Unit) { detectTapGestures { } },
                             ) {
@@ -349,7 +394,7 @@ fun CarUi() {
                                         CarScreen.Home -> Unit
                                         CarScreen.Apps -> CarLauncher()
                                         CarScreen.Media -> CompositionLocalProvider(
-                                            LocalNavBarInset provides if (!keyboardVisible && !fullscreen) NAV_BAR_HEIGHT else 0.dp,
+                                            LocalNavBarInset provides if (!keyboardVisible && !fullscreen) barHeight else 0.dp,
                                         ) { mediaApp?.let { MediaScreen(it) { navigator.back() } } }
                                         CarScreen.Browse -> BrowseAppScreen(navigator)
                                         CarScreen.Settings -> CarSettingsScreen()
@@ -358,42 +403,66 @@ fun CarUi() {
                                         CarScreen.VehicleData -> VehicleDataScreen()
                                         is CarScreen.Notifications -> NotificationsScreen(shown.replyTo)
                                         is CarScreen.Messages -> MessagesScreen(shown.packageName)
-                                        is CarScreen.App -> CarApps.find(shown.id)?.content?.invoke()
+                                        is CarScreen.App -> DrivingLockedApp(shown.id) { CarApps.find(shown.id)?.content?.invoke() }
                                     }
                                 }
                             }
                         }
                         // Under the popups and toasts: the side of the turn, for the corner of the eye.
-                        TurnGlowOverlay()
-                        CarToastOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
-                        CarAlertOverlay(Modifier.align(Alignment.TopCenter))
+                        val railShown = if (fullscreen) CarFullscreen.revealed else barShown
+                        val besideRail = Modifier.padding(
+                            start = if (railShown) railStart else 0.dp,
+                            end = if (railShown) railEnd else 0.dp,
+                        )
+                        Box(besideRail.fillMaxSize()) { TurnGlowOverlay() }
+                        CarToastOverlay(Modifier.align(Alignment.BottomCenter).then(besideRail).padding(bottom = homeInset))
+                        // One column, so an alert and a message that arrive together stack.
+                        Column(Modifier.align(Alignment.TopEnd).then(besideRail)) {
+                            CarAlertOverlay()
+                            // The dashboard is already listing them, so it needs no popup.
+                            NotificationPopup(showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard)
+                        }
+                        AppDialPrompt()
+                        CardPromptOverlay()
                         CallPromptOverlay()
                         BluetoothPairOverlay()
                         PopupTimer()
-                        // The dashboard is already listing them, so it needs no popup.
-                        NotificationPopup(
-                            showNew = screen !is CarScreen.Notifications && screen != CarScreen.Dashboard,
-                            modifier = Modifier.align(Alignment.TopEnd),
-                        )
                         // Above the popup: a call is more urgent than any notification.
                         VoiceHelpOverlay(Modifier.align(Alignment.Center))
                         CallOverlay()
-                        AssistantOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset))
+                        PassengerPromptHost()
+                        AssistantOverlay(Modifier.align(Alignment.BottomCenter).then(besideRail).padding(bottom = homeInset))
                         val badge by CarSettings.debugBadge.collectAsState()
-                        if (app.seb3thehacker.gearslip.BuildConfig.DEBUG && badge) {
+                        if (app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && badge) {
                             // Bottom corner, not top: a screen's own header almost always puts
                             // something in the top-right (settings, search, a Liked Songs
                             // shortcut) and this badge used to sit right on top of it, hiding
                             // whatever the screen drew there.
-                            DebugBuildBadge(Modifier.align(Alignment.BottomEnd).padding(bottom = homeInset))
+                            DebugBuildBadge(Modifier.align(Alignment.BottomEnd).then(besideRail).padding(bottom = homeInset))
                         }
-                        run {
+                        val density = LocalDensity.current
+                        val barDensity = Density(density.density * barRatio, density.fontScale)
+                        if (vertical) {
+                            // A side bar has no room for the next turn or a call, so they float.
+                            if (!keyboardVisible) {
+                                CompositionLocalProvider(LocalDensity provides barDensity) {
+                                    NavFloats(navigator, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                                }
+                            }
+                            val left = position == NavBarPosition.LEFT
+                            androidx.compose.animation.AnimatedVisibility(
+                                railShown,
+                                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd),
+                                enter = androidx.compose.animation.slideInHorizontally { if (left) -it else it },
+                                exit = androidx.compose.animation.slideOutHorizontally { if (left) -it else it },
+                            ) { CompositionLocalProvider(LocalDensity provides barDensity) { CarNavRail(navigator) } }
+                        } else {
                             androidx.compose.animation.AnimatedVisibility(
                                 if (fullscreen) CarFullscreen.revealed || onCall else barShown,
                                 Modifier.align(Alignment.BottomCenter),
                                 enter = androidx.compose.animation.slideInVertically { it },
                                 exit = androidx.compose.animation.slideOutVertically { it },
-                            ) { CarNavBar(navigator) }
+                            ) { CompositionLocalProvider(LocalDensity provides barDensity) { CarNavBar(navigator) } }
                         }
                         if (fullscreen) {
                             androidx.compose.animation.AnimatedVisibility(
@@ -423,6 +492,13 @@ fun CarUi() {
 }
 
 internal val NAV_BAR_HEIGHT = 56.dp
+
+/** A side bar's width, at the screen's own size. */
+internal val NAV_RAIL_WIDTH = 76.dp
+
+/** How much of Home's left and right edges a side bar covers right now. */
+internal val LocalNavRailStart = androidx.compose.runtime.compositionLocalOf { 0.dp }
+internal val LocalNavRailEnd = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
  * Whether the car's screen is short: under [SHORT_SCREEN_HEIGHT] tall inside the car's margins, as a
@@ -464,9 +540,13 @@ private fun CarSafetyWizard(onDone: () -> Unit) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
             ) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Scrolls on a short screen, so the button always stays in view.
+                Column(
+                    Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(stringResource(R.string.carui_drive_safely), style = ChromeType.headline, fontWeight = FontWeight.Bold)
                     Text(
                         stringResource(R.string.carui_unofficial),
@@ -474,6 +554,10 @@ private fun CarSafetyWizard(onDone: () -> Unit) {
                     )
                     Text(
                         stringResource(R.string.carui_never_interact),
+                        style = ChromeType.body,
+                    )
+                    Text(
+                        stringResource(R.string.setup_disclaimer),
                         style = ChromeType.body,
                     )
                 }

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
@@ -74,7 +75,7 @@ object Weather {
      * Location is read only while a car is connected or the preview is open. Opening Gearslip on
      * the phone used to warm the forecast too, which read the location with no car anywhere.
      */
-    private val mayLocate: Boolean
+    internal val mayLocate: Boolean
         get() = previewOpen || SessionStatus.state.value.phase.let {
             it == SessionStatus.Phase.CONNECTING || it == SessionStatus.Phase.PROJECTING
         }
@@ -119,6 +120,8 @@ object Weather {
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    // [hasLocationPermission] is checked first.
+    @SuppressLint("MissingPermission")
     private fun locate(context: Context): Location? {
         if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(LocationManager::class.java) ?: return null
@@ -156,14 +159,15 @@ object Weather {
     // --- network --------------------------------------------------------------------------
 
     private fun fetch(context: Context, location: Location): WeatherData {
-        val imperial = CarSettings.imperial()
+        val units = CarSettings.unitSystem()
         val url = URL(
             "https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}" +
                 "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
                 "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                 "&timezone=auto&timeformat=unixtime&forecast_days=7" +
-                if (imperial) "&temperature_unit=fahrenheit&wind_speed_unit=mph" else "",
+                (if (units.fahrenheit) "&temperature_unit=fahrenheit" else "") +
+                (if (units.miles) "&wind_speed_unit=mph" else ""),
         )
         val body = (url.openConnection() as HttpURLConnection).run {
             connectTimeout = 6_000
@@ -207,8 +211,8 @@ object Weather {
             isDay = cur.getInt("is_day") == 1,
             humidity = cur.getInt("relative_humidity_2m"),
             wind = Math.round(cur.getDouble("wind_speed_10m")).toInt(),
-            tempUnit = if (imperial) "°F" else "°C",
-            windUnit = if (imperial) "mph" else "km/h",
+            tempUnit = if (units.fahrenheit) "°F" else "°C",
+            windUnit = if (units.miles) "mph" else "km/h",
             hours = hours,
             days = days,
             fetchedAt = System.currentTimeMillis(),

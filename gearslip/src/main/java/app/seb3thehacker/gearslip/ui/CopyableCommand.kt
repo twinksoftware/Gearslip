@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.ui
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import android.widget.Toast
@@ -26,12 +27,13 @@ import androidx.compose.ui.unit.dp
 fun CopyableCommand(command: String) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shape = MaterialTheme.shapes.small,
         onClick = {
             clipboard.setText(AnnotatedString(command))
-            Toast.makeText(context, context.getString(R.string.command_copied), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.command_copied), Toast.LENGTH_SHORT).show()
         },
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     ) {

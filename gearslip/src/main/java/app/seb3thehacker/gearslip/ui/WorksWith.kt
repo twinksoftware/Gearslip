@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import app.seb3thehacker.gearslip.car.AssistantApps
 import app.seb3thehacker.gearslip.host.GearslipAppCatalog
 
 /**
@@ -41,9 +42,9 @@ object WorksWith {
 
     private fun flagged(manager: PackageManager, pkg: String): Boolean = meta(manager, pkg)?.getBoolean(FLAG) == true
 
-    /** Packages with a Gearslip app service that Gearslip would open. */
+    /** Packages with a screen or an assistant that Gearslip would use. */
     private fun sdkApps(context: Context): Set<String> =
-        GearslipAppCatalog.installed(context).map { it.component.packageName }.toSet()
+        (GearslipAppCatalog.installed(context) + AssistantApps.installed(context)).map { it.component.packageName }.toSet()
 
     fun declares(context: Context, pkg: String): Boolean =
         flagged(context.packageManager, pkg) || pkg in sdkApps(context)

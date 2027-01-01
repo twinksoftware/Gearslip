@@ -73,7 +73,7 @@ class VideoSource(
         val level = levelFor(width, height, frameRate)
         val bitRate = defaultBitRate(width, height, frameRate, level).let {
             if (wireless) it.coerceAtMost(WIRELESS_MAX_BIT_RATE) else it
-        }.let { (it * bitRateShare).toInt().coerceAtLeast(LIGHT_MIN_BIT_RATE) }
+        }.let { (it * bitRateShare).toInt().coerceIn(LIGHT_MIN_BIT_RATE, level.maxBitRate) }
         fullBitRate = bitRate
         this.bitRate = bitRate
         fun format(tuned: Boolean) = MediaFormat.createVideoFormat(MIME, width, height).apply {

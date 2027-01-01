@@ -2,6 +2,8 @@ package app.seb3thehacker.gearslip.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,8 +107,8 @@ internal fun BrowserSettingsRows(webPageRow: @Composable () -> Unit) {
         lists.forEach { list ->
             SettingsRow(
                 list.title,
-                Modifier.clickable {
-                    BrowserSettings.setListEnabled(list.id, !list.enabled)
+                Modifier.toggleable(list.enabled, role = Role.Checkbox) {
+                    BrowserSettings.setListEnabled(list.id, it)
                     AdBlockManager.reload(context)
                 },
                 subtitle = if (list.builtIn) null else list.url,
@@ -146,18 +148,22 @@ internal fun BrowserSettingsRows(webPageRow: @Composable () -> Unit) {
 @Composable
 private fun SearchEngineRow(engine: SearchEngine) {
     var menu by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val custom by BrowserSettings.customSearch.collectAsState()
     SettingsRow(
         stringResource(R.string.browser_search_engine),
         Modifier.clickable { menu = true },
         trailing = {
             Box {
-                Text(engine.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                Text(engine.name(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     SearchEngine.entries.forEach { choice ->
                         DropdownMenuItem(
-                            text = { Text(choice.label, fontWeight = if (choice == engine) FontWeight.Bold else FontWeight.Normal) },
+                            text = { Text(choice.name(), fontWeight = if (choice == engine) FontWeight.Bold else FontWeight.Normal) },
                             onClick = {
-                                BrowserSettings.setSearchEngine(choice)
+                                // Custom needs its address first, and tapping it again changes it.
+                                if (choice == SearchEngine.CUSTOM) editing = true
+                                else BrowserSettings.setSearchEngine(choice)
                                 menu = false
                             },
                         )
@@ -166,7 +172,22 @@ private fun SearchEngineRow(engine: SearchEngine) {
             }
         },
     )
+    if (editing) {
+        AddressDialog(
+            title = stringResource(R.string.browser_search_custom_title),
+            label = stringResource(R.string.browser_search_address),
+            note = stringResource(R.string.browser_search_custom_note),
+            initial = custom.ifEmpty { "https://" },
+            onDismiss = { editing = false },
+        ) { url ->
+            BrowserSettings.setCustomSearch(url).also { if (it) editing = false }
+        }
+    }
 }
+
+/** Engines go by their own names; only "Custom" is a word to translate. */
+@Composable
+private fun SearchEngine.name() = if (this == SearchEngine.CUSTOM) stringResource(R.string.browser_search_custom) else label
 
 /** How many rules are loaded and when the lists last came down, with a button to fetch them now. */
 @Composable
@@ -204,7 +225,7 @@ private fun UpdateListsRow() {
 
 @Composable
 private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit, note: String) {
-    SettingsRow(title, Modifier.clickable { onChange(!on) }, subtitle = note, trailing = { Switch(checked = on, onCheckedChange = null) })
+    SettingsRow(title, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange), subtitle = note, trailing = { Switch(checked = on, onCheckedChange = null) })
 }
 
 @Composable
@@ -234,8 +255,8 @@ private fun BookmarkDialog(onDismiss: () -> Unit, onSave: (String, String) -> Bo
 }
 
 @Composable
-private fun AddressDialog(title: String, label: String, note: String, onDismiss: () -> Unit, onSave: (String) -> Boolean) {
-    var url by remember { mutableStateOf("https://") }
+private fun AddressDialog(title: String, label: String, note: String, initial: String = "https://", onDismiss: () -> Unit, onSave: (String) -> Boolean) {
+    var url by remember { mutableStateOf(initial) }
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,

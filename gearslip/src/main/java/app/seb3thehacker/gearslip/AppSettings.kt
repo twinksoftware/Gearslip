@@ -3,6 +3,8 @@ package app.seb3thehacker.gearslip
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** User-facing preferences. Read fresh on every session, so changes apply on the next connect. */
 object AppSettings {
@@ -45,6 +47,23 @@ object AppSettings {
         prefs(context).edit().putBoolean(KEY_SKIPPED_CERT_SETUP, true).apply()
     }
 
+    /** Raise this when the terms change enough that everyone should agree to them again. */
+    private const val TERMS_VERSION = 1
+    private const val KEY_TERMS_VERSION = "agreed_terms_version"
+    private const val KEY_TERMS_AT = "agreed_terms_at"
+
+    /** Whether the current terms were agreed to on this phone; see ui/TermsScreen.kt. */
+    fun hasAgreedToTerms(context: Context): Boolean =
+        prefs(context).getInt(KEY_TERMS_VERSION, 0) >= TERMS_VERSION
+
+    /** Records which terms were agreed to, and when. It stays on the phone. */
+    fun setAgreedToTerms(context: Context) {
+        prefs(context).edit()
+            .putInt(KEY_TERMS_VERSION, TERMS_VERSION)
+            .putLong(KEY_TERMS_AT, System.currentTimeMillis())
+            .apply()
+    }
+
     /** Whether the one-by-one permissions wizard has already run once. */
     fun hasSeenPermissionsSetup(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SEEN_PERMISSIONS_SETUP, false)
@@ -65,8 +84,17 @@ object AppSettings {
     fun gearslipEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_GEARSLIP_ENABLED, true)
 
+    private val enabledFlow = MutableStateFlow<Boolean?>(null)
+
+    /** The same switch, for screens that show it: Home's cards follow a change made on Home. */
+    fun gearslipEnabledFlow(context: Context): StateFlow<Boolean?> {
+        if (enabledFlow.value == null) enabledFlow.value = gearslipEnabled(context)
+        return enabledFlow
+    }
+
     fun setGearslipEnabled(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_GEARSLIP_ENABLED, value).apply()
+        enabledFlow.value = value
         applyGearslipEnabled(context)
     }
 
@@ -76,8 +104,10 @@ object AppSettings {
      * Only the alias changes: the driver's "always open with Gearslip" choice for the car is kept.
      */
     fun applyGearslipEnabled(context: Context) {
-        val value = gearslipEnabled(context) && cableEnabled(context)
+        val value = gearslipEnabled(context) && cableEnabled(context) && !usbWaitsForCert(context)
         val appContext = context.applicationContext
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.listenForCar(appContext)
+        app.seb3thehacker.gearslip.car.PhoneAddress.fillIfNeeded(appContext)
         // The class name comes from the code's namespace, not the package: a debug build installs
         // as ".dev", but the alias is still app.seb3thehacker.gearslip.GearslipUsbAccessory.
         val component = ComponentName(appContext.packageName, "${GearslipActivity::class.java.`package`!!.name}.GearslipUsbAccessory")
@@ -96,6 +126,13 @@ object AppSettings {
      * Whether Gearslip answers the car's USB connection. Off, the cable is left to stock Android
      * Auto (or just charges), while wireless keeps working. On by default.
      */
+    /**
+     * The CarPlay protocol is chosen and no certificate is set up. A cable always speaks Android
+     * Auto, which can't work without one, so Gearslip leaves the cable alone until there is one.
+     */
+    fun usbWaitsForCert(context: Context): Boolean =
+        app.seb3thehacker.gearslip.car.CarSettings.carPlay && !CertProvider.hasAnyCert(context)
+
     fun cableEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_CABLE_ENABLED, true)
 

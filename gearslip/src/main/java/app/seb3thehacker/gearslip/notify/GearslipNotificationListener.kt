@@ -17,6 +17,8 @@ class GearslipNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         CarNotifications.setListening(true)
+        // Android keeps this service, and so the process, running: enough to answer a CarPlay car.
+        app.seb3thehacker.gearslip.applecar.AppleCarLink.listenInBackground(applicationContext)
         // Seed the history with what is already showing, oldest first so the newest ends up on top.
         runCatching { activeNotifications.orEmpty().sortedBy { it.postTime } }
             .getOrDefault(emptyList())
@@ -35,7 +37,7 @@ class GearslipNotificationListener : NotificationListenerService() {
     private fun ingest(sbn: StatusBarNotification, quiet: Boolean) {
         // Gearslip's own notifications are skipped, except a debug build's test message.
         if (sbn.packageName == packageName &&
-            !(app.seb3thehacker.gearslip.BuildConfig.DEBUG && sbn.notification.channelId == TestMessage.CHANNEL)
+            !(app.seb3thehacker.gearslip.BuildConfig.DEV_BUILD && sbn.notification.channelId == TestMessage.CHANNEL)
         ) return
         val n = sbn.notification
         // Google Maps or Waze guiding on the phone: the turn goes to the nav bar and the cluster.

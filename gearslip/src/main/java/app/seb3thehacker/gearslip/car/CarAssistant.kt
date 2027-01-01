@@ -14,6 +14,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
 import app.seb3thehacker.gearslip.call.CallUiState
 import app.seb3thehacker.gearslip.call.CarCalls
+import app.seb3thehacker.gearslip.speech.AppMic
 import app.seb3thehacker.gearslip.speech.SpeechEngine
 import app.seb3thehacker.gearslip.speech.VoiceFocus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,8 +46,11 @@ object CarAssistant {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
-    /** A command to act on; [fromApp] when another app sent it rather than the driver saying it. */
-    data class Pending(val text: String, val fromApp: Boolean = false)
+    /**
+     * A command to act on; [fromApp] when another app sent it rather than the driver saying it,
+     * [isReply] when it answers the assistant's question.
+     */
+    data class Pending(val text: String, val fromApp: Boolean = false, val isReply: Boolean = false)
 
     /** Set once a recognition result comes in; [reply] clears it once handled. */
     private val _pendingCommand = MutableStateFlow<Pending?>(null)
@@ -90,10 +94,10 @@ object CarAssistant {
      * rather than asking every caller to remember to.
      */
     fun start() {
-        if (Looper.myLooper() == Looper.getMainLooper()) startOnMainThread() else mainHandler.post(::startOnMainThread)
+        if (Looper.myLooper() == Looper.getMainLooper()) startOnMainThread() else mainHandler.post { startOnMainThread() }
     }
 
-    private fun startOnMainThread() {
+    private fun startOnMainThread(isReply: Boolean = false) {
         val context = appContext ?: return
         if (_state.value.phase == Phase.LISTENING || _state.value.phase == Phase.THINKING) return
 
@@ -116,7 +120,7 @@ object CarAssistant {
             onHeard = { _state.value = _state.value.copy(phase = Phase.THINKING) },
             onResult = { text ->
                 _state.value = _state.value.copy(phase = Phase.THINKING, heard = text)
-                _pendingCommand.value = Pending(text)
+                _pendingCommand.value = Pending(text, isReply = isReply)
             },
             onError = { message -> _state.value = State(Phase.ERROR, reply = message) },
         )
@@ -132,9 +136,10 @@ object CarAssistant {
 
     /**
      * Called once [pendingCommand] has been turned into an answer - from [CarUi], the one place
-     * that actually has a [CarNavigator] to have acted on it with.
+     * that actually has a [CarNavigator] to have acted on it with. [listenAgain] opens the
+     * microphone once [text] has been spoken, because it asked the driver something.
      */
-    fun reply(text: String) {
+    fun reply(text: String, listenAgain: Boolean = false) {
         _pendingCommand.value = null
         _state.value = _state.value.copy(phase = Phase.SPEAKING, reply = text)
 
@@ -147,8 +152,16 @@ object CarAssistant {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                VoiceFocus.release()
-                _state.value = _state.value.copy(phase = Phase.IDLE)
+                if (!listenAgain) {
+                    VoiceFocus.release()
+                    _state.value = _state.value.copy(phase = Phase.IDLE)
+                    return
+                }
+                mainHandler.post {
+                    // Closed, or busy with something newer, in the meantime.
+                    if (_state.value.phase == Phase.SPEAKING) startOnMainThread(isReply = true)
+                    VoiceFocus.release()
+                }
             }
             @Deprecated("Deprecated in Java, no replacement on this API level")
             override fun onError(utteranceId: String?) {
@@ -187,7 +200,8 @@ object CarAssistant {
 
     /**
      * Listens once, the same way the assistant does, and hands back what was said without acting
-     * on it. Callbacks arrive on the main thread; [onError] gets a sentence fit to show.
+     * on it. Callbacks arrive on the main thread; [onError] gets a sentence fit to show. [long] is
+     * for a message: the driver can pause to think without being cut off.
      */
     fun dictate(
         onPartial: (String) -> Unit,
@@ -195,9 +209,10 @@ object CarAssistant {
         onError: (String) -> Unit,
         cue: Boolean = true,
         onSpeaking: () -> Unit = {},
+        long: Boolean = false,
     ) {
         cancel()
-        listenOnce(onPartial, onHeard = {}, onResult = onResult, onError = onError, cue = cue, onSpeaking = onSpeaking)
+        listenOnce(onPartial, onHeard = {}, onResult = onResult, onError = onError, cue = cue, onSpeaking = onSpeaking, long = long)
     }
 
     /**
@@ -212,14 +227,16 @@ object CarAssistant {
         onError: (String) -> Unit,
         cue: Boolean = true,
         onSpeaking: () -> Unit = {},
+        long: Boolean = false,
     ) {
         val context = appContext ?: return onError("Speech isn't ready yet.")
         if (CarSettings.systemSpeech.value && SpeechRecognizer.isRecognitionAvailable(context)) {
-            return systemListen(context, onListening, onPartial, onHeard, onResult, onError)
+            return systemListen(context, long, onListening, onPartial, onHeard, onResult, onError)
         }
         SpeechEngine.listen(
             context,
             cue = cue,
+            long = long,
             onSpeaking = onSpeaking,
             onPartial = onPartial,
             onListening = onListening,
@@ -231,6 +248,7 @@ object CarAssistant {
 
     private fun systemListen(
         context: Context,
+        long: Boolean,
         onListening: () -> Unit,
         onPartial: (String) -> Unit,
         onHeard: () -> Unit,
@@ -244,6 +262,7 @@ object CarAssistant {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = r
+        AppMic.voiceStarts(this, wait = false)
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = onListening()
             override fun onBeginningOfSpeech() {}
@@ -272,6 +291,11 @@ object CarAssistant {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                // A request only: some recognizers keep their own limit.
+                if (long) {
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechEngine.LONG_PAUSE_MS)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechEngine.LONG_PAUSE_MS)
+                }
             },
         )
     }
@@ -282,6 +306,7 @@ object CarAssistant {
         SpeechEngine.cancel()
         recognizer?.let { runCatching { it.cancel() }; it.destroy() }
         recognizer = null
+        AppMic.voiceEnds(this)
     }
 
     private fun errorMessage(code: Int): String = when (code) {

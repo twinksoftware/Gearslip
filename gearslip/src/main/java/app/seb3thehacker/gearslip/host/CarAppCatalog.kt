@@ -1,3 +1,6 @@
+// The newer categories are experimental in the library, and car apps already declare them.
+@file:androidx.annotation.OptIn(markerClass = [androidx.car.app.annotations.ExperimentalCarApi::class])
+
 package app.seb3thehacker.gearslip.host
 
 import android.content.ComponentName

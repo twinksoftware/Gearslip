@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_safety_title">Vezess biztonságosan.</string>
+    <string name="guide_mic_title">Mikrofon.</string>
+    <string name="guide_location_title">Helyadatok.</string>
+    <string name="guide_calendar_title">Naptár.</string>
+    <string name="guide_bluetooth_title">Bluetooth.</string>
+    <string name="guide_notifications_title">Értesítések.</string>
+    <string name="guide_messages_title">Üzenetek.</string>
+    <string name="guide_android_auto_title">Android Auto kikapcsolása.</string>
+    <string name="guide_default_title">Válaszd a Geaslipet.</string>
+    <string name="guide_default_body">Ha a telefonod megkérdezi melyik alkalmazást akarod megnyitni amikor csatlakoztatod az autódhoz, válaszd a Gearslipet és bökj a Mindig gombra.</string>
+    <string name="guide_audio_title">Autó audió.</string>
+    <string name="guide_audio_body">Válaszd ki hogyan jusson el a zene az autódba. A hívások Bluetooth-on keresztül történnek mindenképp.</string>
+    <string name="guide_voice_title">Hang.</string>
+    <string name="carset_theme">Téma</string>
+    <string name="carset_imperial">Angolszász (mérföld, láb, °F)</string>
+    <string name="carset_metric">Metrikus (km, m, °C)</string>
+    <string name="carset_screen_size">Kijelző méret (következő csatlakozáskor)</string>
+</resources>

@@ -3,22 +3,30 @@
 Gearslip belongs to Twink Software LLC ("we"). This policy says what Gearslip sends off your
 phone, to whom, and why. Most of what Gearslip does stays on the phone.
 
-Last updated: November 11, 2026
+Last updated: December 30, 2026
 
 ## What stays on your phone
 
-- **Your voice.** Speech turns into text on the phone. Gearslip never records or sends what
-  you say.
+- **Your voice.** Speech turns into text on the phone, and what you say stays there unless you
+  choose otherwise under Sound and voice. If you set up your own speech server, it gets a
+  recording of each phrase. If you pick a voice assistant, either your own AI server or
+  another app, it gets the text of any phrase Gearslip has no command for. If you choose the
+  phone's own speech recognition, its maker may get your voice. Gearslip turns that on by
+  itself only when the phone understands speech offline.
 - **Messages, calls, and contacts.** Gearslip reads them to show and speak them in the car,
   and it never sends them anywhere.
 - **The certificate.** It stays on your phone. Gearslip never uploads, backs up, or logs it.
 - **Logs.** Gearslip writes a log of each connection to the phone. It leaves the phone only
   when you share it yourself, for example by attaching it to a GitHub issue.
 - **Your location.** Gearslip uses it only while a car is connected, so the car's map and
-  weather work, and with Allow all the time, so the map keeps working with the phone locked.
-  It sends the location nowhere except to the weather service listed below.
+  weather work, and with Allow all the time, so the map keeps working with the phone
+  locked. It also uses it to tell whether the car is moving, for the driving lock, and
+  to tell day from night by the sun, for which it keeps a rough spot (about 10 km) on the
+  phone. It sends the location nowhere except to the weather service listed below.
 - **What your car reports.** Speed, fuel, location, and the like go only to the apps on
   your phone that ask for them.
+- **Cards from other apps.** Gearslip tells each app whose cards you allow when a car connects,
+  so it can send a fresh card. It tells the app nothing else.
 
 ## Usage notes
 
@@ -28,9 +36,10 @@ turn them on, in setup or in Settings. Turn them off, and they stop at once.
 - **What they carry.** The Gearslip version and which boxes you ticked, plus whatever those
   boxes cover: the Android version and whether the phone runs GrapheneOS, the phone model,
   whether a car connected that day, and each car's head unit, model, year, screen size, and
-  connection result, with whether that drive used the cable or wireless and whether music
-  went through Gearslip or over Bluetooth. If you tick it, how each drive went: how far the
-  connection got, how long it lasted, and how it ended. Settings shows the exact note.
+  connection result, with whether that drive used Android Auto or CarPlay, the cable or
+  wireless, and whether music went through Gearslip or over Bluetooth. If you tick it, how
+  each drive went: how far the connection got, how long it lasted, and how it ended.
+  Settings shows the exact note.
 - **What they leave out.** Your name, accounts, location, contacts, messages, and anything
   you type or play.
 - **How phones are counted.** A random number counts each phone once. We keep only a salted

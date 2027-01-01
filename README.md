@@ -5,6 +5,11 @@
 Gearslip is an Android app that puts your phone's maps, music, calls, and messages on your
 car's screen, in place of Android Auto. An Android Auto alternative built for everyone.
 
+> [!TIP]
+> **You can make apps for Gearslip too.** Start from our
+> [app template](https://github.com/twinksoftware/gearslip-app-template) and put your own screen
+> in the car. No approval, no store, and no fee. [See how](#writing-apps-for-gearslip).
+
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/twinksoftware/gearslip)
 
 ![Vela Maps navigating on the car screen, with the music player beside the map](docs/screenshots/navigation.png)
@@ -41,14 +46,14 @@ Questions, ideas? [Join the discussion on Matrix](https://matrix.to/#/!mf0_mgBd5
 
 | | |
 |---|---|
-| ![The launcher, with every car app on the phone](docs/screenshots/launcher.png) | ![Metrolist's song, art, and controls in Gearslip's player](docs/screenshots/music.png) |
-| Your car apps in one place. | Metrolist in Gearslip's player. |
+| ![The launcher, with every car app on the phone](docs/screenshots/launcher.png) | ![A song's art and controls in Gearslip's player](docs/screenshots/music.png) |
+| Your car apps in one place. | VIVI in Gearslip's player. |
 | ![A new message card over Vela Maps](docs/screenshots/message.png) | ![Synced lyrics beside the player, lit up to the word being sung](docs/screenshots/lyrics.png) |
 | A new message, read aloud at a tap, over the map. | Lyrics light up word by word as the song plays. |
-| ![The voice assistant listening over Vela Maps](docs/screenshots/assistant.png) | ![Three routes to a coffee shop in Vela Maps, each with its time and distance](docs/screenshots/places.png) |
+| ![The voice assistant listening over Vela Maps](docs/screenshots/assistant.png) | ![Two routes to Parliament Hill in Vela Maps, each with its time and distance](docs/screenshots/places.png) |
 | Ask for a place, a song, or an app. | Pick a route. Each one shows its time and distance. |
-| ![DuckDuckGo open in Gearslip's web browser](docs/screenshots/web.png) | |
-| Browse the web while parked. | |
+| ![DuckDuckGo open in Gearslip's web browser](docs/screenshots/web.png) | ![Gearslip's settings on the car screen](docs/screenshots/settings.png) |
+| Browse the web while parked. | Set the screen's size and theme before you drive. |
 
 ## Features
 
@@ -99,7 +104,8 @@ From then on, Gearslip connects whenever the car's Bluetooth does.
 
 Gearslip updates itself from this repository. Once a day it checks the latest release,
 downloads the APK, checks it against GitHub's SHA-256, and installs it through Android's
-own installer. Turn off automatic checks in Settings.
+own installer. Turn off automatic checks in Settings. [SECURITY.md](SECURITY.md) says how
+updates are checked and signed, and how to report a security problem.
 
 ### Verify your download
 
@@ -111,6 +117,21 @@ with the output of `apksigner verify --print-certs`.
 app.seb3thehacker.gearslip
 4C:C5:6E:BD:D1:3A:54:D2:60:EC:A9:B7:E2:B2:AE:6B:30:E2:F2:25:BF:DA:8F:50:8F:07:09:ED:F0:84:94:8B
 ```
+
+## The driving lock
+
+While the car moves, Gearslip turns off typing, video, the browser, screen sharing, and phone apps
+that aren't made for driving. Maps, music, calls, and voice keep working.
+
+- **How it knows.** It reads the car's speed or the phone's GPS. If the speed drops out on the
+  move, as in a tunnel, the lock stays on.
+- **When it can't tell.** Video, the browser, screen sharing, and phone apps stay locked until the
+  car says it's in Park or you tap **I'm parked** on the phone.
+- **Passengers.** An experimental setting, off by default, lets a passenger unlock typing for five
+  minutes. It never unlocks video or the browser.
+
+The lock is a safeguard, not a guarantee. It depends on what the car and the phone report, so it
+can be late or wrong. You are responsible for driving safely and obeying the law.
 
 ## Good to know
 
@@ -128,7 +149,15 @@ app.seb3thehacker.gearslip
 - **Apps without a car screen** can still reach the car through a separate screen-sharing
   mode.
 - **Gearslip works with [LIVI](https://github.com/f-io/LIVI),** the open-source head unit
-  used in homemade car dashboards.
+  software used in homemade car dashboards. For wireless, set LIVI's Wi-Fi to 5 GHz. On 2.4 GHz the
+  video shares its band with Bluetooth, so the picture lags and Bluetooth music stutters.
+- **Cars that show only CarPlay are in alpha.** Gearslip reaches one over the CarPlay
+  protocol. It is not CarPlay, and Apple doesn't endorse it. To try it, pick CarPlay on the
+  Home screen, above the connect buttons. It works only wirelessly and needs no
+  certificate, but it is unfinished and doesn't work in every car. A cable still connects
+  as Android Auto, with a certificate. The head unit must carry Apple's authentication
+  chip, as every real car does, so LIVI on a PC without one can't take a CarPlay
+  connection.
 
 ## Usage notes
 
@@ -140,10 +169,10 @@ turn them on, in setup or in Settings.
 - **What they carry.** The Gearslip version and which boxes you ticked, plus whatever
   those boxes cover: the Android version and whether the phone runs GrapheneOS, the phone
   model, whether a car connected that day, and each car's head unit, model, year, screen
-  size, and connection result, with whether that drive used the cable or wireless and
-  whether music went through Gearslip or over Bluetooth. If you tick it, how each drive
-  went: how far the connection got, how long it lasted, and how it ended. Settings shows
-  the exact note. Untick a phone detail, and the server drops the copy it kept.
+  size, and connection result, with whether that drive used Android Auto or CarPlay, the
+  cable or wireless, and whether music went through Gearslip or over Bluetooth. If you
+  tick it, how each drive went: how far the connection got, how long it lasted, and how it
+  ended. Settings shows the exact note. Untick a phone detail, and the server drops the copy it kept.
 - **What they leave out.** Your name, accounts, location, contacts, messages, and
   anything you type or play.
 - **How phones are counted.** A random number counts each phone once. The server keeps
@@ -169,30 +198,38 @@ changes made in git collide with it.
 ## How Gearslip is made
 
 Gearslip is my beloved child. I decide what it does and how it looks, and Claude writes nearly
-all of the code. I test every change myself before it ships: in a real car, with both a
-GrapheneOS phone and a stock Android phone, and on [LIVI](https://github.com/f-io/LIVI), the
-open-source head unit software. I watch the phone's temperature too, so a new feature doesn't
-cook it. Then I beg my friends to try it in their cars, so it works in as many makes, models,
-and years as possible. If something breaks, that's on me, so please open an issue.
+all of the code. I use it on my own drives and hold it to that standard. I try changes on
+GrapheneOS and stock Android phones, on a simulated car screen, on
+[LIVI](https://github.com/f-io/LIVI), the open-source head unit software, and in real cars when I
+can. I watch the phone's temperature too, so a new feature doesn't cook it. Then I beg my friends
+to try it in theirs. Drivers have confirmed Gearslip in dozens of models, listed in
+[CARS.md](CARS.md).
+
+No one can try every change in every car, so the release notes say what hasn't been tried in one
+yet. If something breaks, please open an issue. I read them all.
+
+About 300 automated tests cover the parts that are hard to check by hand, such as the car
+protocol, sound, voice commands, and the driving lock. They run on every push and pull request,
+and a release isn't built unless they pass.
 
 Automated checks run on every push and pull request, and again each week.
 [CodeQL](https://codeql.github.com/) reads the Kotlin and the GitHub workflows for security
 bugs. [Trivy](https://trivy.dev/) looks for leaked secrets, libraries with known holes, and
 risky build settings. GitHub's secret scanning watches every commit, and Dependabot opens a
-fix as soon as a library Gearslip uses has a security update. I clear what they find before
-each release.
+fix as soon as a library Gearslip uses has a security update. I go through what they find
+before each release.
 
 ## Building
 
 ```
-./gradlew :gearslip:assembleDebug
+./gradlew :gearslip:assembleGithubDebug
 ```
 
 The APK lands at `build/Gearslip-debug.apk`.
 
 A release build needs a signing key. Copy `keystore.properties.example` to
 `keystore.properties`, fill in your own values, and run
-`./gradlew :gearslip:assembleRelease`. Git ignores both the properties file and the
+`./gradlew :gearslip:assembleGithubRelease`. Git ignores both the properties file and the
 keystore. Without them, the debug build still works.
 
 ## Writing apps for Gearslip
@@ -206,7 +243,8 @@ Gearslip shows three kinds of app on the car screen:
 - **Gearslip apps.** Write these with the
   **[Gearslip SDK](https://github.com/twinksoftware/gearslip-sdk)**. Your app describes each
   screen as a list, a grid, a pane, or a message, and Gearslip draws it in the car's own style.
-  The SDK is licensed under Apache-2.0, so apps of any license can use it, and its sample app
+  The SDK is licensed under Apache-2.0, so apps of any license can use it. Start from the
+  [app template](https://github.com/twinksoftware/gearslip-app-template). The SDK's sample app
   shows every part.
 
 [docs/BUILDING_APPS.md](docs/BUILDING_APPS.md) specifies all three, including how an app checks
@@ -220,8 +258,9 @@ the protocol comes from public open-source projects such as
 of Google's Android Auto code.
 
 Gearslip ships without a certificate. On first launch you choose where yours comes from:
-download the one the aasdk project publishes, or import a file of your own. The
-certificate stays on your phone. Gearslip never uploads, backs up, or logs it.
+download the one the aasdk project publishes, paste a link to another, import a file, or
+generate one. LIVI accepts a generated certificate, but cars reject it. The certificate stays
+on your phone. Gearslip never uploads, backs up, or logs it.
 
 **Why "Gearslip"?** The Android Auto app's package name is
 `com.google.android.projection.gearhead`. Gearslip keeps the gear and adds slip, for slipping
@@ -229,8 +268,8 @@ into a spot only Google's own app was meant to fill.
 
 ## Trademarks
 
-Android, Android Auto, Google Messages, and Waze are trademarks of Google LLC. Spotify is
-a trademark of Spotify AB. Gearslip is not affiliated with, endorsed by, or sponsored by
+Android, Android Auto, Google Messages, and Waze are trademarks of Google LLC. CarPlay is a
+trademark of Apple Inc. Spotify is a trademark of Spotify AB. Gearslip is not affiliated with, endorsed by, or sponsored by
 any of these companies. All other names belong to their owners.
 
 ## License

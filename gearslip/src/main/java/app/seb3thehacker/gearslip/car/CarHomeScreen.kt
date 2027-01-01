@@ -100,17 +100,25 @@ fun CarHome() {
         if (onHome && seenHome[0]) CarServices.nav.replaceDeadSurface()
         if (onHome) seenHome[0] = true
     }
-    val splitScreen = phase == CarMedia.Phase.READY && now.isActive && panel != SidePanel.NONE
+    // With the bar at the side there is no player in it, so the player stays beside the map for as
+    // long as something plays, unless a tap on Maps hid it.
+    val position by CarSettings.navBarPosition.collectAsStateWithLifecycle()
+    val sideBar = position != NavBarPosition.BOTTOM
+    val splitScreen = phase == CarMedia.Phase.READY && now.isActive &&
+        (if (sideBar) !navigator.sidePlayerHidden else panel != SidePanel.NONE)
     val playerLeft by CarSettings.playerLeft.collectAsStateWithLifecycle()
+    val railStart = LocalNavRailStart.current
+    val railEnd = LocalNavRailEnd.current
     // What the card showed last, so it still has something to show while it slides away.
     val shown = remember { androidx.compose.runtime.mutableStateOf(SidePanel.CONTROLS) }
     if (panel != SidePanel.NONE) shown.value = panel
+    else if (sideBar) shown.value = SidePanel.CONTROLS
 
     // The map runs edge to edge underneath; the player floats over one side of it as a card, with
     // a gap all round. The map's surface keeps its size when the card comes and goes, so the app
     // only re-centres its map instead of drawing onto a new surface.
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val column = (maxWidth / PLAYER_SHARE).coerceIn(PLAYER_MIN_WIDTH, PLAYER_MAX_WIDTH)
+        val column = ((maxWidth - railStart - railEnd) / PLAYER_SHARE).coerceIn(PLAYER_MIN_WIDTH, PLAYER_MAX_WIDTH)
         androidx.compose.runtime.CompositionLocalProvider(
             LocalCardsAtEnd provides (splitScreen && playerLeft),
             LocalSidePanelInset provides if (splitScreen) column else 0.dp,
@@ -119,15 +127,16 @@ fun CarHome() {
         }
         androidx.compose.animation.AnimatedVisibility(
             splitScreen,
-            Modifier.align(if (playerLeft) Alignment.CenterStart else Alignment.CenterEnd),
+            // At the bottom: the tall player is only as tall as it needs, and the map shows above it.
+            Modifier.align(if (playerLeft) Alignment.BottomStart else Alignment.BottomEnd),
             enter = androidx.compose.animation.slideInHorizontally(tween(220)) { if (playerLeft) -it / 3 else it / 3 } +
                 androidx.compose.animation.fadeIn(tween(180)),
             exit = androidx.compose.animation.slideOutHorizontally(tween(180)) { if (playerLeft) -it / 3 else it / 3 } +
                 androidx.compose.animation.fadeOut(tween(140)),
         ) {
             val card = Modifier
+                .padding(start = railStart, end = railEnd)
                 .width(column)
-                .fillMaxHeight()
                 .padding(
                     start = if (playerLeft) CARD_GAP else 0.dp,
                     end = if (playerLeft) 0.dp else CARD_GAP,
@@ -135,8 +144,8 @@ fun CarHome() {
                     bottom = LocalNavBarInset.current + CARD_GAP,
                 )
             when {
-                shown.value == SidePanel.LYRICS -> SideLyrics(now, card)
-                LocalShortScreen.current -> CoverPlayer(now, card)
+                shown.value == SidePanel.LYRICS -> SideLyrics(now, card.fillMaxHeight())
+                LocalShortScreen.current -> CoverPlayer(now, card.fillMaxHeight())
                 else -> DockedPlayer(now, card)
             }
         }
@@ -166,13 +175,14 @@ private fun MapPane(status: CarAppConnection.Status, frame: CarEnvironment.Frame
 
     Column(
         Modifier.fillMaxSize().padding(
-            start = if (LocalCardsAtEnd.current) LocalSidePanelInset.current else 0.dp,
-            end = if (LocalCardsAtEnd.current) 0.dp else LocalSidePanelInset.current,
+            start = LocalNavRailStart.current + if (LocalCardsAtEnd.current) LocalSidePanelInset.current else 0.dp,
+            end = LocalNavRailEnd.current + if (LocalCardsAtEnd.current) 0.dp else LocalSidePanelInset.current,
         ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val hasLast = CarSettings.lastNav.value != null
+        val lastNav by CarSettings.lastNav.collectAsStateWithLifecycle()
+        val hasLast = lastNav != null
         val hasNavApps by CarServices.hasNavApps.collectAsStateWithLifecycle()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         when (status.phase) {
@@ -192,6 +202,13 @@ private fun MapPane(status: CarAppConnection.Status, frame: CarEnvironment.Frame
                     stringResource(R.string.home_no_maps_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // Nothing can be installed from the car, so say where on the phone to look.
+                Text(
+                    stringResource(R.string.home_no_maps_phone),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             } else if (hasLast) {
                 // IDLE with a last app on record means the driver stopped it themselves - it will
@@ -241,12 +258,12 @@ private fun DockedPlayer(now: NowPlaying, modifier: Modifier) {
     // The theme's surface, with a faint wash of the cover's colours behind the top of it. A solid
     // slab of album colour beside the map fought it for attention; this only hints at the song.
     Surface(modifier = modifier.gsPanelShadow(CARD_SHAPE), shape = CARD_SHAPE, color = scheme.surfaceContainer) {
-        AlbumGlow(art, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().padding(12.dp)) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The cover gets everything the controls leave, as big a square as fits, sitting
-                // right on top of the title; the controls stay pinned to the bottom.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        Box {
+            AlbumGlow(art, Modifier.matchParentSize())
+            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The cover is as big a square as the width and the height the controls leave
+                // allow, and the card ends just above it.
+                BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                     val artSize = minOf(maxWidth, maxHeight).coerceAtLeast(0.dp)
                     // Art opens the full media screen, same as on the pill.
                     val coverShape = RoundedCornerShape(16.dp)
@@ -291,9 +308,29 @@ private fun DockedPlayer(now: NowPlaying, modifier: Modifier) {
                     val skip = ((maxWidth - 40.dp) / 3.25f).coerceIn(36.dp, 48.dp)
                     TransportRow(now, media, skip = skip, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
                 }
+                SideBarPlayModes(now)
             }
             // No close button here: the nav bar's dock button closes the player (NavNowPlaying).
         }
+    }
+}
+
+/** With the bar at the side there is no pill to hold these, so the player does. */
+@Composable
+private fun SideBarPlayModes(now: NowPlaying) {
+    val position by CarSettings.navBarPosition.collectAsStateWithLifecycle()
+    if (position == NavBarPosition.BOTTOM) return
+    val navigator = LocalCarNavigator.current
+    PlayModeRow(
+        now, CarServices.media, size = 36.dp,
+        modifier = Modifier.fillMaxWidth(),
+        arrangement = Arrangement.SpaceEvenly,
+    ) {
+        GsIconButton(
+            ImageVector.vectorResource(R.drawable.lyrics_24),
+            stringResource(R.string.storage_lyrics), navigator::showSideLyrics,
+            size = 36.dp, iconSize = 20.dp,
+        )
     }
 }
 
@@ -361,6 +398,7 @@ private fun CoverPlayer(now: NowPlaying, modifier: Modifier, shape: androidx.com
                         val skip = ((maxWidth - 40.dp) / 3.25f).coerceIn(36.dp, 48.dp)
                         TransportRow(now, media, skip = skip, modifier = Modifier.fillMaxWidth())
                     }
+                    SideBarPlayModes(now)
                 }
             }
         }

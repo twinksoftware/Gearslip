@@ -34,7 +34,7 @@ import app.seb3thehacker.gearslip.speech.SpeechModels.State
 @Composable
 internal fun VoiceModelSection() {
     val context = LocalContext.current
-    remember { SpeechModels.init(context) }
+    remember { SpeechModels.apply { init(context) } }
     val selected by SpeechModels.selected.collectAsState()
     val final by SpeechModels.final.collectAsState()
     SettingsSection(title = stringResource(R.string.voice_live_title)) {

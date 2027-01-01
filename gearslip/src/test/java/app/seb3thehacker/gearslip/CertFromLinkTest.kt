@@ -44,6 +44,14 @@ class CertFromLinkTest {
         assertUsable(CertFromLink.convert(bytes, null, "secret"))
     }
 
+    @Test fun webPageIsRefusedWithoutAskingForAPassword() {
+        try {
+            CertFromLink.convert("<!DOCTYPE html><html></html>".toByteArray(), null, null)
+            fail("a web page was taken for a certificate")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
     @Test fun keyFromAnotherCertificateIsRefused() {
         val other = SelfSignedCert.generate()
         val otherKey = other.keyStore.getKey(SelfSignedCert.ALIAS, SelfSignedCert.PASSWORD) as PrivateKey

@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.changedToUp
 import app.seb3thehacker.gearslip.R
@@ -119,7 +120,7 @@ internal fun ChromeSurface(
     Surface(
         shadowElevation = shadowElevation,
         // The nav bar's own container colour, so cards over the map match the rest of the car UI.
-        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = 0.88f) else it },
+        color = MaterialTheme.colorScheme.surfaceContainer.let { if (seeThrough) it.copy(alpha = cardAlpha()) else it },
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = shape,
         modifier = modifier,
@@ -176,6 +177,7 @@ internal fun HeaderBar(
     startAction: Action? = null,
     endActions: List<Action> = emptyList(),
     actionStrip: ActionStrip? = null,
+    onRefresh: (() -> Unit)? = null,
 ) {
     // Beside a map the action strip already sits at the right edge, so the header must not repeat it;
     // and an app that lists the same action in two places should still see it once.
@@ -183,7 +185,7 @@ internal fun HeaderBar(
     val end = (endActions + if (onMap != null) emptyList() else actionStrip?.actions.orEmpty())
         .filter { it.isDrawable() && (onMap == null || it.identity() !in onMap) }
         .distinctBy { it.identity() }
-    if (title.isEmpty() && startAction == null && end.isEmpty()) return
+    if (title.isEmpty() && startAction == null && end.isEmpty() && onRefresh == null) return
 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -199,6 +201,9 @@ internal fun HeaderBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        onRefresh?.let {
+            GsIconButton(Icons.Filled.Refresh, stringResource(R.string.template_refresh), onClick = it)
+        }
         end.forEach { ActionButton(it) }
     }
 }
@@ -277,7 +282,7 @@ internal fun RightEdgeControls(
     var open by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(visible, folded) { if (!visible || !folded) open = false }
     val alpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (visible) 1f else RESTING_ALPHA,
+        targetValue = if (visible || !CarSettings.seeThrough.collectAsState().value) 1f else RESTING_ALPHA,
         animationSpec = androidx.compose.animation.core.tween(if (visible) 150 else 500),
         label = "mapControls",
     )
@@ -384,6 +389,9 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
         else -> scheme.onSurface
     }
     val hasGlyph = action.icon != null || action.type != Action.TYPE_CUSTOM
+    // Apps hide a button they can't remove by giving it a see-through icon, so draw nothing
+    // behind it, as Android Auto does. It stays a button.
+    val hidden = title.isEmpty() && isSeeThrough(action.icon)
 
     GsIconBox(
         onClick = {
@@ -392,7 +400,7 @@ internal fun ActionButton(action: Action, large: Boolean = false, modifier: Modi
             else action.onClickDelegate?.click("action")
         },
         modifier = modifier,
-        colors = GsColors(background, content),
+        colors = GsColors(if (hidden) Color.Transparent else background, content),
         enabled = action.isEnabled,
         shape = if (title.isEmpty()) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(if (large) 28.dp else 24.dp),
         latched = active,
@@ -542,6 +550,23 @@ private fun AppIconBadge() {
         }
     } ?: return
     Image(icon, contentDescription = null, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+}
+
+/** Whether the app's icon has loaded and has nothing in it to see. */
+@Composable
+private fun isSeeThrough(icon: CarIcon?): Boolean {
+    val context = LocalContext.current
+    // Keyed as in CarGlyph: CarIcon.equals calls any two bitmap icons equal.
+    val key: Any? = icon?.icon?.takeIf { it.type != IconCompat.TYPE_RESOURCE && it.type != IconCompat.TYPE_URI } ?: icon
+    val seeThrough by produceState(false, key) {
+        value = withContext(Dispatchers.IO) {
+            val bitmap = icon.image(context) ?: return@withContext false
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.readPixels(pixels)
+            pixels.all { it ushr 24 < 8 }
+        }
+    }
+    return seeThrough
 }
 
 /** A standard Action carries no icon of its own - the host is expected to supply the glyph. */

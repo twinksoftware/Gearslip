@@ -152,9 +152,31 @@ class ConnectionLifecycleTest {
             }
         }
         runner = runner(input)
+        var ended = false
+        runner.onEnded = { ended = true }
         runner.run()
         assertEquals(SessionReport.Category.NONE, SessionReport.category)
         assertEquals(SessionStatus.Phase.DISCONNECTED, SessionStatus.state.value.phase)
+        assertFalse("a session Gearslip stopped isn't reported as ended by the car", ended)
+    }
+
+    @Test fun `a session the car ends asks its owner to tear it down`() {
+        val failing = object : InputStream() {
+            override fun read(): Int = throw IOException("test disconnect")
+        }
+        val endings = listOf(
+            ByteArrayInputStream(version), // EOF
+            ByteArrayInputStream(version + message(15, Protobuf.varintField(1, 7))), // ByeBye
+            ByteArrayInputStream(version + message(255)), // protocol error
+            failing,
+        )
+        for (input in endings) {
+            val runner = runner(input)
+            var ended = 0
+            runner.onEnded = { ended++ }
+            runner.run()
+            assertEquals(1, ended)
+        }
     }
 
     @Test fun `stop while preparing TLS leaves the session disconnected`() {
@@ -235,7 +257,7 @@ class ConnectionLifecycleTest {
         var touches = 0
         val projection = object : Projection {
             override fun onSurfaceReady(surface: Surface, width: Int, height: Int, densityDpi: Int, frameRate: Int) = Unit
-            override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) { touches++ }
+            override fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long) { touches++ }
             override fun onProjectionStopped() = Unit
         }
         val runner = GearslipRunner(ByteArrayInputStream(byteArrayOf()), ByteArrayOutputStream(), ::identity, projection)

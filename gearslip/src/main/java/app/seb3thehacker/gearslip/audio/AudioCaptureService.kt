@@ -1,22 +1,30 @@
 package app.seb3thehacker.gearslip.audio
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
+import androidx.core.content.IntentCompat
 import app.seb3thehacker.gearslip.GearslipLog
 import kotlin.math.abs
 
@@ -34,8 +42,14 @@ class AudioCaptureService : Service() {
 
     @Volatile private var reading = false
     private var projection: MediaProjection? = null
-    private var thread: Thread? = null
+    @Volatile private var thread: Thread? = null
     private var mutedPhone = false
+    private var muteGuard: BroadcastReceiver? = null
+    /** The capture thread unmutes while the guard runs on the main one: never both at once. */
+    private val muteLock = Any()
+    private val main = Handler(Looper.getMainLooper())
+    /** Mutes the phone again once a burst of unmutes has had its pause; null when none is waiting. */
+    private var muteLater: Runnable? = null
 
     /**
      * Silence the phone's own speaker while the car is being fed.
@@ -53,11 +67,61 @@ class AudioCaptureService : Service() {
             app.seb3thehacker.gearslip.AppSettings.putString(this, KEY_LEFT_MUTED, "true")
             GearslipLog.i("audio: muted the phone's speaker for the drive")
         }.onFailure { GearslipLog.w("audio: could not mute the phone: ${it.message}") }
+        if (mutedPhone) keepPhoneMuted()
     }
 
-    private fun unmutePhone() {
+    /**
+     * Pressing volume up on a muted phone unmutes it, and the music came out of the phone as well
+     * as the car. Mute it again whenever that happens. The keys still move the phone's volume, for
+     * after the drive, but the car's level is the head unit's: capture is always full level.
+     */
+    private fun keepPhoneMuted() {
+        if (muteGuard != null) return
+        val audio = getSystemService(AudioManager::class.java)
+        val limit = MuteLimit()
+        var gaveUp = false
+        fun muteAgain() {
+            synchronized(muteLock) {
+                if (gaveUp || muteLater != null || !mutedPhone || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
+                when (limit.unmuted(SystemClock.elapsedRealtime())) {
+                    MuteLimit.Answer.MUTE -> {
+                        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                        GearslipLog.i("audio: the phone's speaker came back on - muted it again")
+                    }
+                    MuteLimit.Answer.PAUSE -> {
+                        GearslipLog.w("audio: the phone's speaker keeps coming back on - waiting before muting it again")
+                        muteLater = Runnable {
+                            synchronized(muteLock) { muteLater = null }
+                            muteAgain()
+                        }.also { main.postDelayed(it, MuteLimit.PAUSE_MS) }
+                    }
+                    MuteLimit.Answer.GIVE_UP -> {
+                        gaveUp = true
+                        GearslipLog.w("audio: something keeps turning the phone's speaker on - leaving it on")
+                    }
+                }
+            }
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = muteAgain()
+        }
+        runCatching {
+            registerReceiver(
+                receiver,
+                IntentFilter(ACTION_VOLUME_CHANGED).apply { addAction(ACTION_MUTE_CHANGED) },
+                RECEIVER_NOT_EXPORTED,
+            )
+            muteGuard = receiver
+        }.onFailure { GearslipLog.w("audio: can't keep the phone muted: ${it.message}") }
+    }
+
+    private fun unmutePhone(): Unit = synchronized(muteLock) {
         if (!mutedPhone) return
         mutedPhone = false
+        muteGuard?.let { runCatching { unregisterReceiver(it) } }
+        muteGuard = null
+        muteLater?.let(main::removeCallbacks)
+        muteLater = null
         unmute(this, "audio: gave the phone's speaker back")
     }
 
@@ -74,7 +138,7 @@ class AudioCaptureService : Service() {
             return START_NOT_STICKY
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        val data = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_RESULT_DATA, Intent::class.java) }
         if (data == null) {
             GearslipLog.e("audio: started without a consent result")
             CarAudio.denied()
@@ -99,6 +163,10 @@ class AudioCaptureService : Service() {
             startForeground(NOTIFICATION_ID, notification(), projectionOnly)
         }
         ScreenShareGuard.lift(this)
+        // The car asked again while this service was still up, as after a capture that failed:
+        // end the old capture first. Redeeming the new token makes Android stop the old one, and
+        // the old capture's thread or callback would otherwise take the new one down with it.
+        endCapture()
         projection = try {
             getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
         } catch (t: Throwable) {
@@ -114,14 +182,17 @@ class AudioCaptureService : Service() {
         token.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 GearslipLog.w("audio: projection stopped")
-                stopSelf()
+                // Only the token in use ends the service; an older one stops when it's replaced.
+                if (projection === token) stopSelf()
             }
         }, null)
-        beginCapture(token)
+        beginCapture(token, startId)
         return START_NOT_STICKY
     }
 
-    private fun beginCapture(token: MediaProjection) {
+    // The car is only offered sound after RECORD_AUDIO is granted, and a refusal here is caught.
+    @SuppressLint("MissingPermission")
+    private fun beginCapture(token: MediaProjection, startId: Int) {
         val rate = CarAudio.sampleRate
         val channels = CarAudio.channels
         val record = try {
@@ -153,7 +224,7 @@ class AudioCaptureService : Service() {
         }
 
         reading = true
-        thread = Thread({
+        val worker = Thread({
             // A busy phone (a map app drawing, the video encoder) would otherwise starve this
             // loop, and the car hears every late read as a skip.
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -215,10 +286,38 @@ class AudioCaptureService : Service() {
             } finally {
                 runCatching { record.stop() }
                 record.release()
+                // A newer capture has taken over: the speaker and the car's stream are its now.
+                if (thread === Thread.currentThread()) {
+                    unmutePhone()
+                    CarAudio.captureStopped()
+                    // Ended on its own, not by a stop: nothing else would end the service, and it
+                    // would stay in the foreground with the screen still shared and no sound.
+                    if (reading) {
+                        reading = false
+                        stopSelf(startId)
+                    }
+                }
+            }
+        }, "gearslip-audio").apply { isDaemon = true }
+        thread = worker
+        worker.start()
+    }
+
+    /** Stops the capture thread and the projection, for a new consent to take their place. */
+    private fun endCapture() {
+        thread?.let { old ->
+            reading = false
+            runCatching { old.join(500) }
+            thread = null
+            // Still stuck in a read: it will skip its own clean-up, so do it here.
+            if (old.isAlive) {
                 unmutePhone()
                 CarAudio.captureStopped()
             }
-        }, "gearslip-audio").apply { isDaemon = true; start() }
+        }
+        val token = projection
+        projection = null
+        runCatching { token?.stop() }
     }
 
     override fun onDestroy() {
@@ -267,6 +366,11 @@ class AudioCaptureService : Service() {
         private const val LEVEL_LOG_MS = 3_000L
         private const val SILENCE_MS = 5_000L
 
+        // AudioManager's own volume broadcasts: hidden from the SDK, but sent on every Android
+        // version Gearslip runs on.
+        private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+        private const val ACTION_MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION"
+
         private var appContext: Context? = null
 
         /** Set while Gearslip holds the phone's music muted, so a run Android killed can undo it. */
@@ -305,9 +409,14 @@ class AudioCaptureService : Service() {
             )
         }
 
+        /**
+         * stopService, not startService with [ACTION_STOP]: Android refuses to start a service for
+         * an app that has sat in the background, and this runs from there too (the car-gone timer,
+         * a car that left with the phone locked), where the refusal crashed the app.
+         */
         fun stop() {
             val context = appContext ?: return
-            context.startService(Intent(context, AudioCaptureService::class.java).setAction(ACTION_STOP))
+            context.stopService(Intent(context, AudioCaptureService::class.java))
         }
     }
 }

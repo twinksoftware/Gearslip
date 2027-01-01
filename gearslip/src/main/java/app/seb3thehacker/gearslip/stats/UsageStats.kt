@@ -147,6 +147,7 @@ object UsageStats {
     /**
      * A car session ended. [info] is null when the car hung up before it said who it is, for
      * instance after rejecting the certificate; the protocol version and [outcome] still say a lot.
+     * [protocol] is Android Auto's version, like "1.5", or "CarPlay".
      */
     fun recordSession(
         context: Context,
@@ -279,7 +280,7 @@ object UsageStats {
             .put("id", installId(context))
             .put("version", BuildConfig.VERSION_NAME)
             .put("code", BuildConfig.VERSION_CODE)
-            .put("build", if (BuildConfig.DEBUG) "debug" else "release")
+            .put("build", if (BuildConfig.DEV_BUILD) "debug" else "release")
             // Who signed this copy, so a fork's builds can be told from Gearslip's own. Every copy
             // from the same publisher sends the same value, so it says nothing about the phone.
             .put("signer", signer(context))

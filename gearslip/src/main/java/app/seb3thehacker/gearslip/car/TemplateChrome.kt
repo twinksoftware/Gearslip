@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.host.refresh
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import app.seb3thehacker.gearslip.car.theme.*
@@ -233,8 +234,10 @@ private fun NavigationChrome(template: NavigationTemplate, modifier: Modifier) {
     val pan by connection.panMode.collectAsState()
     // Pan mode clears the map for looking around: only the buttons stay.
     val routing = (template.navigationInfo as? RoutingInfo)?.takeUnless { pan }
+    // An app's message in the turn card's place: an arrival, a route that can't be found.
+    val message = (template.navigationInfo as? androidx.car.app.navigation.model.MessageInfo)?.takeUnless { pan }
     val estimate = template.destinationTravelEstimate?.takeUnless { pan }
-    NavigationBars(template, routing, estimate, modifier)
+    NavigationBars(template, routing, estimate, modifier, message)
 }
 
 /**
@@ -248,6 +251,7 @@ private fun NavigationBars(
     routing: RoutingInfo?,
     estimate: TravelEstimate?,
     modifier: Modifier,
+    message: androidx.car.app.navigation.model.MessageInfo? = null,
 ) {
     val connection = LocalCarAppConnection.current
     val pan by connection.panMode.collectAsState()
@@ -257,7 +261,7 @@ private fun NavigationBars(
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val column = cardColumnWidth(maxWidth)
         val cards = @Composable {
-            if (routing != null || estimate != null) {
+            if (routing != null || message != null || estimate != null) {
                 // The turn at the top and the trip in a card of its own at the bottom, with the
                 // map showing between them. The trip is measured first, so the turn card shrinks
                 // (dropping parts, see NavigationCard) rather than run into it on a short screen.
@@ -281,9 +285,16 @@ private fun NavigationBars(
                                 .widthIn(min = column * 2 / 3 - 24.dp, max = column - 24.dp)
                                 .weight(1f, fill = false),
                         )
+                    } else if (message != null) {
+                        MessageCard(
+                            message,
+                            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                .widthIn(min = column * 2 / 3 - 24.dp, max = column - 24.dp)
+                                .weight(1f, fill = false),
+                        )
                     }
                     estimate?.let {
-                        ChromeSurface(Modifier.width(tripWidth).padding(top = if (routing != null) 12.dp else 0.dp), seeThrough = true) {
+                        ChromeSurface(Modifier.width(tripWidth).padding(top = if (routing != null || message != null) 12.dp else 0.dp), seeThrough = true) {
                             TripRow(it, Modifier.fillMaxWidth())
                         }
                     }
@@ -320,7 +331,7 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
     // The card and the next turn's tab under it are one shape: the tab only as wide as its words,
     // so it reads as part of this turn without widening the card or hiding more of the map.
     val outline = androidx.compose.runtime.remember { CardOutline() }
-    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = CARD_SEE_THROUGH)
+    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = cardAlpha())
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     Box(
         modifier
@@ -356,8 +367,57 @@ private fun NavigationCard(info: RoutingInfo, modifier: Modifier) {
 
 private const val NEXT_TURN_ID = 3
 
+/**
+ * An app's message where the turn card goes (MessageInfo): its picture, its title and its text,
+ * in the turn card's colours. Android Auto shows an arrival this way; drawn nowhere, the driver
+ * arrived to a bare map.
+ */
+@Composable
+private fun MessageCard(info: androidx.car.app.navigation.model.MessageInfo, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .graphicsLayer {
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                clip = true
+            }
+            .background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH))
+            .pointerInput(Unit) {},
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides scheme.onPrimaryContainer,
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                info.image?.let {
+                    CarGlyph(it, Modifier.size(56.dp))
+                    Spacer(Modifier.width(14.dp))
+                }
+                Column {
+                    val title = info.title.text()
+                    if (title.isNotEmpty()) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val text = info.text.text()
+                    if (text.isNotEmpty()) {
+                        Text(text, style = ChromeType.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** How much of the map's colour the navigation cards cover: the route shows faintly through them. */
 private const val CARD_SEE_THROUGH = 0.88f
+
+/** [CARD_SEE_THROUGH], or solid when the driver turned see-through cards off. */
+@Composable
+internal fun cardAlpha(): Float = if (CarSettings.seeThrough.collectAsState().value) CARD_SEE_THROUGH else 1f
 
 /** Where the card ends and how wide the tab under it is, written by [FitColumn] as it lays out. */
 private class CardOutline {
@@ -399,7 +459,7 @@ private data class TabbedCardShape(val body: Int, val tab: Int, val radius: Floa
 private fun ManeuverHeader(info: RoutingInfo, step: Step, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.background(scheme.primaryContainer.copy(alpha = CARD_SEE_THROUGH)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.background(scheme.primaryContainer.copy(alpha = cardAlpha())).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -852,6 +912,7 @@ private fun PlaceListNavigationChrome(template: PlaceListNavigationTemplate, mod
             template.isLoading,
             template.itemList,
             Modifier,
+            template.onContentRefreshDelegate,
         )
     }
 }
@@ -865,6 +926,7 @@ private fun PlaceListMapChrome(template: PlaceListMapTemplate, modifier: Modifie
             template.isLoading,
             template.itemList,
             Modifier,
+            template.onContentRefreshDelegate,
         )
     }
 }
@@ -902,10 +964,11 @@ private fun ListPane(
     loading: Boolean,
     itemList: androidx.car.app.model.ItemList?,
     modifier: Modifier,
+    refresh: androidx.car.app.model.OnContentRefreshDelegate? = null,
 ) {
     ChromeSurface(modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)) {
         Column {
-            HeaderBar(title, startAction)
+            HeaderBar(title, startAction, onRefresh = refresh?.let { { it.refresh() } })
             if (loading) Text(stringResource(R.string.media_loading), Modifier.padding(14.dp), style = ChromeType.title)
             else ItemListColumn(itemList)
         }

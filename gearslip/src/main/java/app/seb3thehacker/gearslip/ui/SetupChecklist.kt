@@ -1,6 +1,10 @@
 package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
+import android.app.Activity
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -35,7 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,11 +57,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,24 +73,41 @@ import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.CertProvider
 import app.seb3thehacker.gearslip.R
+import app.seb3thehacker.gearslip.SessionStatus
+import app.seb3thehacker.gearslip.applecar.AppleCarLink
+import app.seb3thehacker.gearslip.applecar.AppleCarPermissions
+import app.seb3thehacker.gearslip.car.CarBluetooth
 import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.car.CarSettings
+import app.seb3thehacker.gearslip.car.CarSystem
 import app.seb3thehacker.gearslip.car.Prefetch
 import app.seb3thehacker.gearslip.host.AndroidAuto
 import app.seb3thehacker.gearslip.speech.SpeechModels
 import app.seb3thehacker.gearslip.stats.UsageStats
 import app.seb3thehacker.gearslip.update.UpdateChecker
+import app.seb3thehacker.gearslip.wireless.WirelessAuto
+import app.seb3thehacker.gearslip.wireless.WirelessLink
 
-/** The Calls step: who's calling, the contacts, answering and dialling, and the car's Bluetooth for pairing. */
+/** The Calls step: who's calling, the contacts, answering and dialling. */
 private val CALLS = arrayOf(
     Manifest.permission.READ_PHONE_STATE,
     Manifest.permission.READ_CALL_LOG,
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.ANSWER_PHONE_CALLS,
     Manifest.permission.CALL_PHONE,
-    Manifest.permission.BLUETOOTH_CONNECT,
 )
-private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+/**
+ * The Nearby devices step: the car's Bluetooth, for pairing and for connecting wirelessly. Its own
+ * step, so declining calls doesn't also block wireless; Android shows one dialog for both.
+ */
+private val NEARBY = buildList {
+    add(Manifest.permission.BLUETOOTH_CONNECT)
+    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+}.toTypedArray()
+// Asked together: Android 12 and later then offer Precise or Approximate in one dialog. The
+// car map needs precise, so only that ticks the step.
+private val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 private val MIC = arrayOf(Manifest.permission.RECORD_AUDIO)
 
 private fun allowed(context: Context, vararg permissions: String) =
@@ -96,7 +118,7 @@ private fun activeAndroidAuto(context: Context): String? =
     AndroidAuto.installedPackage(context)?.takeIf { AndroidAuto.isActive(context, it) }
 
 /** The steps a first drive needs, in the order the footer counts them. */
-private enum class Needed { CERT, ANDROID_AUTO, CALLS, LOCATION }
+private enum class Needed { CERT, REACH, ANDROID_AUTO, ADDRESS, PAIR, CALLS, LOCATION }
 
 /** Setup's pages, in order. */
 private enum class Page(val title: Int) {
@@ -114,7 +136,7 @@ private var lastPage = Page.CERT
 
 /**
  * First-run setup over four pages: the certificate, permissions, audio, and app settings.
- * Next always works, so no page blocks the way, and the footer counts the steps a first drive still
+ * No page blocks the way, though Next asks first when Android Auto has no certificate, and the footer counts the steps a first drive still
  * needs. Each step checks itself again whenever the app comes back to the front, so a permission
  * granted in Android's own settings ticks off here too.
  */
@@ -131,15 +153,32 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    // Permissions Android has stopped asking for: refused, with no reason left to show. Their Allow
+    // button opens the app's settings instead, the only place left to turn them on.
+    var blocked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val permissionAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) {
             Prefetch.warm(context, force = true)
             CarCalls.start(context)
         }
+        val activity = context as? Activity
+        blocked = blocked + result.filter { (permission, granted) ->
+            !granted && activity?.shouldShowRequestPermissionRationale(permission) == false
+        }.keys
         tick++
     }
-    val ask = { permissions: Array<String> -> permissionAsk.launch(permissions) }
+    val ask = { permissions: Array<String> ->
+        if (permissions.any { it in blocked && !allowed(context, it) }) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        } else {
+            permissionAsk.launch(permissions)
+        }
+        Unit
+    }
 
+    var needCert by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(lastPage) }
     fun go(to: Page) {
         page = to
@@ -147,15 +186,29 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     }
 
     val usbAudio by CarSettings.pipeAudio.collectAsState()
+    val system by CarSettings.carSystem.collectAsState()
+    val carPlay = system == CarSystem.CARPLAY
     // Re-read on each tick; the reads are cheap system lookups.
     val hasCert = remember(tick) { CertProvider.hasAnyCert(context) }
     val androidAuto = remember(tick) { activeAndroidAuto(context) }
     val calls = remember(tick) { allowed(context, *CALLS) }
     val location = remember(tick) { allowed(context, *LOCATION) }
+    val reach = remember(tick) { AppleCarPermissions.allowed(context) }
+    val address by CarBluetooth.addressKnown.collectAsState()
+    val known by AppleCarLink.knownCar.collectAsState()
+    // A car since unpaired has to pair again.
+    val carPlayCar = remember(tick, known) {
+        known?.takeIf { allowed(context, Manifest.permission.BLUETOOTH_CONNECT) }
+            ?.let { car -> WirelessLink.pairedDevices(context).firstOrNull { it.address.equals(car, ignoreCase = true) } }
+    }
     // The microphone is only for voice and music through Gearslip, so it isn't counted here.
     val needed = buildList {
-        if (!hasCert) add(Needed.CERT)
+        // CarPlay needs no certificate: the phone checks the car, not the other way round.
+        if (!hasCert && !carPlay) add(Needed.CERT)
+        if (carPlay && !reach) add(Needed.REACH)
         if (androidAuto != null) add(Needed.ANDROID_AUTO)
+        if (carPlay && !address) add(Needed.ADDRESS)
+        if (carPlay && carPlayCar == null) add(Needed.PAIR)
         if (!calls) add(Needed.CALLS)
         if (!location) add(Needed.LOCATION)
     }
@@ -190,7 +243,7 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(page.title), color = MaterialTheme.colorScheme.onBackground,
+                stringResource(if (page == Page.CERT) R.string.setup_page_car else page.title), color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
@@ -204,7 +257,9 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
-                    Page.CERT -> CertPage(c, hasCert, androidAuto == null, next, onOpenCertSetup, openAndroidAuto)
+                    Page.CERT -> CertPage(c, hasCert, carPlay, androidAuto == null, next, onOpenCertSetup, openAndroidAuto) {
+                        CarPlaySteps(c, tick, reach, address, carPlayCar, next, androidAuto == null, openAndroidAuto, ask)
+                    }
                     Page.PERMISSIONS -> PermissionsPage(c, tick, calls, location, next, onRequestCallScreening, ask)
                     Page.AUDIO -> AudioPage(c, tick, usbAudio)
                     Page.SETTINGS -> SettingsPage(c, tick) { tick++ }
@@ -218,23 +273,31 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
             if (scroll.canScrollForward) ScrollShadow(Modifier.align(Alignment.BottomCenter), fromTop = false)
         }
 
-        // The footer, always in view: Next, and Back or Skip. Skip passes over this one page; on the
-        // last page there is nothing left to skip to, so Done ends setup.
+        if (needCert) {
+            NeedCertDialog({ needCert = false }, R.string.certsetup_skip) {
+                needCert = false
+                following?.let(::go)
+            }
+        }
+
+        // The footer, always in view: Next, and Back. Next also gets past a page, asking first when
+        // Android Auto has no certificate; on the last page, Done ends setup.
         PagerFooter(
             if (following != null) stringResource(R.string.guide_next) else stringResource(R.string.guide_done),
-            onNext = { if (following != null) go(following) else finish() },
+            onNext = {
+                if (page == Page.CERT && !hasCert && !carPlay) needCert = true
+                else if (following != null) go(following) else finish()
+            },
             onBack = previous?.let { { go(it) } },
-            onSkip = following?.let { { go(it) } },
         )
     }
 }
 
 /**
- * The footer of a paged screen, always in view: the main button, and Back and Skip under it.
- * Setup and the release intro share it, so both move the same way.
+ * The footer of a paged screen, always in view: the main button, and Back under it.
  */
 @Composable
-internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?, onSkip: (() -> Unit)?) {
+internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -242,14 +305,9 @@ internal fun PagerFooter(nextLabel: String, onNext: () -> Unit, onBack: (() -> U
         Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(nextLabel, style = MaterialTheme.typography.titleMedium)
         }
-        if (onBack != null || onSkip != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.guide_back))
-                }
-                if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.setup_skip))
-                }
+        if (onBack != null) {
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.guide_back))
             }
         }
     }
@@ -290,26 +348,130 @@ internal fun PageBar(c: IntroColors, current: Int, count: Int) {
 /** The certificate, and Android Auto out of the way: what a car needs to talk to Gearslip at all. */
 @Composable
 private fun CertPage(
-    c: IntroColors, hasCert: Boolean, androidAutoOff: Boolean, next: Needed?,
-    onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit,
+    c: IntroColors, hasCert: Boolean, carPlay: Boolean, androidAutoOff: Boolean, next: Needed?,
+    onOpenCertSetup: () -> Unit, openAndroidAuto: () -> Unit, carPlaySteps: @Composable () -> Unit,
 ) {
-    GroupLabel(c, stringResource(R.string.setup_for_drive), first = true)
+    // Which the car speaks comes first: CarPlay needs no certificate, so it takes that step away.
+    GroupLabel(c, stringResource(R.string.setup_car_system), first = true)
+    AudioCard(
+        stringResource(R.string.setup_system_aa), null,
+        stringResource(R.string.setup_system_aa_body),
+        selected = !carPlay,
+    ) { CarSettings.setCarSystem(CarSystem.ANDROID_AUTO) }
+    AudioCard(
+        stringResource(R.string.apple_connect), null,
+        stringResource(R.string.setup_system_carplay_body),
+        selected = carPlay, alpha = true,
+    ) { CarSettings.setCarSystem(CarSystem.CARPLAY) }
+    if (carPlay && !hasCert) {
+        androidx.compose.material3.TextButton(onClick = onOpenCertSetup) {
+            Text(stringResource(R.string.setup_system_carplay_cert))
+        }
+    }
+    if (carPlay) {
+        GroupLabel(c, stringResource(R.string.apple_setup_group))
+        carPlaySteps()
+    } else {
+        GroupLabel(c, stringResource(R.string.setup_for_drive), first = false)
+        Step(
+            c, done = hasCert, current = next == Needed.CERT,
+            title = stringResource(R.string.setup_cert_title),
+            doneLine = stringResource(R.string.setup_cert_done),
+            body = stringResource(R.string.setup_cert_needed) + " " + stringResource(R.string.setup_cert_body),
+            action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
+            doneAction = stringResource(R.string.setup_cert_change) to onOpenCertSetup,
+        )
+        AndroidAutoStep(c, androidAutoOff, next, openAndroidAuto)
+    }
+}
+
+@Composable
+private fun AndroidAutoStep(c: IntroColors, off: Boolean, next: Needed?, open: () -> Unit) {
     Step(
-        c, done = hasCert, current = next == Needed.CERT,
-        title = stringResource(R.string.setup_cert_title),
-        doneLine = stringResource(R.string.setup_cert_done),
-        body = stringResource(R.string.setup_cert_body),
-        action = stringResource(R.string.setup_cert_action) to onOpenCertSetup,
-    )
-    Step(
-        c, done = androidAutoOff, current = next == Needed.ANDROID_AUTO,
+        c, done = off, current = next == Needed.ANDROID_AUTO,
         title = stringResource(R.string.guide_android_auto_title).removeSuffix("."),
         doneLine = stringResource(R.string.setup_aa_done),
         body = stringResource(R.string.guide_android_auto_body),
-        action = stringResource(R.string.guide_open_android_auto) to openAndroidAuto,
+        action = stringResource(R.string.guide_open_android_auto) to open,
     )
-    Spacer(Modifier.height(12.dp))
-    Notice(c)
+}
+
+/**
+ * What a CarPlay car needs, in order. Pairing comes last and waits for the rest: the car calls
+ * the phone the moment they pair, and that first call should find everything ready.
+ */
+@Composable
+private fun CarPlaySteps(
+    c: IntroColors, tick: Int, reach: Boolean, address: Boolean, car: BluetoothDevice?, next: Needed?,
+    androidAutoOff: Boolean, openAndroidAuto: () -> Unit, ask: (Array<String>) -> Unit,
+) {
+    val context = LocalContext.current
+    val help = rememberAddressHelp()
+    var picking by remember { mutableStateOf(false) }
+    Step(
+        c, done = reach, current = next == Needed.REACH,
+        title = stringResource(R.string.apple_setup_reach), doneLine = stringResource(R.string.setup_allowed),
+        body = stringResource(R.string.apple_setup_reach_body),
+        action = stringResource(R.string.guide_allow) to { ask(AppleCarPermissions.ask) },
+    )
+    AndroidAutoStep(c, androidAutoOff, next, openAndroidAuto)
+    Step(
+        c, done = address, current = next == Needed.ADDRESS,
+        title = stringResource(R.string.apple_address_title), doneLine = stringResource(R.string.apple_address_saved),
+        body = stringResource(R.string.apple_address_copy),
+    ) {
+        if (!address) {
+            AddressFromShizuku()
+            FilledTonalButton(onClick = help.openAboutPhone, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.bt_address_open)) }
+            TextButton(onClick = help.type) { Text(stringResource(R.string.bt_address_type)) }
+        }
+    }
+    val ready = reach && androidAutoOff && address
+    val locked = !ready && car == null
+    Step(
+        c, done = car != null, current = next == Needed.PAIR,
+        title = stringResource(R.string.apple_setup_pair),
+        doneLine = car?.let { stringResource(R.string.apple_setup_pair_done, WirelessLink.name(it)) },
+        body = stringResource(if (locked) R.string.apple_setup_pair_locked else R.string.apple_setup_pair_body),
+    ) {
+        if (!locked && car == null) {
+            FilledTonalButton(
+                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) { Text(stringResource(R.string.apple_setup_pair_open)) }
+            TextButton(onClick = { picking = true }) { Text(stringResource(R.string.apple_setup_pair_already)) }
+            PairingLine(tick)
+        }
+    }
+    if (car != null) {
+        Step(
+            c, done = remember(tick, car) { WirelessAuto.allowed(context, car.address) }, current = next != Needed.REACH && next != Needed.ADDRESS,
+            title = stringResource(R.string.apple_setup_auto), doneLine = stringResource(R.string.setup_allowed),
+            body = stringResource(R.string.apple_setup_auto_body),
+            action = stringResource(R.string.guide_allow) to { WirelessAuto.askAgain(context, car) },
+        )
+    }
+    if (picking) CarPickDialog { picking = false }
+}
+
+/** How far the car has got, under the pairing buttons. */
+@Composable
+private fun PairingLine(tick: Int) {
+    val context = LocalContext.current
+    val status by SessionStatus.state.collectAsState()
+    val bluetooth = remember(tick) { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
+    val ours = status.route == SessionStatus.Route.CARPLAY_WIFI
+    val (line, color) = when {
+        !bluetooth -> R.string.apple_setup_bt_off to MaterialTheme.colorScheme.error
+        ours && status.stuckOn == SessionStatus.Link.CARPLAY_SILENT -> R.string.status_stuck_carplay to MaterialTheme.colorScheme.error
+        ours && status.phase == SessionStatus.Phase.CONNECTING -> R.string.apple_setup_connecting to MaterialTheme.colorScheme.primary
+        ours && status.phase == SessionStatus.Phase.FAILED -> R.string.apple_setup_failed to MaterialTheme.colorScheme.error
+        else -> R.string.apple_setup_waiting to MaterialTheme.colorScheme.outline
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(stringResource(line), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** What the drive needs from the phone, then the extras, which all work later too. */
@@ -320,6 +482,7 @@ private fun PermissionsPage(
 ) {
     val context = LocalContext.current
     val mic = remember(tick) { allowed(context, *MIC) }
+    val nearby = remember(tick) { allowed(context, *NEARBY) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
     val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
@@ -334,10 +497,19 @@ private fun PermissionsPage(
         title = stringResource(R.string.guide_calls_title).removeSuffix("."), doneLine = allowedLine,
         body = stringResource(R.string.guide_calls_body), action = allow to { ask(CALLS) },
     )
+    // Approximate only: say what's missing, or the step looks stuck after the driver said yes.
+    val coarse = remember(tick) { allowed(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
+    val approximate = !location && coarse
     Step(
         c, done = location, current = next == Needed.LOCATION,
         title = stringResource(R.string.guide_location_title).removeSuffix("."), doneLine = allowedLine,
-        body = stringResource(R.string.guide_location_body), action = allow to { ask(LOCATION) },
+        body = stringResource(if (approximate) R.string.setup_location_precise else R.string.guide_location_body),
+        action = stringResource(if (approximate) R.string.setup_location_precise_action else R.string.guide_allow) to { ask(LOCATION) },
+    )
+    Step(
+        c, done = nearby, current = false,
+        title = stringResource(R.string.perm_nearby), doneLine = allowedLine,
+        body = stringResource(R.string.setup_nearby_body), action = allow to { ask(NEARBY) },
     )
     Step(
         c, done = mic, current = false,
@@ -392,7 +564,7 @@ private fun AudioPage(c: IntroColors, tick: Int, usbAudio: Boolean) {
         title = stringResource(R.string.guide_audio_title).removeSuffix("."),
         doneLine = null,
         body = stringResource(R.string.guide_audio_body),
-        wide = { AudioChoice() },
+        wide = { AudioChoice(showGrants = false) },
     )
     // Through Gearslip without Shizuku: two grants over adb. With Shizuku, its button under the
     // choice above does both, so they'd only repeat it.
@@ -423,13 +595,20 @@ private fun SettingsPage(c: IntroColors, tick: Int, onChange: () -> Unit) {
     Step(
         c, usage, false, stringResource(R.string.guide_usage_title).removeSuffix("."), stringResource(R.string.setup_answered),
         usageStatsIntro(context),
+        // Turning the switch on is a yes; this is the no, so declining ticks the step too.
+        action = stringResource(R.string.setup_usage_no) to {
+            UsageStats.set(context, false)
+            onChange()
+        },
         wide = { UsageStatsChoices(color = MaterialTheme.colorScheme.surfaceContainerHighest) },
     )
-    Step(
-        c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
-        stringResource(R.string.setup_updates_body),
-        wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
-    )
+    if (!BuildConfig.FDROID) {
+        Step(
+            c, updates, false, stringResource(R.string.settings_updates), doneLine = null,
+            stringResource(R.string.setup_updates_body),
+            wide = { UpdateModeChoices(offSub = R.string.setup_update_off_sub, cards = true, onChange = onChange) },
+        )
+    }
 }
 
 /** A group's heading, in the same style as the "Car" heading on the home screen. */
@@ -442,28 +621,11 @@ private fun GroupLabel(c: IntroColors, text: String, first: Boolean = false) {
     )
 }
 
-/** The small print, in one quiet card: Gearslip is unofficial, and comes with no warranty. */
-@Composable
-private fun Notice(c: IntroColors) {
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.extraLarge)
-            .padding(18.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(Icons.Outlined.Info, contentDescription = null, tint = c.onVariant, modifier = Modifier.size(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.guide_safety_body), color = c.onVariant, style = MaterialTheme.typography.bodyMedium)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(stringResource(R.string.setup_disclaimer), color = c.onVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
 /**
  * One step: a round tick, its title, and either a short "done" line or what it's for with its
- * button. The step to do now is outlined. A done step can still be opened to change it. [wide]
- * goes under the rest at the card's full width, for choices that would sit lopsided indented.
+ * button. The step to do now is outlined. A done step can still be opened, to read what it's for
+ * and, with a [doneAction], to change it. [wide] goes under the rest at the card's full width, for
+ * choices that would sit lopsided indented.
  */
 @Composable
 private fun Step(
@@ -474,19 +636,25 @@ private fun Step(
     doneLine: String?,
     body: CharSequence,
     action: Pair<String, () -> Unit>? = null,
+    doneAction: Pair<String, () -> Unit>? = null,
     wide: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     var opened by rememberSaveable(title) { mutableStateOf(false) }
     val expanded = !done || opened || doneLine == null
     val shape = MaterialTheme.shapes.extraLarge
+    // The tick says it to the eye; TalkBack hears it as the card's state, and what a tap on a done
+    // card does.
+    val state = stringResource(if (done) R.string.setup_state_done else R.string.setup_state_to_do)
+    val tapLabel = stringResource(if (opened) R.string.setup_hide_details else R.string.setup_show_details)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(if (current) Modifier.border(BorderStroke(2.dp, c.primary), shape) else Modifier)
-            .clickable(enabled = done && doneLine != null) { opened = !opened }
+            .semantics(mergeDescendants = true) { stateDescription = state }
+            .then(if (done && doneLine != null) Modifier.clickable(onClickLabel = tapLabel) { opened = !opened } else Modifier)
             .animateContentSize()
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -513,9 +681,11 @@ private fun Step(
                     color = c.onVariant, style = MaterialTheme.typography.bodyMedium,
                 )
                 content?.invoke()
-                if (action != null && !done) {
-                    FilledTonalButton(onClick = action.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
-                        Text(action.first)
+                // Once done, the step's own button would ask again for what's already there.
+                val button = if (done) doneAction else action
+                if (button != null) {
+                    FilledTonalButton(onClick = button.second, modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp)) {
+                        Text(button.first)
                     }
                 }
             }

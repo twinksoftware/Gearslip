@@ -27,8 +27,12 @@ object WirelessAuto {
     /** Action on the activity's intent when the car came up on its own. */
     const val ACTION_CAR_NEARBY = "app.seb3thehacker.gearslip.CAR_NEARBY"
     const val EXTRA_ADDRESS = "address"
+    private const val EXTRA_TOKEN = "token"
+    private const val KEY_TOKEN = "intent_token"
 
     private const val PREFS = "gearslip_wireless_auto"
+    /** Before the car's address. Older builds saved the bare address for a yes and a no alike. */
+    private const val NO = "no:"
 
     private val log = GearslipLog.tagged("AAW")
 
@@ -36,12 +40,13 @@ object WirelessAuto {
     @Volatile var showApproval: ((IntentSender, String) -> Unit)? = null
 
     /**
-     * Called whenever the driver connects to [device] by hand. Asks Android once per car; a car
-     * already approved only has its presence watched again, in case Android forgot. A car only
-     * counts as asked once the driver has answered the dialog: if it never showed, the next
-     * connection by hand asks again.
+     * Called whenever Gearslip wants [device] to connect by itself from now on. Asks Android
+     * unless the driver has said no to this car; a car already approved only has its presence
+     * watched again, in case Android forgot. Only a no is remembered: forgetting the car in the
+     * Bluetooth settings takes the approval with it, and the car is then asked about again.
      */
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun connectedByHand(context: Context, device: BluetoothDevice) {
         val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return
         val address = device.address
@@ -49,10 +54,14 @@ object WirelessAuto {
             watch(context, address)
             return
         }
-        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(address, false)) {
+        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(NO + address, false)) {
             log.i("auto-connect: already asked about this car and it was declined; connect by hand")
             return
         }
+
+        // The dialog for this car is still open.
+        if (asking == address) return
+        asking = address
 
         val request = AssociationRequest.Builder()
             .addDeviceFilter(BluetoothDeviceFilter.Builder().setAddress(address).build())
@@ -63,44 +72,59 @@ object WirelessAuto {
         manager.associate(request, object : CompanionDeviceManager.Callback() {
             @Deprecated("Deprecated in Java")
             override fun onDeviceFound(chooser: IntentSender) {
-                showApproval?.invoke(chooser, address) ?: log.w("auto-connect: no screen to ask on")
+                showApproval?.invoke(chooser, address) ?: run {
+                    asking = null
+                    log.w("auto-connect: no screen to ask on")
+                }
             }
 
             override fun onFailure(error: CharSequence?) {
+                asking = null
                 log.w("auto-connect: Android wouldn't ask ($error)")
             }
         }, Handler(Looper.getMainLooper()))
+    }
+
+    /** The car Android's dialog is asking about now, so it doesn't open twice. */
+    @Volatile private var asking: String? = null
+
+    /** Whether Android lets Gearslip watch for this car, and open by itself when it comes. */
+    fun allowed(context: Context, address: String): Boolean {
+        val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return false
+        return isCompanion(manager, address)
     }
 
     /** True when the driver said no to this car connecting by itself, and it still can't. */
     fun declinedEarlier(context: Context, device: BluetoothDevice): Boolean {
         val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return false
         return !isCompanion(manager, device.address) &&
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(device.address, false)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(NO + device.address, false)
     }
 
     /** Forgets the earlier no and shows Android's dialog for [device] again. */
     fun askAgain(context: Context, device: BluetoothDevice) {
         log.i("auto-connect: asking again about ${WirelessLink.name(device)}")
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(device.address).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(NO + device.address).apply()
+        asking = null
         connectedByHand(context, device)
     }
 
     /** The driver allowed it in Android's dialog. */
     fun approved(context: Context, address: String) {
         log.i("auto-connect: allowed")
-        answered(context, address)
+        answered(context, address, no = false)
         watch(context, address)
     }
 
     /** The driver said no in Android's dialog: this car isn't asked about again. */
     fun declined(context: Context, address: String) {
         log.w("auto-connect: declined in Android's dialog")
-        answered(context, address)
+        answered(context, address, no = true)
     }
 
-    private fun answered(context: Context, address: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(address, true).apply()
+    private fun answered(context: Context, address: String, no: Boolean) {
+        asking = null
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(NO + address, no).apply()
     }
 
     @SuppressLint("MissingPermission")
@@ -121,6 +145,8 @@ object WirelessAuto {
     private const val LIVE_FOR_MS = 10 * 60_000L
 
     @Volatile private var appContext: Context? = null
+    /** The car of the drive this process started last, to note again: see [driveStillRunning]. */
+    @Volatile private var liveCar: String? = null
 
     /**
      * A wireless drive with [address] is starting. Noted until it ends, so a process that dies
@@ -128,15 +154,20 @@ object WirelessAuto {
      */
     fun driveStarted(context: Context, address: String) {
         appContext = context.applicationContext
+        liveCar = address
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_LIVE_CAR, address).putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
     }
 
-    /** Keeps a running drive noted as fresh: see [restartedMidDrive]. */
+    /**
+     * Keeps a running drive noted as fresh: see [restartedMidDrive]. Noted again if it was erased:
+     * a new session ends the one before it, which reports the drive over just as this one starts.
+     */
     fun driveStillRunning() {
         val context = appContext ?: return
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY_LIVE_CAR)) prefs.edit().putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
+        val address = liveCar ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LIVE_CAR, address).putLong(KEY_LIVE_SINCE, System.currentTimeMillis()).apply()
     }
 
     /** The drive ended while Gearslip was there to see it: nothing to come back to. */
@@ -164,12 +195,30 @@ object WirelessAuto {
         carAppeared(context, address)
     }
 
+    /**
+     * Known only to Gearslip. Its activity is exported, so any app can send it an intent that names
+     * a car to connect to; only one that carries this is Gearslip's own. Saved, because a
+     * notification can be tapped after the process that posted it has ended.
+     */
+    @Synchronized
+    private fun token(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_TOKEN, null)
+            ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString(KEY_TOKEN, it).commit() }
+    }
+
+    /** Marks an intent to the activity as Gearslip's own. */
+    fun sign(context: Context, intent: Intent): Intent = intent.putExtra(EXTRA_TOKEN, token(context))
+
+    /** Whether [intent] went through [sign], and isn't one another app made up. */
+    fun isOurs(context: Context, intent: Intent): Boolean = intent.getStringExtra(EXTRA_TOKEN) == token(context)
+
     /** From [CarPresenceService]: the car is here, so bring Gearslip up to connect to it. */
     fun carAppeared(context: Context, address: String) {
         log.i("auto-connect: a car Gearslip knows connected over Bluetooth")
         runCatching {
             context.startActivity(
-                Intent(context, GearslipActivity::class.java)
+                sign(context, Intent(context, GearslipActivity::class.java))
                     .setAction(ACTION_CAR_NEARBY)
                     .putExtra(EXTRA_ADDRESS, address)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip.car
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Geocoder
@@ -87,6 +88,8 @@ object SavedPlaces {
         address ?: "%.6f,%.6f".format(Locale.US, location.latitude, location.longitude)
     }
 
+    // [hasLocationPermission] is checked first.
+    @SuppressLint("MissingPermission")
     private suspend fun locate(context: Context): Location? {
         if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(LocationManager::class.java) ?: return null

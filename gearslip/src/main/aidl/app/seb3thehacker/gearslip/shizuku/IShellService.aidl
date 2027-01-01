@@ -45,4 +45,7 @@ interface IShellService {
 
     // Why the last startGuidance returned null, or null when it didn't.
     String guidanceError() = 13;
+
+    // The phone's own Bluetooth address, which Android keeps from apps. Never log it.
+    String bluetoothAddress() = 14;
 }

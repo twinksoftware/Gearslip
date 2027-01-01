@@ -8,6 +8,7 @@ import android.media.session.PlaybackState
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.host.CarAppCatalog
 import app.seb3thehacker.gearslip.host.CarAppConnection
+import app.seb3thehacker.gearslip.host.CarStart
 import app.seb3thehacker.gearslip.host.KnownApps
 import app.seb3thehacker.gearslip.host.TemplateApp
 import app.seb3thehacker.gearslip.media.CarMedia
@@ -58,6 +59,16 @@ object CarServices {
      */
     val browse: CarAppConnection by lazy { CarAppConnection(requireNotNull(context)) }
 
+    /** The car screen in front, or null with none up. Set by [CarUi], read from any thread. */
+    @Volatile var screen: CarScreen? = null
+
+    /** Whether the driver is looking at the app on [connection]: the map on Home, or the app opened from Apps. */
+    fun isShowing(connection: CarAppConnection): Boolean = when (screen) {
+        CarScreen.Home -> connection === nav
+        CarScreen.Browse -> connection === browse
+        else -> false
+    }
+
     private val _mediaApp = MutableStateFlow<MediaApp?>(null)
     val mediaApp: StateFlow<MediaApp?> = _mediaApp.asStateFlow()
 
@@ -82,6 +93,9 @@ object CarServices {
     fun init(appContext: Context) {
         context = appContext.applicationContext
         app.seb3thehacker.gearslip.notify.CarMotion.start(appContext)
+        DrivingState.start(appContext)
+        DrivingLock.init(appContext)
+        CarCards.askForCards(appContext)
         app.seb3thehacker.gearslip.call.CarCalls.start(appContext)
         CarAssistant.init(appContext)
         // Lets music start through Shizuku with no phone screen up to ask for consent.
@@ -99,6 +113,39 @@ object CarServices {
         if (!CarSettings.speechServer.value.on && !CarSettings.systemSpeech.value) {
             app.seb3thehacker.gearslip.speech.SpeechEngine.warm(appContext, final = false)
         }
+    }
+
+    // --- what a hosted app asked for -------------------------------------------------------
+
+    class AppRequest(val start: CarStart, val from: ComponentName)
+
+    private val _appRequest = MutableStateFlow<AppRequest?>(null)
+
+    /** A hosted app's `startCarApp`, waiting for the car UI to act on it. */
+    val appRequest: StateFlow<AppRequest?> = _appRequest.asStateFlow()
+
+    fun appAsked(start: CarStart, from: ComponentName) {
+        _appRequest.value = AppRequest(start, from)
+    }
+
+    fun appRequestDone(request: AppRequest) {
+        _appRequest.compareAndSet(request, null)
+    }
+
+    /**
+     * Sends a hosted app's `geo:` link to a map: the asking app if it is one, else the one running,
+     * else the one used last. False when the phone has no map app.
+     */
+    suspend fun navigateFor(request: AppRequest, uri: String, frame: CarEnvironment.Frame): Boolean {
+        val ctx = context ?: return false
+        val maps = withContext(Dispatchers.IO) { CarAppCatalog.installed(ctx) }
+            .filter { it.isNavigation && !KnownApps.isBroken(ctx, it.component.packageName) }
+        val last = CarSettings.lastNav.value?.let(ComponentName::unflattenFromString)
+        val map = listOf(request.from, nav.connectedComponent, last)
+            .firstNotNullOfOrNull { wanted -> maps.firstOrNull { it.component == wanted } }
+            ?: maps.firstOrNull() ?: return false
+        connectNav(map, frame, uri)
+        return true
     }
 
     // --- map -----------------------------------------------------------------------------
@@ -355,7 +402,10 @@ object CarServices {
 
     /** The car went away: nothing should keep running for a screen that no longer exists. */
     fun shutdown() {
+        // First, or its next tick would start the GPS again.
+        DrivingState.stop()
         context?.let { app.seb3thehacker.gearslip.notify.CarMotion.stop(it) }
+        DrivingLock.clear()
         app.seb3thehacker.gearslip.call.CarCalls.stop()
         runCatching { nav.disconnect() }
         runCatching { media.disconnect() }

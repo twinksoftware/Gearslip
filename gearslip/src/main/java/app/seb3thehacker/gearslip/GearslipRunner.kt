@@ -1,6 +1,7 @@
 package app.seb3thehacker.gearslip
 
 import android.os.Build
+import android.os.SystemClock
 import app.seb3thehacker.gearslip.audio.AudioLink
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.audio.CarMic
@@ -28,6 +29,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Drives the phone side of the control-channel handshake far enough to answer one question:
@@ -80,8 +82,8 @@ class GearslipRunner(
 
     @Volatile private var state = State.WAIT_VERSION
 
-    /** Connected, but the car hasn't sent its first message yet. */
-    val waitingForVersion: Boolean get() = running && state == State.WAIT_VERSION
+    /** Carries no drive: connected but the car hasn't sent its first message yet, or already over. */
+    val idle: Boolean get() = !running || state == State.WAIT_VERSION
     @Volatile private var lastProgress = System.currentTimeMillis()
     @Volatile private var running = true
 
@@ -94,6 +96,10 @@ class GearslipRunner(
     @Volatile private var screenShown = false
     /** The car's screen has been asked for once, so asking again is in order. */
     @Volatile private var focusAsked = false
+    /** When the car's screen was last asked for, by [SystemClock.elapsedRealtime]. */
+    @Volatile private var focusAskedAt = 0L
+    /** A repeat request is waiting its turn (see [askForScreenAgain]). */
+    private val askingAgain = AtomicBoolean(false)
     private var videoSource: VideoSource? = null
 
     /** Between the car UI and the encoder when the car squashes the frame (see [screenShape]). */
@@ -101,6 +107,13 @@ class GearslipRunner(
 
     /** What the car UI draws at when [stretcher] is on; touches are scaled into it. */
     @Volatile private var drawSize: Pair<Int, Int>? = null
+
+    /**
+     * The strips of the frame the car keeps for itself, from its UpdateUiConfigRequest. A LuTuo
+     * box offered 1280x720 with no margins, showed only the top 480 rows on a 1280x480 screen,
+     * and said so only here, as a 240-row bottom inset (issue #199).
+     */
+    @Volatile private var carUiInsets: Insets? = null
     @Volatile private var inFlight = 0
     /** Guards [inFlight]: the encoder thread waits on it for the head unit's acks. */
     private val ackLock = Object()
@@ -160,11 +173,18 @@ class GearslipRunner(
     @Volatile private var resyncAttempts = 0
     @Volatile private var lastKeyframeSentAt = 0L
 
+    /**
+     * Called on the session's thread when the session ends without [stop]: the car hung up or
+     * said goodbye, or the link failed. Whoever started the session tears it down from there.
+     */
+    @Volatile var onEnded: (() -> Unit)? = null
+
     fun run() {
         // This thread reads the car's acks; audio waits on them, so it can't be left at the back.
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
         SessionReport.begin(wireless)
         log.i("--- session starting ---")
+        app.seb3thehacker.gearslip.car.BluetoothAudioCheck.onSessionStarting()
         SessionStatus.connecting("Connected to the head unit")
         log.i("device=${Build.MANUFACTURER} ${Build.MODEL}  android=${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
 
@@ -213,9 +233,9 @@ class GearslipRunner(
             // other kind of request with this car next time (see [ServiceDiscoveryQuirks]).
             if (!stopped && state == State.WAIT_SDR) switchDiscovery("hung up")
             running = false
-            // The car is gone, but nothing calls stop() when a wireless session drops: it waits
-            // for the next one. Close the music channel now, so the audio capture behind it,
-            // and the screen sharing Android shows for it, stop too (issue #43).
+            // The car is gone, and [onEnded] has the rest torn down from the main thread. Close
+            // the music channel now, so the audio capture behind it, and the screen sharing
+            // Android shows for it, stop too (issue #43).
             // Pause the music first, as stop() does: a SOOEMAKA switched off with the car, and
             // the song played on, out of the phone's speaker once Gearslip gave it back.
             if (!stopped && state == State.DONE) CarServices.pausePhoneMedia()
@@ -224,6 +244,7 @@ class GearslipRunner(
             if (drainWriterOnExit) writer.awaitTermination(2, TimeUnit.SECONDS)
             writer.shutdownNow()
             log.flush()
+            if (!stopped) onEnded?.invoke()
         }
     }
 
@@ -385,7 +406,11 @@ class GearslipRunner(
             }
             return
         }
-        if (messageId !in setOf(MSG_VERSION_REQUEST, MSG_ENCAPSULATED_SSL, MSG_AUTH_COMPLETE,
+        // A Sony XAV-AX6000 sends its service discovery answer in the clear, though everything
+        // around it is encrypted (issue #107). Dropped, the session waited on it forever.
+        val discoveryInClear = messageId == MSG_SERVICE_DISCOVERY_RESPONSE && state == State.WAIT_SDR && !frame.encrypted
+        if (discoveryInClear) log.i("service discovery: the car sent its answer unencrypted - taking it")
+        if (!discoveryInClear && messageId !in setOf(MSG_VERSION_REQUEST, MSG_ENCAPSULATED_SSL, MSG_AUTH_COMPLETE,
                 MSG_BYEBYE_REQUEST, MSG_BYEBYE_RESPONSE, MSG_UNEXPECTED_MESSAGE, MSG_FRAMING_ERROR) &&
             (!frame.encrypted || state != State.DONE && state != State.WAIT_SDR)) return
 
@@ -405,6 +430,7 @@ class GearslipRunner(
                 val guidance = guidanceLink
                 if (guidance != null && guidance.expectsFocusAnswer()) guidance.onFocus(state) else audioLink?.onFocus(state)
             }
+            MSG_NAV_FOCUS_RESPONSE -> log.i("<- NavigationFocusResponse: type=${Protobuf.readInt32Field(body, 1)} (1 the car's, 2 Gearslip's)")
             else -> log.i("unhandled control message id=$messageId (${body.size} bytes) - continuing")
         }
     }
@@ -707,6 +733,7 @@ class GearslipRunner(
         }
         videoChannelId = video.serviceId
         videoConfigs = video.configs
+        carUiInsets = null
 
         log.i("video service: channel=${video.serviceId} codec=${video.codecName} display=${video.displayId}")
         video.configs.forEachIndexed { index, config ->
@@ -936,10 +963,7 @@ class GearslipRunner(
             send = { id, body -> send(id, body, encrypted = true, channel = bluetooth.serviceId) },
             // A car keeping its screen until it knows the phone may give it up now; ask again.
             answered = {
-                if (running && focusAsked && !videoStarted) {
-                    log.i("the car answered on Bluetooth while keeping its screen - asking for it again")
-                    requestProjectedFocus(withDisplay = true)
-                }
+                if (running && focusAsked && !videoStarted) askForScreenAgain()
             },
         )
     }
@@ -952,9 +976,15 @@ class GearslipRunner(
         }
         val channel = navigation.serviceId
         log.i("navigation status channel: $channel")
-        clusterNav = ClusterNav(channel, navigation.minimumIntervalMs.toLong()) { id, body ->
-            send(id, body, encrypted = true, channel = channel)
-        }
+        clusterNav = ClusterNav(
+            channel,
+            navigation.minimumIntervalMs.toLong(),
+            requestFocus = { projected ->
+                val type = if (projected) NAV_FOCUS_PROJECTED else NAV_FOCUS_NATIVE
+                send(MSG_NAV_FOCUS_REQUEST, Protobuf.varintField(1, type), encrypted = true)
+                log.i("-> NavigationFocusRequest(${if (projected) "PROJECTED" else "NATIVE"})")
+            },
+        ) { id, body -> send(id, body, encrypted = true, channel = channel) }
         openChannel(channel)
     }
 
@@ -1047,6 +1077,7 @@ class GearslipRunner(
             MSG_SENSOR_EVENT_INDICATION -> {
                 CarSensors.onEvent(body)
                 app.seb3thehacker.gearslip.car.CarData.onEvent(body)
+                app.seb3thehacker.gearslip.car.DrivingState.onSensorEvent(body)
                 logSensorEvent(body)
                 onNightSensor(body)
             }
@@ -1150,8 +1181,12 @@ class GearslipRunner(
         if (touchSequence.fixed > before && touchSequence.fixed <= 3) {
             log.i("touch: the car's gesture had no press, sent as ${sent.joinToString { it.action.toString() }}")
         }
-        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points) }
+        val at = touchClock.stamp(Wire.varint(Wire.fields(body), 1) ?: 0L, action == ACTION_DOWN)
+        sent.forEach { projection?.onTouch(it.action, it.actionIndex, it.points, at) }
     }
+
+    /** The car's touch times on the phone's clock, so a flick keeps its speed. */
+    private val touchClock = app.seb3thehacker.gearslip.protocol.TouchClock()
 
     /** Repairs gestures from cars that never send a press (issue #81). */
     private val touchSequence = app.seb3thehacker.gearslip.protocol.TouchSequence()
@@ -1326,6 +1361,14 @@ class GearslipRunner(
             MSG_VIDEO_UI_CONFIG -> {
                 log.i("<- UpdateUiConfigRequest (${body.size} bytes) - sending the stream's start again")
                 log.hex("   ui config", body, limit = 64)
+                uiConfigInsets(body)?.takeIf { it != Insets.NONE && it != carUiInsets }?.let { insets ->
+                    carUiInsets = insets
+                    log.i("the car keeps clear on the main screen: $insets")
+                    videoConfigs.getOrNull(selectedConfigIndex ?: 0)?.let { config ->
+                        val (width, height) = config.pixelSize() ?: return@let
+                        applyInsets(config, drawSize ?: (width to height))
+                    }
+                }
                 lastCodecConfig?.let { send(MSG_MEDIA_CODEC_CONFIG, it, encrypted = true, channel = videoChannelId) }
                 videoSource?.requestSyncFrame()
                 // A still screen has no new frame to carry the keyframe; this is one.
@@ -1428,6 +1471,37 @@ class GearslipRunner(
         return Insets(top = sideY / 2, bottom = sideY - sideY / 2, left = sideX / 2, right = sideX - sideX / 2)
     }
 
+    /**
+     * Keeps the car UI out of the strips the car doesn't show, in the [draw]n picture's pixels.
+     * A vehicle profile's own insets win, since someone tuned them for that car. Otherwise the
+     * larger, edge by edge, of the car's margins (or a crop set in Settings, see [marginsFor]) and
+     * what its UpdateUiConfigRequest asked for.
+     */
+    private fun applyInsets(config: ServiceDiscovery.VideoConfig, draw: Pair<Int, Int>) {
+        val (width, height) = config.pixelSize() ?: return
+        val (drawW, drawH) = draw
+        val stretched = draw != (width to height)
+        val profileInsets = vehicleProfile?.insets?.takeIf { it != Insets.NONE }
+        // Unstretched, the profile's insets are already set (and may be being tuned in car Settings).
+        if (profileInsets != null && !stretched) return
+        val frame = profileInsets ?: marginsFor(config).let { margins ->
+            val car = carUiInsets ?: return@let margins
+            Insets(
+                top = maxOf(margins.top, car.top), bottom = maxOf(margins.bottom, car.bottom),
+                left = maxOf(margins.left, car.left), right = maxOf(margins.right, car.right),
+            )
+        }
+        // A stretched picture still has the car's strips cut off it, in proportion.
+        val insets = Insets(
+            top = frame.top * drawH / height, bottom = frame.bottom * drawH / height,
+            left = frame.left * drawW / width, right = frame.right * drawW / width,
+        )
+        CarEnvironment.setInsets(insets)
+        if (insets != Insets.NONE) {
+            log.i("keeping the UI clear of the car's ${if (profileInsets != null) "profile insets" else "margins"}: $insets")
+        }
+    }
+
     private fun startVideoSource() {
         lastKeyframeSentAt = System.currentTimeMillis() // frame #1 is always a keyframe
         // From the start of the stream, not 1970: the first full window reset at once.
@@ -1469,21 +1543,7 @@ class GearslipRunner(
                     "${if (squash) "drawing" else "cropping to"} ${shape.first}x${shape.second} of the ${width}x$height frame",
             )
         }
-        if (squash) {
-            // The car still cuts its margins off the stretched frame: keep the UI out of them.
-            val (drawW, drawH) = shape
-            val margins = config.marginInsets()
-            CarEnvironment.setInsets(
-                Insets(
-                    top = margins.top * drawH / height, bottom = margins.bottom * drawH / height,
-                    left = margins.left * drawW / width, right = margins.right * drawW / width,
-                ),
-            )
-        } else if (vehicleProfile?.insets.let { it == null || it == Insets.NONE }) {
-            val insets = marginsFor(config)
-            CarEnvironment.setInsets(insets)
-            if (insets != Insets.NONE) log.i("keeping the UI clear of the car's margins: $insets")
-        }
+        applyInsets(config, shape?.takeIf { squash } ?: (width to height))
 
         val useProjection = projection != null
         // 60fps only over a cable: over Wi-Fi it doubles the data for little the driver sees. Light
@@ -1499,7 +1559,7 @@ class GearslipRunner(
         lastCut = null
         decoderBound = false
         adaptiveVideo = CarSettings.adaptiveVideoEnabled.value
-        if (adaptiveVideo) log.i("video: adaptive bitrate on (experimental)")
+        if (adaptiveVideo) log.i("video: adaptive bitrate on")
         // Paced, the FrameStretcher below holds each picture until the car has room and repeats a
         // still screen's last one, so the encoder does neither. Without a stretcher it must.
         fun newSource(paced: Boolean) = VideoSource(
@@ -1508,7 +1568,7 @@ class GearslipRunner(
             frameRate = videoFrameRate,
             mode = if (useProjection) VideoSource.Mode.SURFACE else VideoSource.Mode.TEST_CARD,
             wireless = wireless,
-            bitRateShare = if (quality == VideoQuality.LIGHT) LIGHT_BIT_RATE_SHARE else 1f,
+            bitRateShare = (if (quality == VideoQuality.LIGHT) LIGHT_BIT_RATE_SHARE else 1f) * CarSettings.videoBitrate.value.share,
             onCodecConfig = { csd ->
                 lastCodecConfig = csd
                 send(MSG_MEDIA_CODEC_CONFIG, csd, encrypted = true, channel = videoChannelId)
@@ -1560,7 +1620,36 @@ class GearslipRunner(
                 ?.also { it.start() }
         }
         hotPhone?.apply()
+        sendStartAgainSoon()
     }
+
+    /**
+     * LIVI drops the first two things of every new stream, the codec config and the first
+     * keyframe, so its screen stayed black until a touch made the stream start over. Keyframes
+     * come far apart, so nothing else repaired it. Sending both again a moment later costs one
+     * keyframe per start. Only the newest start's resend goes out.
+     */
+    private fun sendStartAgainSoon() {
+        val mine = ++startResends
+        Thread {
+            try {
+                Thread.sleep(START_RESEND_MS)
+            } catch (_: InterruptedException) {
+                return@Thread
+            }
+            if (stopped || !videoProjected || mine != startResends) return@Thread
+            val config = lastCodecConfig ?: return@Thread
+            send(MSG_MEDIA_CODEC_CONFIG, config, encrypted = true, channel = videoChannelId)
+            videoSource?.requestSyncFrame()
+            stretcher?.redraw()
+            log.i("video: codec config and keyframe sent again, for a car that drops a stream's first frames")
+        }.apply {
+            isDaemon = true
+            name = "gearslip-start-resend"
+        }.start()
+    }
+
+    @Volatile private var startResends = 0
 
     /** Lowers the bitrate while the phone is hot: see [HotPhone]. */
     @Volatile private var hotPhone: HotPhone? = null
@@ -1720,6 +1809,7 @@ class GearslipRunner(
             videoSource?.requestSyncFrame()
             // A still screen draws nothing new, and the keyframe needs a frame to be made from.
             stretcher?.redraw()
+            sendStartAgainSoon()
         } else if (VideoRestartQuirks.pausesOnly(tls.headUnitKey)) {
             log.i("the car is showing its own screen - video paused, audio carries on")
         } else {
@@ -1737,6 +1827,7 @@ class GearslipRunner(
      */
     private fun requestProjectedFocus(withDisplay: Boolean = false) {
         focusAsked = true
+        focusAskedAt = SystemClock.elapsedRealtime()
         // VideoFocusRequestNotification { disp_channel_id = 1; mode = 2; reason = 3 }. Reason 1
         // means "the phone's screen is off", which a 2020 Civic may have taken as a reason to
         // keep its own screen (issue #43); 0 is UNKNOWN.
@@ -1745,6 +1836,29 @@ class GearslipRunner(
             Protobuf.varintField(3, 0L)
         send(MSG_VIDEO_FOCUS_REQUEST, focus, encrypted = true, channel = videoChannelId)
         log.i(if (withDisplay) "-> VideoFocusRequest(display=$videoChannelId, mode=PROJECTED)" else "-> VideoFocusRequest(mode=PROJECTED)")
+    }
+
+    /**
+     * Asks for the screen once more after the car answers on Bluetooth, but only when the last
+     * request has had [FOCUS_ANSWER_MS] to be answered. A 2018 SEAT Ibiza sends two or three
+     * PairingResponses within milliseconds of the first request; a request for each made it take
+     * its screen back and return it just as the video started, which left a black screen with
+     * corrupted pixels (issue #258). Answers that come during the wait share one request.
+     */
+    private fun askForScreenAgain() {
+        if (!askingAgain.compareAndSet(false, true)) return
+        Thread({
+            while (running && !videoStarted) {
+                val wait = focusAskedAt + FOCUS_ANSWER_MS - SystemClock.elapsedRealtime()
+                if (wait <= 0) break
+                Thread.sleep(wait)
+            }
+            askingAgain.set(false)
+            if (running && !videoStarted) {
+                log.i("the car answered on Bluetooth while keeping its screen - asking for it again")
+                requestProjectedFocus(withDisplay = true)
+            }
+        }, "gearslip-focus-again").apply { isDaemon = true }.start()
     }
 
     /**
@@ -2070,6 +2184,17 @@ class GearslipRunner(
     private var liveNotedAt = 0L
 
     internal companion object {
+        /**
+         * UpdateUiConfigRequest { AdditionalVideoConfig { VideoInsets { top = 1; bottom = 2;
+         * left = 3; right = 4 } } }: the strips the car keeps for itself. Null when it sent none.
+         */
+        fun uiConfigInsets(body: ByteArray): Insets? = runCatching {
+            val config = Wire.bytes(Wire.fields(body), 1) ?: return null
+            val insets = Wire.fields(Wire.bytes(Wire.fields(config), 1) ?: return null)
+            fun side(n: Int) = Wire.varint(insets, n)?.toInt() ?: 0
+            Insets(top = side(1), bottom = side(2), left = side(3), right = side(4))
+        }.getOrNull()
+
         /** Light video quality's share of the usual bitrate: still sharp for text, far less work. */
         const val LIGHT_BIT_RATE_SHARE = 0.6f
 
@@ -2089,6 +2214,9 @@ class GearslipRunner(
         /** A goodbye this soon after a restarted stream is the car refusing it (issue #115). */
         const val RESTART_HANGUP_MS = 2_000L
 
+        /** How long after a stream starts its codec config and keyframe go out again. */
+        const val START_RESEND_MS = 700L
+
         // protobuf/aap_protobuf/service/control/ControlMessageType.proto:7-17
         const val MSG_VERSION_REQUEST = 1
         const val MSG_VERSION_RESPONSE = 2
@@ -2100,6 +2228,10 @@ class GearslipRunner(
         const val MSG_PING_RESPONSE = 12
         private const val PHONE_PING_MS = 1_000L
         private const val PING_LOG_EVERY = 60
+        const val MSG_NAV_FOCUS_REQUEST = 13
+        const val MSG_NAV_FOCUS_RESPONSE = 14
+        const val NAV_FOCUS_NATIVE = 1L
+        const val NAV_FOCUS_PROJECTED = 2L
         const val MSG_BYEBYE_REQUEST = 15
         const val MSG_BYEBYE_RESPONSE = 16
         const val BYEBYE_USER_SELECTION = 1L
@@ -2155,6 +2287,8 @@ class GearslipRunner(
         /** A frame given to the encoder that hasn't come out after this long never will. */
         const val ENCODE_LOST_MS = 250L
         const val WITHHELD_SCREEN_MS = 5_000L
+        /** How long a request for the screen gets before another may follow (see [askForScreenAgain]). */
+        const val FOCUS_ANSWER_MS = 1_000L
         const val AUDIO_TRACE_MESSAGES = 6
         const val GUIDANCE_SESSION_ID = 1
         const val PERIODIC_KEYFRAME_MS = 15_000L

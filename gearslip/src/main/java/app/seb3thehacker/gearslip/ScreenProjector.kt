@@ -9,6 +9,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
@@ -146,6 +147,7 @@ class ScreenProjector(private val context: Context) {
      * the per-app one out, so the car screen stayed in the phone's language.
      */
     private fun withAppLanguage(context: Context): Context {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return context
         val locales = this.context.getSystemService(LocaleManager::class.java)?.applicationLocales
         if (locales == null || locales.isEmpty) return context
         val config = Configuration(context.resources.configuration).apply { setLocales(locales) }
@@ -199,10 +201,11 @@ class ScreenProjector(private val context: Context) {
      * hold every finger down, with [actionIndex] naming the one the action is about. Two fingers
      * arrive as one gesture, so pinch and two-finger drags work as they do on the phone itself.
      */
-    fun dispatchTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
+    fun dispatchTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long = SystemClock.uptimeMillis()) {
         val target = root ?: return
         if (points.isEmpty()) return
-        val now = SystemClock.uptimeMillis()
+        // When the car saw it, not when the main thread got round to it: a flick keeps its speed.
+        val now = eventTime
         if (action == MotionEvent.ACTION_DOWN || downTime == 0L) downTime = now
 
         val properties = Array(points.size) { i ->

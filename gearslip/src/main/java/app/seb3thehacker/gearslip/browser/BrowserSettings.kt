@@ -21,9 +21,17 @@ enum class SearchEngine(val id: String, val label: String, private val query: St
     BRAVE("brave", "Brave Search", "https://search.brave.com/search?q="),
     ECOSIA("ecosia", "Ecosia", "https://www.ecosia.org/search?q="),
     GOOGLE("google", "Google", "https://www.google.com/search?q="),
-    BING("bing", "Bing", "https://www.bing.com/search?q=");
+    BING("bing", "Bing", "https://www.bing.com/search?q="),
+    /** The driver's own, at the address kept in [BrowserSettings.customSearch]. */
+    CUSTOM("custom", "Custom", "");
 
-    fun search(text: String): String = query + URLEncoder.encode(text, "UTF-8")
+    /** [custom] takes the terms where it says %s, or at its end when it doesn't. */
+    fun search(text: String, custom: String = ""): String {
+        val terms = URLEncoder.encode(text, "UTF-8")
+        if (this != CUSTOM) return query + terms
+        if (custom.isEmpty()) return DUCKDUCKGO.search(text)
+        return if ("%s" in custom) custom.replace("%s", terms) else custom + terms
+    }
 }
 
 /**
@@ -43,6 +51,7 @@ object BrowserSettings {
     private const val FILE = "browser"
     private const val KEY_BOOKMARKS = "bookmarks"
     private const val KEY_SEARCH = "search_engine"
+    private const val KEY_CUSTOM_SEARCH = "custom_search"
     private const val KEY_ADBLOCK = "adblock"
     private const val KEY_YOUTUBE = "adblock_youtube"
     private const val KEY_LISTS_OFF = "adblock_lists_off"
@@ -64,6 +73,7 @@ object BrowserSettings {
 
     private val bookmarksFlow = MutableStateFlow<List<Bookmark>>(emptyList())
     private val searchFlow = MutableStateFlow(SearchEngine.DUCKDUCKGO)
+    private val customSearchFlow = MutableStateFlow("")
     private val adBlockFlow = MutableStateFlow(true)
     private val youTubeFlow = MutableStateFlow(true)
     private val listsFlow = MutableStateFlow(BUILT_IN_LISTS)
@@ -71,6 +81,7 @@ object BrowserSettings {
 
     val bookmarks: StateFlow<List<Bookmark>> = bookmarksFlow
     val searchEngine: StateFlow<SearchEngine> = searchFlow
+    val customSearch: StateFlow<String> = customSearchFlow
     val adBlock: StateFlow<Boolean> = adBlockFlow
     val youTubeAdBlock: StateFlow<Boolean> = youTubeFlow
     val filterLists: StateFlow<List<FilterList>> = listsFlow
@@ -88,6 +99,7 @@ object BrowserSettings {
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             bookmarksFlow.value = if (p.contains(KEY_BOOKMARKS)) readBookmarks(p.getString(KEY_BOOKMARKS, "[]").orEmpty()) else DEFAULT_BOOKMARKS
             searchFlow.value = SearchEngine.entries.firstOrNull { it.id == p.getString(KEY_SEARCH, null) } ?: SearchEngine.DUCKDUCKGO
+            customSearchFlow.value = p.getString(KEY_CUSTOM_SEARCH, "").orEmpty()
             adBlockFlow.value = p.getBoolean(KEY_ADBLOCK, true)
             youTubeFlow.value = p.getBoolean(KEY_YOUTUBE, true)
             listsFlow.value = readLists(p)
@@ -166,13 +178,24 @@ object BrowserSettings {
         prefs?.edit()?.putString(KEY_SEARCH, engine.id)?.apply()
     }
 
+    /** Saves the driver's own search address and switches to it. Returns false for something that isn't one. */
+    fun setCustomSearch(url: String): Boolean {
+        val clean = url.trim()
+        if (!clean.startsWith("https://") && !clean.startsWith("http://")) return false
+        if (clean.substringAfter("://").isEmpty()) return false
+        customSearchFlow.value = clean
+        prefs?.edit()?.putString(KEY_CUSTOM_SEARCH, clean)?.apply()
+        setSearchEngine(SearchEngine.CUSTOM)
+        return true
+    }
+
     /** Something that looks like an address opens as one; anything else is searched for. */
     fun addressToUrl(typed: String): String {
         val text = typed.trim()
         return when {
             text.startsWith("http://") || text.startsWith("https://") -> text
             ' ' !in text && '.' in text -> "https://$text"
-            else -> searchFlow.value.search(text)
+            else -> searchFlow.value.search(text, customSearchFlow.value)
         }
     }
 

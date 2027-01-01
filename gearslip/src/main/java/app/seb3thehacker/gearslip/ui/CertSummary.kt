@@ -38,7 +38,7 @@ data class CertSummary(
                     CertProvider.Kind.IMPORTED -> R.string.cert_kind_imported
                     CertProvider.Kind.DOWNLOADED -> R.string.cert_kind_downloaded
                     CertProvider.Kind.ADB_STAGED -> R.string.cert_kind_adb
-                    CertProvider.Kind.SELF_SIGNED -> R.string.cert_kind_self
+                    CertProvider.Kind.GENERATED, CertProvider.Kind.SELF_SIGNED -> R.string.cert_kind_self
                 }
             return CertSummary(
                 identity.kind,

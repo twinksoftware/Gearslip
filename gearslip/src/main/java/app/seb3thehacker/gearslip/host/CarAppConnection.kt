@@ -1,11 +1,18 @@
+// Hosting car apps needs parts of the Car App Library that it restricts to itself.
+@file:Suppress("RestrictedApi")
+
 package app.seb3thehacker.gearslip.host
 
+import app.seb3thehacker.gearslip.call.CallUiState
+import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.car.CarEnvironment
+import app.seb3thehacker.gearslip.car.CarServices
 import app.seb3thehacker.gearslip.car.CarToasts
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.location.Location
@@ -14,6 +21,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import android.view.Surface
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
@@ -35,11 +44,13 @@ import androidx.car.app.constraints.IConstraintHost
 import androidx.car.app.suggestion.ISuggestionHost
 import androidx.car.app.hardware.ICarHardwareHost
 import androidx.car.app.hardware.ICarHardwareResult
+import androidx.car.app.media.OpenMicrophoneRequest
 import androidx.car.app.navigation.INavigationHost
 import androidx.car.app.navigation.INavigationManager
 import androidx.car.app.serialization.Bundleable
 import androidx.car.app.versioning.CarAppApiLevels
 import app.seb3thehacker.gearslip.GearslipLog
+import app.seb3thehacker.gearslip.speech.AppMic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,7 +100,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
 
     private val main = Handler(Looper.getMainLooper())
     /** Captured by each host Binder so callbacks queued by a replaced app cannot show a toast. */
-    private var toastOwner = Any()
+    @Volatile private var toastOwner = Any()
 
     private var carApp: ICarApp? = null
     private var appManager: IAppManager? = null
@@ -323,7 +334,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
     private fun onHandshakeAccepted() {
         val app = carApp ?: return
         GearslipLog.i("host: handshake accepted; creating the app")
-        val intent = pendingDestination?.let { autoRoute.arm(); navigateIntent(it) }
+        val intent = pendingDestination?.let { armAutoRoute(it); navigateIntent(it) }
             ?: Intent(Intent.ACTION_MAIN).setComponent(component)
         pendingDestination = null
         call("onAppCreate", onValue = { onCreated() }) {
@@ -338,9 +349,16 @@ class CarAppConnection(private val context: Context, private val session: Sessio
      * result. Coordinates in the link would mean "go exactly here": Organic Maps routed to the
      * phone's own position when it was given them.
      */
-    private fun navigateIntent(destination: String): Intent =
-        Intent(CarContext.ACTION_NAVIGATE, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
-            .setComponent(component)
+    private fun navigateIntent(destination: String): Intent {
+        // A hosted app's own link goes through as written; anything else is words to search for.
+        val link = if (destination.startsWith("geo:")) destination else "geo:0,0?q=" + Uri.encode(destination)
+        return Intent(CarContext.ACTION_NAVIGATE, Uri.parse(link)).setComponent(component)
+    }
+
+    /** A search needs its result picked for the driver; coordinates are already the place. */
+    private fun armAutoRoute(destination: String) {
+        if (!destination.startsWith("geo:") || destination.startsWith("geo:0,0?q=")) autoRoute.arm()
+    }
 
     /**
      * Sends a fresh destination to an app that's already running, instead of tearing it down
@@ -365,7 +383,7 @@ class CarAppConnection(private val context: Context, private val session: Sessio
 
     private fun sendDestination(destination: String) {
         val app = carApp ?: return
-        autoRoute.arm()
+        armAutoRoute(destination)
         call("onNewIntent", onValue = {}) {
             app.onNewIntent(navigateIntent(destination), it)
         }
@@ -691,8 +709,51 @@ class CarAppConnection(private val context: Context, private val session: Sessio
         override fun dismissAlert(alertId: Int) {
             main.post { app.seb3thehacker.gearslip.car.CarAlerts.dismiss(owner, alertId) }
         }
-        override fun openMicrophone(request: Bundleable?): Bundleable? = null
+
+        /**
+         * The app holds Android's microphone permission itself, or gets nothing: Gearslip's own
+         * must not be a way around the driver's answer. Asked here, while the caller is known.
+         */
+        override fun openMicrophone(request: Bundleable?): Bundleable? {
+            val name = appPackage ?: return null
+            if (context.checkCallingPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                GearslipLog.i("host: $name asked for the microphone without Android's permission for it")
+                return null
+            }
+            val asked = runCatching { request?.get() as? OpenMicrophoneRequest }.getOrNull() ?: return null
+            val lent = AppMic.open(context, asked, name) { mayListen(owner) }
+            if (lent == null) {
+                GearslipLog.i("host: $name can't have the microphone now")
+                return null
+            }
+            answered.set(lent.theirs)
+            return Bundleable.create(lent.response)
+        }
+
+        /** The app's end of a microphone pipe, in the answer this binder thread is about to send. */
+        private val answered = ThreadLocal<ParcelFileDescriptor>()
+
+        /**
+         * Sending the answer copies the app's end of the pipe. Gearslip's copy is closed right after,
+         * or the pipe would look open even after the app had closed its own or crashed.
+         */
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = try {
+            super.onTransact(code, data, reply, flags)
+        } finally {
+            answered.get()?.let {
+                answered.remove()
+                runCatching { it.close() }
+            }
+        }
     }
+
+    /**
+     * Whether the app behind [owner] may hear the driver at this moment. [toastOwner] changes when
+     * the app stops, crashes or is replaced. Android silences the phone's microphone during a
+     * call, but not the car's, so a call is checked for here.
+     */
+    private fun mayListen(owner: Any): Boolean =
+        toastOwner === owner && CarServices.isShowing(this) && CarCalls.state.value !is CallUiState.Active
 
     private val _trip = MutableStateFlow<androidx.car.app.navigation.model.Trip?>(null)
     /** The route as the app tells clusters about it: steps and how far to each. Null when not navigating. */
@@ -791,7 +852,18 @@ class CarAppConnection(private val context: Context, private val session: Sessio
         }
 
         override fun startCarApp(intent: Intent?) {
-            GearslipLog.i("host: app wants to start $intent")
+            // Read here, as the intent belongs to the binder call.
+            val asked = CarStart.parse(intent?.action, intent?.dataString)
+            if (asked == null) {
+                GearslipLog.i("host: ignoring a start request for ${intent?.action}")
+                return
+            }
+            main.post {
+                // Only the app the driver is looking at may move them somewhere else.
+                val from = component
+                if (toastOwner !== owner || from == null || !CarServices.isShowing(this@CarAppConnection)) return@post
+                CarServices.appAsked(asked, from)
+            }
         }
 
         override fun finish() {

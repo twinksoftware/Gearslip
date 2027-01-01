@@ -27,6 +27,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Before the signing key is there: a failing test stops the release.
+      - name: Run the unit tests
+        run: ./gradlew :gearslip:testGithubDebugUnitTest :carplay:testDebugUnitTest --continue
+
       - name: Write signing key and properties
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > gearslip-release.jks
@@ -37,8 +41,23 @@ jobs:
           keyPassword=${{ secrets.KEYSTORE_KEY_PASSWORD }}
           EOF
 
+      - name: Build the speech library for the F-Droid APK
+        run: |
+          ndk=$(sed -nE 's/^ *ndkVersion = "(.*)"/\1/p' gearslip/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null || true
+          ANDROID_NDK="$ANDROID_HOME/ndk/$ndk" fdroid/build-sherpa.sh
+
       - name: Build release APK
-        run: ./gradlew :gearslip:assembleRelease
+        run: ./gradlew :gearslip:assembleGithubRelease :gearslip:assembleFdroidRelease
+
+      - name: Check the version F-Droid reads
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$aapt2" dump badging build/Gearslip-fdroid-release.apk | head -1)
+          for key in versionCode versionName; do
+            want=$(sed -n "s/^$key=//p" fdroid/version.txt)
+            case $badging in *" $key='$want'"*) ;; *) echo "fdroid/version.txt has the wrong $key: $badging"; exit 1 ;; esac
+          done
 
       - name: Locate APK
         id: apk
@@ -47,11 +66,17 @@ jobs:
           apk=build/Gearslip-release.apk
           test -f "$apk" || { echo "no APK at $apk"; ls -R build | head -50; exit 1; }
           echo "path=$apk" >> "$GITHUB_OUTPUT"
+          # F-Droid rebuilds this APK and publishes it only if the two match. It must not end in
+          # .apk: installed updaters take the release's first .apk, and this one can't update itself.
+          cp build/Gearslip-fdroid-release.apk build/Gearslip-fdroid.apk.reference
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.apk.outputs.path }}
+          files: |
+            ${{ steps.apk.outputs.path }}
+            build/Gearslip-fdroid.apk.reference
+          fail_on_unmatched_files: true
           # The hand-written notes go first; GitHub adds the full changelog link under them.
           body_path: .github/release-notes.md
           generate_release_notes: true

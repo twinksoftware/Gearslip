@@ -46,21 +46,28 @@ enum class HoldMarkerStyle {
 }
 
 /**
- * The hold marker for one control, drawn under its content. [container] is the control's own
+ * The hold marker for one control, drawn over its content, so the fold covers whatever is on the
+ * corner it lifts: the icon goes back with the paper. [container] is the control's own
  * colour, so the peel's flap matches whatever it sits on. Round and pill-shaped controls get the
  * dot whatever the theme says: a circle has no corner to peel.
  */
 private const val SHOW_HOLD_DOT = false
 
 @Composable
-internal fun BoxScope.GsHoldMarker(style: HoldMarkerStyle, container: Color, shape: Shape, press: InteractionSource) {
+internal fun BoxScope.GsHoldMarker(style: HoldMarkerStyle, container: Color, shape: Shape, press: InteractionSource, open: Boolean = false) {
     if (style == HoldMarkerStyle.NONE) return
     val pressed by press.collectIsPressedAsState()
     val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.toInt()
     val lift = remember { Animatable(0f) }
     if (style == HoldMarkerStyle.PEEL) {
-        LaunchedEffect(pressed) {
-            if (pressed) lift.animateTo(1f, tween(timeout, easing = LinearEasing)) else lift.animateTo(0f, tween(220))
+        // Held, it peels over the long-press time; once the hold has opened something (a menu),
+        // it stays fully back until that closes, so the menu reads as coming from under the corner.
+        LaunchedEffect(pressed, open) {
+            when {
+                open -> lift.animateTo(1f, tween(120))
+                pressed -> lift.animateTo(1f, tween(timeout, easing = LinearEasing))
+                else -> lift.animateTo(0f, tween(220))
+            }
         }
     }
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -135,13 +142,15 @@ private fun pathOf(points: List<Offset>): Path = Path().apply {
 /**
  * The top layer peeling back from the corner, showing a second layer underneath with the same
  * rounded corner, so the control's outline never changes. Sized from the control: a launcher
- * tile folds about 27dp at rest and 64dp held, a nav bar button far less.
+ * tile folds about 19dp at rest and 75dp held, over its icon; a nav bar button far less.
  */
 private fun DrawScope.drawPeel(r: Float, side: Float, face: Color, accent: Color, onAccent: Color, lift: Float) {
     val w = size.width
     val h = size.height
     val rest = curveDepth(r) + (side * 0.1f).coerceIn(4.dp.toPx(), 11.dp.toPx())
-    val held = rest + min(37.dp.toPx(), side * 0.35f)
+    // A launcher tile folds far enough to take the corner of its icon with it; a small button
+    // keeps the shallower fold.
+    val held = rest + if (side > 90.dp.toPx()) min(56.dp.toPx(), side * 0.5f) else min(37.dp.toPx(), side * 0.35f)
     val e = rest + (held - rest) * lift
     val c = w + h - e
     val region = cornerRegion(w, h, r, c)
@@ -167,15 +176,24 @@ private fun DrawScope.drawPeel(r: Float, side: Float, face: Color, accent: Color
             drawCircle(onAccent.copy(alpha = a), radius = 2.2.dp.toPx(), center = centre + Offset(k * gap * 0.71f, -k * gap * 0.71f))
         }
     }
-    // 3. The flap: the same corner folded back over the face, its rounded tip and all.
+    // 3. The flap: the same corner folded back over the face, its rounded tip and all. Its
+    // shadow spreads, softens and falls further away as the hold goes on, so the corner seems to
+    // float higher off the page the longer it's held.
     val flap = region.map { Offset(c - it.y, c - it.x) }
-    translate(-1.5.dp.toPx(), -1.5.dp.toPx()) {
-        drawPath(pathOf(flap), Color.Black.copy(alpha = 0.30f))
+    val flapPath = pathOf(flap)
+    val reach = (1.5f + 9f * lift).dp.toPx()
+    val layers = 1 + (lift * 4).toInt()
+    for (i in layers downTo 1) {
+        val d = reach * i / layers
+        translate(-d, -d) {
+            drawPath(flapPath, Color.Black.copy(alpha = (0.30f - 0.08f * lift) / layers * (1.6f - 0.6f * i / layers)))
+        }
     }
     drawPath(
         pathOf(flap),
         Brush.linearGradient(
-            listOf(lerp(face, Color.White, 0.30f), lerp(face, Color.White, 0.08f)),
+            // Lit more as it lifts towards the light.
+            listOf(lerp(face, Color.White, 0.30f + 0.15f * lift), lerp(face, Color.White, 0.08f + 0.10f * lift)),
             start = Offset(c - h, c - w),
             end = mid,
         ),

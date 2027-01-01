@@ -22,7 +22,8 @@ object AssistantCommands {
 
     /**
      * [fromApp] is a command another app sent ([AssistantLink]): those never place a call, since
-     * that would let any app on the phone dial out without the phone permission.
+     * that would let any app on the phone dial out without the phone permission. [isReply] is the
+     * driver answering the assistant's question; a command of ours still wins over it.
      */
     suspend fun handle(
         context: Context,
@@ -30,68 +31,57 @@ object AssistantCommands {
         frame: CarEnvironment.Frame,
         heardRaw: String,
         fromApp: Boolean = false,
-    ): String = handle(context, navigator, frame, heardRaw, fromApp, askServer = true)
+        isReply: Boolean = false,
+    ): Assistant.Answer.Say =
+        handle(context, navigator, frame, heardRaw, fromApp, isReply, Assistant.current(context))
 
-    private suspend fun handle(
+    internal suspend fun handle(
         context: Context,
         navigator: CarNavigator,
         frame: CarEnvironment.Frame,
         heardRaw: String,
         fromApp: Boolean,
-        askServer: Boolean,
-    ): String {
-        val heard = natural(heardRaw)
+        isReply: Boolean,
+        assistant: Assistant?,
+    ): Assistant.Answer.Say {
         VoiceHelp.hide()
-        if (heard in HELP_WORDS || heard.startsWith("what can i say") || heard.startsWith("what can you do")) {
-            VoiceHelp.show()
-            return "Here's what you can say."
-        }
-        if (heard.matches(Regex("(fuck|f\\*+) (you|off)( too)?"))) return "Fuck you too."
-
-        navigateCommand(context, navigator, frame, heard)?.let { return it }
-        playSearchCommand(context, navigator, heard)?.let { return it }
-        mediaCommand(heard)?.let { return it }
-        navCommand(navigator, heard)?.let { return it }
-        infoCommand(heard)?.let { return it }
-        if (fromApp && (after(heard, CALL_TRIGGERS) != null || GIVE_A_CALL.matches(heard))) {
-            return "Calls can't be started from another app."
-        }
-        callCommand(context, heard)?.let { return it }
-        openAppCommand(context, navigator, frame, heard)?.let { return it }
-
-        // Not one of ours: the driver's own AI server, when there is one, gets a go. A command it
-        // hands back runs once, and isn't sent back to it, so the two can't bounce forever.
-        if (askServer && ServerAssistant.enabled) {
-            return try {
-                when (val answer = ServerAssistant.ask(heardRaw)) {
-                    is ServerAssistant.Answer.Say -> answer.text
-                    is ServerAssistant.Answer.Run -> handle(context, navigator, frame, answer.command, fromApp, askServer = false)
+        for (command in VoiceCommand.candidates(heardRaw)) {
+            val reply = when (command) {
+                VoiceCommand.Help -> {
+                    VoiceHelp.show()
+                    "Here's what you can say."
                 }
-            } catch (e: app.seb3thehacker.gearslip.OwnServer.Failed) {
-                e.message ?: app.seb3thehacker.gearslip.OwnServer.UNREACHABLE
+                VoiceCommand.Insult -> "Fuck you too."
+                VoiceCommand.Pause, VoiceCommand.Resume, VoiceCommand.Next, VoiceCommand.Previous,
+                VoiceCommand.NowPlaying -> mediaCommand(command)
+                is VoiceCommand.Navigate -> navigateCommand(context, navigator, frame, command)
+                is VoiceCommand.Play -> playSearchCommand(context, navigator, command.query)
+                VoiceCommand.Back, VoiceCommand.Exit, VoiceCommand.Home, VoiceCommand.Apps,
+                VoiceCommand.Settings, VoiceCommand.VehicleData -> screenCommand(navigator, command)
+                VoiceCommand.Time, VoiceCommand.Weather -> infoCommand(command)
+                is VoiceCommand.Call ->
+                    if (fromApp) "Calls can't be started from another app." else callCommand(context, command.name)
+                // With an assistant, "open the garage door" is its business, not a missing app.
+                is VoiceCommand.Open -> openAppCommand(context, navigator, frame, command.name)
+                    ?: if (assistant == null) "I couldn't find an app called ${command.name}." else null
+            }
+            if (reply != null) return Assistant.Answer.Say(reply)
+        }
+
+        // Not one of ours: the assistant, when there is one, gets a go. A command it hands back
+        // runs once, and isn't sent back to it, so the two can't bounce forever. One from another
+        // app counts as that app's, so it can't place a call.
+        if (assistant != null) {
+            return when (val answer = assistant.ask(heardRaw, isReply)) {
+                is Assistant.Answer.Say -> answer
+                is Assistant.Answer.Run -> handle(
+                    context, navigator, frame, answer.command,
+                    fromApp = fromApp || !assistant.mayCall, isReply = false, assistant = null,
+                )
             }
         }
-        return "I don't know how to do that yet."
+        return Assistant.Answer.Say("I don't know how to do that yet.")
     }
-
-    /**
-     * What was said, minus the padding people wrap a command in: "hey", "can you", "I want to",
-     * "please", "thanks". Each command below then only has to know its own words.
-     */
-    private fun natural(raw: String): String {
-        var t = raw.lowercase().replace(Regex("[.,!?]"), " ").replace(Regex("\\s+"), " ").trim()
-        var changed = true
-        while (changed) {
-            changed = false
-            for (lead in LEAD_FILLERS) if (t.startsWith("$lead ")) { t = t.removePrefix("$lead ").trim(); changed = true }
-            for (tail in TAIL_FILLERS) if (t.endsWith(" $tail")) { t = t.removeSuffix(" $tail").trim(); changed = true }
-        }
-        return t
-    }
-
-    /** The part after the first of [triggers] that [text] starts with, or null. */
-    private fun after(text: String, triggers: List<String>): String? =
-        triggers.firstOrNull { text.startsWith(it) }?.let { text.removePrefix(it).trim() }
 
     private suspend fun allEntries(context: Context): List<Entry> {
         val vehicleData = CarSettings.experimentalFeaturesEnabled.value && CarSettings.carSensorsEnabled.value
@@ -126,30 +116,16 @@ object AssistantCommands {
         context: Context,
         navigator: CarNavigator,
         frame: CarEnvironment.Frame,
-        heard: String,
+        command: VoiceCommand.Navigate,
     ): String? {
-        // "use Organic Maps to get to X", "open OsmAnd and navigate to X": the app comes first.
-        // "take me home", "go home": no "to", so no trigger would catch them.
-        var text = if (Regex("^(?:(?:take|bring|get|drive) me|go|drive|head|get|directions|go back|head back) home$").matches(heard)) {
-            "navigate to home"
-        } else {
-            heard
-        }
-        var leadingApp: String? = null
-        Regex("^(?:use|using|with|open|in|on) (.+?) (?:to |and )(.+)$").find(text)?.let { m ->
-            if (after(m.groupValues[2], NAVIGATE_TRIGGERS) != null) {
-                leadingApp = m.groupValues[1]
-                text = m.groupValues[2]
-            }
-        }
-        var destination = after(text, NAVIGATE_TRIGGERS) ?: return null
+        var destination = command.destination
         if (destination.isBlank()) return "Where to?"
 
         val entries = allEntries(context)
         // "go to Spotify" means the app, and "go to settings" the screen; "go to Target" is a place.
         val asApp = destination.removePrefix("the ").removeSuffix(" app")
-        if (text.startsWith("go to ") &&
-            (asApp in SCREEN_WORDS || asApp in APP_NICKNAMES || entries.any { it.label.lowercase() == asApp })
+        if (command.goTo &&
+            (asApp in VoiceCommand.SCREEN_WORDS || asApp in APP_NICKNAMES || entries.any { it.label.lowercase() == asApp })
         ) {
             return null
         }
@@ -158,7 +134,7 @@ object AssistantCommands {
 
         // "X with Organic Maps", "X on OsmAnd": split only when the end names a nav app, so a
         // place like "Starbucks on Main Street" stays whole.
-        var chosenApp = leadingApp?.let { name -> bestMatch(navApps, name) { it.label } ?: return "I couldn't find a navigation app called $name." }
+        var chosenApp = command.app?.let { name -> bestMatch(navApps, name) { it.label } ?: return "I couldn't find a navigation app called $name." }
         if (chosenApp == null) {
             for (sep in listOf(" with ", " using ", " on ", " via ", " in ", " through ")) {
                 val at = destination.lastIndexOf(sep)
@@ -218,14 +194,11 @@ object AssistantCommands {
     }
 
     /**
-     * "play X" with something after it: a song, artist, album or playlist, asked of the music app
-     * that's open through its own search ([CarMedia.search]). A bare "play", or "play music",
-     * falls through to resume.
+     * "play X": a song, artist, album or playlist, asked of the music app that's open through its
+     * own search ([CarMedia.search]).
      */
-    private suspend fun playSearchCommand(context: Context, navigator: CarNavigator, heard: String): String? {
-        var query = after(heard, PLAY_TRIGGERS) ?: return null
-        query = query.removePrefix("some ").trim()
-        if (query.isEmpty() || query in RESUME_WORDS) return null
+    private suspend fun playSearchCommand(context: Context, navigator: CarNavigator, wantedQuery: String): String {
+        var query = wantedQuery
         val media = CarServices.media
 
         // "play Daft Punk on Metrolist": switch to that app first, if it's one we know.
@@ -271,31 +244,27 @@ object AssistantCommands {
         return "Looking for $query on $app."
     }
 
-    private fun mediaCommand(heard: String): String? {
+    private fun mediaCommand(command: VoiceCommand): String? {
         val media = CarServices.media
-        return when {
-            "pause" in heard || heard.startsWith("stop") || heard == "quiet" || heard == "shut up" -> {
+        return when (command) {
+            VoiceCommand.Pause -> {
                 media.pause()
                 VoiceFocus.afterRelease { media.pause() }
                 "Paused."
             }
-            "resume" in heard || "unpause" in heard || heard in RESUME_PHRASES ||
-                (heard.startsWith("play") && "playing" !in heard) -> {
+            VoiceCommand.Resume -> {
                 if (!media.now.value.playing) media.togglePlay()
                 "Playing."
             }
-            "next" in heard || "skip" in heard || heard.startsWith("change the song") -> {
+            VoiceCommand.Next -> {
                 media.next()
                 "Skipping."
             }
-            "previous" in heard || "last song" in heard || "back song" in heard || "go back a song" in heard ||
-                "play that again" in heard || "replay" in heard -> {
+            VoiceCommand.Previous -> {
                 media.previous()
                 "Playing the previous track."
             }
-            ("what" in heard && "playing" in heard) || "what song" in heard || "who sings" in heard ||
-                "who's singing" in heard || "who is singing" in heard || "what's this song" in heard ||
-                "name of this song" in heard -> {
+            VoiceCommand.NowPlaying -> {
                 val now = media.now.value
                 if (now.isActive) listOf(now.title, now.artist).filter { it.isNotBlank() }.joinToString(" by ")
                 else "Nothing's playing."
@@ -304,56 +273,46 @@ object AssistantCommands {
         }
     }
 
-    private fun navCommand(navigator: CarNavigator, heard: String): String? = when {
-        heard == "go back" || heard == "back" -> {
+    private fun screenCommand(navigator: CarNavigator, command: VoiceCommand): String? = when (command) {
+        VoiceCommand.Back -> {
             navigator.back()
             "Going back."
         }
-        heard in EXIT_WORDS -> {
+        VoiceCommand.Exit -> {
             BuiltInApps.Exit.open(navigator)
             "Back to the car's screen."
         }
-        "go home" in heard || heard == "home" || heard == "home screen" || "go to the home screen" in heard -> {
+        VoiceCommand.Home -> {
             navigator.home()
             "Heading home."
         }
-        "open apps" in heard || heard == "apps" || "app list" in heard || "all apps" in heard || "my apps" in heard || heard == "go to apps" -> {
+        VoiceCommand.Apps -> {
             navigator.apps()
             "Here are your apps."
         }
-        "settings" in heard -> {
+        VoiceCommand.Settings -> {
             navigator.settings()
             "Opening settings."
         }
-        "vehicle data" in heard || "car data" in heard -> {
+        VoiceCommand.VehicleData ->
             if (CarSettings.experimentalFeaturesEnabled.value && CarSettings.carSensorsEnabled.value) {
                 navigator.vehicleData()
                 "Opening vehicle data."
             } else {
                 "Vehicle data is off. Turn it on under experimental features in settings."
             }
-        }
         else -> null
     }
 
-    private fun infoCommand(heard: String): String? = when {
-        "what time" in heard || "what's the time" in heard || heard == "time" || "the time" in heard ->
-            "It's ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())}."
-        "weather" in heard || "going to rain" in heard || "gonna rain" in heard || "how hot" in heard ||
-            "how cold" in heard || "temperature outside" in heard -> {
-            val data = (Weather.state.value as? WeatherState.Ready)?.data
-            if (data != null) "${data.temp}${data.tempUnit} and ${Weather.describe(data.code)} in ${data.place}."
-            else "I don't have the weather yet."
-        }
-        else -> null
+    private fun infoCommand(command: VoiceCommand): String = if (command == VoiceCommand.Time) {
+        "It's ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())}."
+    } else {
+        val data = (Weather.state.value as? WeatherState.Ready)?.data
+        if (data != null) "${data.temp}${data.tempUnit} and ${Weather.describe(data.code)} in ${data.place}."
+        else "I don't have the weather yet."
     }
 
-    private suspend fun callCommand(context: Context, heard: String): String? {
-        val name = (
-            after(heard, CALL_TRIGGERS)
-                ?: GIVE_A_CALL.find(heard)?.groupValues?.get(1)
-                ?: return null
-            ).replace(Regex(" (?:on|at) (?:their |his |her )?(?:mobile|cell|phone|home|work)$"), "").trim()
+    private suspend fun callCommand(context: Context, name: String): String {
         if (name.isBlank()) return "Who should I call?"
         if (!hasCallPermissions(context)) return "Gearslip needs the phone and contacts permissions first, from the phone screen."
 
@@ -365,40 +324,27 @@ object AssistantCommands {
         return "Calling ${match.name}."
     }
 
+    /** Null when there's no app by that name. */
     private suspend fun openAppCommand(
         context: Context,
         navigator: CarNavigator,
         frame: CarEnvironment.Frame,
-        heard: String,
+        name: String,
     ): String? {
-        val name = (after(heard, OPEN_TRIGGERS) ?: return null)
-            .removePrefix("the ").removePrefix("my ").removeSuffix(" app").trim()
-        if (name.isBlank()) return null
         val wanted = APP_NICKNAMES[name] ?: name
 
         // Gearslip's own apps come first in the list, so "phone" opens its dialer, not the phone's.
-        val match = bestMatch(allEntries(context), wanted) { it.label }
-            ?: return "I couldn't find an app called $name."
+        val match = bestMatch(allEntries(context), wanted) { it.label } ?: return null
 
         launchEntry(match, navigator, frame)
         return "Opening ${match.label}."
     }
-
-    private val EXIT_WORDS = setOf("exit", "exit gearslip", "close gearslip", "quit", "quit gearslip", "open exit")
 
     /** Other names people use for Gearslip's own apps. */
     private val APP_NICKNAMES = mapOf(
         "web" to "browser", "internet" to "browser", "the web" to "browser", "web browser" to "browser",
         "dialer" to "phone", "the dialer" to "phone", "keypad" to "phone",
         "screen share" to "screen sharing", "screen mirroring" to "screen sharing", "mirroring" to "screen sharing",
-    )
-
-    private val NAVIGATE_TRIGGERS = listOf(
-        "navigate to ", "navigate me to ", "directions to ", "get directions to ", "give me directions to ",
-        "take me to ", "drive to ", "drive me to ", "get me to ", "go to ", "head to ", "route to ",
-        "how do i get to ", "show me the way to ", "find a route to ", "navigation to ", "get to ",
-        // Last, so "navigate to" wins: the recognizer sometimes drops the "to".
-        "navigate me ", "navigate ", "find me the nearest ", "find the nearest ", "find the closest ",
     )
 
     private val ARTICLES = setOf("a", "an", "the", "some")
@@ -409,33 +355,7 @@ object AssistantCommands {
     )
     private val PLACE_TAILS = listOf(" near me", " nearby", " near here", " around here", " close by", " closest to me")
 
-    private val PLAY_TRIGGERS = listOf("play me ", "play ", "put on ", "listen to ", "i want to hear ", "shuffle ")
-
-    private val GIVE_A_CALL = Regex("^give (.+) a (?:call|ring)$")
-
-    private val CALL_TRIGGERS = listOf("call ", "phone ", "dial ", "ring ", "make a call to ", "place a call to ", "start a call with ")
-
-    private val OPEN_TRIGGERS = listOf("open ", "launch ", "start ", "go to ", "switch to ", "show me ", "bring up ", "pull up ")
-
-    /** Screens "go to X" means rather than a place. */
-    private val SCREEN_WORDS = setOf("settings", "home", "the home screen", "home screen", "apps", "my apps", "all apps")
-
-    /** Padding stripped from the front of a command, longest first where they overlap. */
-    private val LEAD_FILLERS = listOf(
-        "hey gearslip", "ok gearslip", "okay gearslip", "gearslip", "hey", "ok", "okay", "um", "uh", "so",
-        "please", "can you please", "can you", "could you", "would you", "will you", "can i", "could i",
-        "i want you to", "i want to", "i'd like to", "i would like to", "i wanna", "i need to", "i need you to",
-        "let's", "lets", "go ahead and", "just", "now", "quickly",
-    )
-
-    /** Longest first, so "right now" goes whole rather than leaving "right". */
-    private val TAIL_FILLERS = listOf("thank you very much", "thank you", "right now", "for me", "please", "thanks", "now")
-
     private const val APP_CONNECT_MS = 5_000L
 
-    private val HELP_WORDS = setOf("help", "commands", "voice commands", "list commands", "show commands")
-
     private val RESUME_WORDS = setOf("music", "the music", "some music", "something", "it", "again", "that", "my music")
-
-    private val RESUME_PHRASES = setOf("keep playing", "continue", "keep going", "start the music", "music on", "turn the music back on")
 }

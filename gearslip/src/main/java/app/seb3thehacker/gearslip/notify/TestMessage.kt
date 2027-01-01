@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.notify
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -44,6 +45,8 @@ object TestMessage {
         GearslipLog.i("test message: posted \"$text\" from $name")
     }
 
+    // Without notification permission the post fails inside runCatching.
+    @SuppressLint("MissingPermission")
     private fun show(context: Context, style: NotificationCompat.MessagingStyle) {
         val manager = context.getSystemService(NotificationManager::class.java)
         // High importance, like a real messaging app's chats: lower ones never pop up in the car.

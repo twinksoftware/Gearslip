@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.car.theme.DarkStyle
 import android.content.Context
@@ -7,18 +8,64 @@ import app.seb3thehacker.gearslip.AppSettings
 import app.seb3thehacker.gearslip.audio.CarAudio
 import app.seb3thehacker.gearslip.car.theme.GsTheme
 import app.seb3thehacker.gearslip.car.theme.GsThemes
+import app.seb3thehacker.gearslip.notify.CarNotifications
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class NightMode { AUTO, DAY, NIGHT }
 
-/** Distances and temperatures. [AUTO] goes by the phone's region. */
-enum class Units { AUTO, IMPERIAL, METRIC }
+/**
+ * Distances, speeds and temperatures. [AUTO] goes by the phone's region. [UK] is the British
+ * mix: miles and mph on the road, yards for the last stretch, but °C for the weather.
+ */
+enum class Units { AUTO, IMPERIAL, UK, METRIC }
+
+/** What each kind of reading is shown in, once [Units.AUTO] has been settled. */
+data class UnitSystem(
+    /** Miles and mph rather than km and km/h. */
+    val miles: Boolean,
+    /** Short distances in yards rather than feet. Only means anything with [miles]. */
+    val yards: Boolean,
+    val fahrenheit: Boolean,
+) {
+    companion object {
+        val METRIC = UnitSystem(miles = false, yards = false, fahrenheit = false)
+        val US = UnitSystem(miles = true, yards = false, fahrenheit = true)
+        val UK = UnitSystem(miles = true, yards = true, fahrenheit = false)
+
+        /** Countries that still drive in miles with feet and °F. */
+        private val US_REGIONS = setOf("US", "LR", "MM")
+
+        /** The UK and the Crown Dependencies: miles and yards on the road signs, °C on the forecast. */
+        private val UK_REGIONS = setOf("GB", "IM", "JE", "GG")
+
+        /**
+         * The units for a [country] (ISO 3166 code). [temperaturePref] is the locale's "mu"
+         * extension ("celsius", "fahrenhe"), which Android 14's regional preferences set when
+         * the user picks a temperature unit; it wins over the region's own habit.
+         */
+        fun forRegion(country: String, temperaturePref: String? = null): UnitSystem {
+            val base = when (country.uppercase()) {
+                in US_REGIONS -> US
+                in UK_REGIONS -> UK
+                else -> METRIC
+            }
+            return when (temperaturePref?.lowercase()) {
+                "celsius", "kelvin" -> base.copy(fahrenheit = false)
+                "fahrenhe" -> base.copy(fahrenheit = true)
+                else -> base
+            }
+        }
+
+        fun forLocale(locale: java.util.Locale): UnitSystem =
+            forRegion(locale.country, runCatching { locale.getUnicodeLocaleType("mu") }.getOrNull())
+    }
+}
 
 /** Where a new message shows: [NAV_BAR] turns the clock button into it, [CARD] floats a card top right. */
 
 /** The car UI's own colours. Separate from [NightMode], which is about the light outside (the map). */
-enum class AppTheme { PHONE, LIGHT, DARK }
+enum class AppTheme { PHONE, AUTO, LIGHT, DARK }
 
 /** A screen's width and height in pixels, as someone typed it: "1280x480". */
 data class ScreenSize(val width: Int, val height: Int) {
@@ -52,6 +99,21 @@ enum class PreviewSize { LAST_CAR, FILL, CUSTOM }
 enum class VideoQuality(val maxShortSide: Int) { LIGHT(720), STANDARD(1080), HIGH(2160) }
 
 /**
+ * How much of the picture's data budget the car gets, on top of the quality above. [AUTO] is the
+ * usual rate; [HIGHER] and [HIGHEST] raise it by half and by double, for a dark or AMOLED map that
+ * shows blocks. The encoder's own limit still applies, and a Wi-Fi link that can't keep up still
+ * makes the rate back off.
+ */
+/**
+ * What the car's screen speaks. [ANDROID_AUTO] works over a cable or Wi-Fi and needs a car
+ * certificate. [CARPLAY] is wireless only and needs none, since the phone checks the car rather
+ * than the other way round. CarPlay is a beta.
+ */
+enum class CarSystem { ANDROID_AUTO, CARPLAY }
+
+enum class VideoBitrate(val share: Float) { AUTO(1f), HIGHER(1.5f), HIGHEST(2f) }
+
+/**
  * How the car's taps map onto the screen. [AUTO] sends them as the car reports them, the way the
  * 2018 Uconnect needs, until one lands outside the picture, which shows the car is reporting in
  * its touch panel's own size; from then on they're scaled. [AS_SENT] and [SCALED] fix the choice.
@@ -60,6 +122,9 @@ enum class TouchScale { AUTO, AS_SENT, SCALED }
 
 /** When the nav bar gets out of the way: never, during a route, or whenever the map is up. */
 enum class NavBarMode { SHOW, HIDE_NAVIGATING, HIDE }
+
+/** Which edge of the car screen the nav bar runs along. */
+enum class NavBarPosition { BOTTOM, LEFT, RIGHT }
 
 /**
  * Settings changed from the car screen itself. Held as flows so the car UI reacts the moment a
@@ -72,6 +137,9 @@ object CarSettings {
     private const val KEY_MAP_SIZE = "car_map_size"
     private const val KEY_OPEN = "car_open_on_connect"
     private const val KEY_NIGHT = "car_night_mode"
+    private const val KEY_HIDE_MESSAGE_TEXT = "car_hide_message_text"
+    private const val KEY_AUTO_SEND_REPLIES = "car_auto_send_replies"
+    private const val KEY_DO_NOT_DISTURB = "car_do_not_disturb"
     private const val KEY_PIPE_AUDIO = "car_pipe_audio"
     private const val KEY_AUDIO_CARS = "car_audio_through_gearslip_cars"
     private const val KEY_CAR_ROUTES = "car_audio_route_per_car"
@@ -88,6 +156,7 @@ private const val KEY_LOCATION_WARNING = "car_location_warning"
     private const val KEY_PLAYER_TITLE = "car_player_title"
     private const val KEY_PLAYER_LEFT = "car_player_left"
     private const val KEY_NAV_MIC = "car_nav_mic"
+private const val KEY_SEE_THROUGH = "car_see_through"
 private const val KEY_APP_COLORS = "car_app_colors"
     private const val KEY_DEFAULT_HIDDEN = "car_default_hidden"
     private const val KEY_THEME = "car_app_theme"
@@ -99,21 +168,29 @@ private const val KEY_APP_COLORS = "car_app_colors"
     private const val KEY_EXPERIMENTAL_FEATURES = "car_experimental_features"
     private const val KEY_SYSTEM_SPEECH = "car_system_speech"
     private const val KEY_CAR_SENSORS = "car_sensors_enabled"
+    private const val KEY_PASSENGER_UNLOCK = "car_passenger_unlock"
+    private const val KEY_LOCKED_PHONE_APPS = "car_locked_phone_apps"
     private const val KEY_ADAPTIVE_VIDEO = "adaptive_video_enabled"
 private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private const val KEY_DEBUG_BADGE = "debug_badge"
     private const val KEY_SEEN_SAFETY_WARNING = "car_seen_safety_warning"
     private const val KEY_UNITS = "car_units"
     private const val KEY_NAV_BAR = "car_nav_bar"
+    private const val KEY_NAV_BAR_POSITION = "car_nav_bar_position"
+    private const val KEY_NAV_BAR_SIZE = "car_nav_bar_size"
     private const val KEY_SCREEN_SIZE = "car_screen_size"
     private const val KEY_SCREEN_FIT = "car_screen_fit"
     private const val KEY_PREVIEW_SIZE = "preview_size"
     private const val KEY_PREVIEW_CUSTOM = "preview_custom_size"
     private const val KEY_VIDEO_QUALITY = "car_video_quality"
+    private const val KEY_VIDEO_BITRATE = "car_video_bitrate"
+    private const val KEY_CAR_SYSTEM = "car_system"
+    private const val KEY_SHIZUKU_ONLY = "car_shizuku_only"
     private const val KEY_TOUCH_SCALE = "car_touch_scale"
     private const val KEY_SPEECH_SERVER = "speech_server_url"
     private const val KEY_SPEECH_SERVER_MODEL = "speech_server_model"
     private const val KEY_SPEECH_SERVER_KEY = "speech_server_key"
+    private const val KEY_VOICE_ASSISTANT = "voice_assistant"
     private const val KEY_AI_SERVER = "ai_server_url"
     private const val KEY_AI_SERVER_MODEL = "ai_server_model"
     private const val KEY_AI_SERVER_KEY = "ai_server_key"
@@ -151,6 +228,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val playerLeftFlow = MutableStateFlow(false)
     private val navMicFlow = MutableStateFlow(true)
     private val appColorsFlow = MutableStateFlow(true)
+    private val seeThroughFlow = MutableStateFlow(true)
     private val themeFlow = MutableStateFlow(AppTheme.PHONE)
     val appTheme: StateFlow<AppTheme> = themeFlow
     private val darkStyleFlow = MutableStateFlow(DarkStyle.BLACK)
@@ -167,7 +245,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     private val experimentalFeaturesFlow = MutableStateFlow(false)
     private val systemSpeechFlow = MutableStateFlow(false)
     private val carSensorsFlow = MutableStateFlow(false)
-    private val adaptiveVideoFlow = MutableStateFlow(false)
+    private val passengerUnlockFlow = MutableStateFlow(false)
+    private val lockedPhoneAppsFlow = MutableStateFlow(false)
+    private val adaptiveVideoFlow = MutableStateFlow(true)
     private val clusterVideoFlow = MutableStateFlow(true)
     private val debugBadgeFlow = MutableStateFlow(true)
     private val seenSafetyWarningFlow = MutableStateFlow(false)
@@ -210,6 +290,31 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Takes effect the next time the car connects: the video size is agreed at the start. */
     val videoQuality: StateFlow<VideoQuality> = videoQualityFlow
     val touchScale: StateFlow<TouchScale> = touchScaleFlow
+
+    private val carSystemFlow = MutableStateFlow(CarSystem.ANDROID_AUTO)
+
+    /** The driver's choice; see [CarSystem]. Use [carPlay] to ask whether CarPlay is in use. */
+    val carSystem: StateFlow<CarSystem> = carSystemFlow
+
+    /** CarPlay chosen. */
+    val carPlay: Boolean
+        get() = carSystemFlow.value == CarSystem.CARPLAY
+
+    fun setCarSystem(system: CarSystem) {
+        carSystemFlow.value = system
+        AppSettings.putString(app, KEY_CAR_SYSTEM, system.name)
+        AppSettings.applyGearslipEnabled(app)
+    }
+
+    private val videoBitrateFlow = MutableStateFlow(VideoBitrate.AUTO)
+
+    /** Takes effect the next time the car connects, like [videoQuality]. */
+    val videoBitrate: StateFlow<VideoBitrate> = videoBitrateFlow
+
+    fun setVideoBitrate(bitrate: VideoBitrate) {
+        videoBitrateFlow.value = bitrate
+        AppSettings.putString(app, KEY_VIDEO_BITRATE, bitrate.name)
+    }
 
     fun setVideoQuality(quality: VideoQuality) {
         videoQualityFlow.value = quality
@@ -255,6 +360,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         AppSettings.putString(app, KEY_AI_SERVER_KEY, server.key.trim())
     }
 
+    private val voiceAssistantFlow = MutableStateFlow<AssistantChoice>(AssistantChoice.None)
+
+    /** Who gets the phrases Gearslip has no command for. */
+    val voiceAssistant: StateFlow<AssistantChoice> = voiceAssistantFlow
+
+    fun setVoiceAssistant(choice: AssistantChoice) {
+        voiceAssistantFlow.value = choice
+        AppSettings.putString(app, KEY_VOICE_ASSISTANT, choice.encode())
+    }
+
     private val appCommandsFlow = MutableStateFlow(false)
 
     /** Other apps may send the assistant commands (see [AssistantLink]). Off until the driver allows it. */
@@ -273,6 +388,19 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
      * Spotify, still reach the car.
      */
     val shizukuAudio: StateFlow<Boolean> = shizukuAudioFlow
+
+    private val shizukuOnlyFlow = MutableStateFlow(false)
+
+    /**
+     * With Shizuku chosen, stay silent rather than fall back to sharing the screen when Shizuku
+     * isn't ready or can't record. Without it, the screen-share prompt comes up instead.
+     */
+    val shizukuOnly: StateFlow<Boolean> = shizukuOnlyFlow
+
+    fun setShizukuOnly(on: Boolean) {
+        shizukuOnlyFlow.value = on
+        AppSettings.putString(app, KEY_SHIZUKU_ONLY, on.toString())
+    }
 
     fun setShizukuAudio(on: Boolean) {
         shizukuAudioFlow.value = on
@@ -330,6 +458,26 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         AppSettings.putString(app, KEY_NAV_BAR, mode.name)
     }
 
+    private val navBarPositionFlow = MutableStateFlow(NavBarPosition.BOTTOM)
+    val navBarPosition: StateFlow<NavBarPosition> = navBarPositionFlow
+
+    fun setNavBarPosition(position: NavBarPosition) {
+        navBarPositionFlow.value = position
+        AppSettings.putString(app, KEY_NAV_BAR_POSITION, position.name)
+    }
+
+    /** [navBarSize] when the bar follows the Size setting. */
+    const val SIZE_AS_SCREEN = 0f
+    private val navBarSizeFlow = MutableStateFlow(SIZE_AS_SCREEN)
+
+    /** The nav bar's own size, in the same steps as [scale], for a bar bigger than the rest (#166). */
+    val navBarSize: StateFlow<Float> = navBarSizeFlow
+
+    fun setNavBarSize(size: Float) {
+        navBarSizeFlow.value = size
+        AppSettings.putString(app, KEY_NAV_BAR_SIZE, size.toString())
+    }
+
 
     private val whatsNewFlow = MutableStateFlow(true)
     private val whatsNewSeenFlow = MutableStateFlow(0)
@@ -360,11 +508,12 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
 
 
 
-    /** Whether to show miles, feet and °F; [Units.AUTO] follows the countries that still use them. */
-    fun imperial(): Boolean = when (unitsFlow.value) {
-        Units.IMPERIAL -> true
-        Units.METRIC -> false
-        Units.AUTO -> java.util.Locale.getDefault().country in setOf("US", "LR", "MM")
+    /** The units to show things in; [Units.AUTO] follows the phone's region. */
+    fun unitSystem(): UnitSystem = when (unitsFlow.value) {
+        Units.IMPERIAL -> UnitSystem.US
+        Units.UK -> UnitSystem.UK
+        Units.METRIC -> UnitSystem.METRIC
+        Units.AUTO -> UnitSystem.forLocale(java.util.Locale.getDefault())
     }
 
     fun setUnits(units: Units) {
@@ -404,6 +553,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Nav bar buttons, the Apps page and app screens wear the colour each app's icon is drawn on. */
     val appColors: StateFlow<Boolean> = appColorsFlow
 
+    /** Cards over the map let it show faintly, and the map buttons fade. Off makes them solid. */
+    val seeThrough: StateFlow<Boolean> = seeThroughFlow
+
     /** Lyrics from BetterLyrics and KuGou as well as LRCLIB; off sends song details to LRCLIB only. */
 
     val scale: StateFlow<Float> = scaleFlow
@@ -441,6 +593,35 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     }
     val openOnConnect: StateFlow<String> = openFlow
     val nightMode: StateFlow<NightMode> = nightFlow
+
+    private val hideMessageTextFlow = MutableStateFlow(false)
+    private val doNotDisturbFlow = MutableStateFlow(false)
+    private val autoSendRepliesFlow = MutableStateFlow(false)
+
+    /** Passengers can read the car screen: show who wrote, but not what. */
+    val hideMessageText: StateFlow<Boolean> = hideMessageTextFlow
+
+    /** No popups; notifications still collect in the list. */
+    val doNotDisturb: StateFlow<Boolean> = doNotDisturbFlow
+
+    /** A voice reply sends by itself after it's read back. Off, Gearslip asks first. */
+    val autoSendReplies: StateFlow<Boolean> = autoSendRepliesFlow
+
+    fun setAutoSendReplies(on: Boolean) {
+        autoSendRepliesFlow.value = on
+        AppSettings.putString(app, KEY_AUTO_SEND_REPLIES, on.toString())
+    }
+
+    fun setHideMessageText(on: Boolean) {
+        hideMessageTextFlow.value = on
+        AppSettings.putString(app, KEY_HIDE_MESSAGE_TEXT, on.toString())
+    }
+
+    fun setDoNotDisturb(on: Boolean) {
+        doNotDisturbFlow.value = on
+        AppSettings.putString(app, KEY_DO_NOT_DISTURB, on.toString())
+        if (on) CarNotifications.hidePopup()
+    }
 
     /**
      * Whether a media app's sound is captured and sent over the car link. On by default, since
@@ -500,10 +681,10 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     /** Gearslip reads the map app's turns aloud on the car's directions channel; see DirectionsVoice. */
     val speakDirections: StateFlow<Boolean> = speakDirectionsFlow
 
-    /** The edge of the car screen on the turn's side glows as the turn comes up. */
+    /** The edge of the car screen on the turn's side glows as the turn comes up. Experimental: applies only while [experimentalFeaturesEnabled] is on too. */
     val turnGlow: StateFlow<Boolean> = turnGlowFlow
 
-    /** A short chime from the turn's side of the car (or rising for right, falling for left) just before it. */
+    /** A short chime from the turn's side of the car (or rising for right, falling for left) just before it. Experimental, as [turnGlow]. */
     val turnChime: StateFlow<Boolean> = turnChimeFlow
 
     /** The turns go out on the music channel instead, for cars the directions channel upsets. */
@@ -544,6 +725,25 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
      * for why the raw sensor feed it shows is worth gating - the field labels are unverified.
      */
     val carSensorsEnabled: StateFlow<Boolean> = carSensorsFlow
+
+    /**
+     * Lets a passenger unlock parts of the driving lock for a few minutes: see [DrivingLock].
+     * Off by default, and applies only while [experimentalFeaturesEnabled] is on too.
+     */
+    val passengerUnlock: StateFlow<Boolean> = passengerUnlockFlow
+
+    /** [passengerUnlock] as it applies right now, with the experimental switch taken in. */
+    val passengerUnlockActive: Boolean get() = passengerUnlockFlow.value && experimentalFeaturesFlow.value
+
+    /**
+     * Phone apps open on the car screen without the phone being unlocked first: see [PhoneAppUnlock].
+     * Off by default, and applies only while [experimentalFeaturesEnabled] is on too. Set on the
+     * phone only, so nobody at the car's screen can turn it on.
+     */
+    val lockedPhoneApps: StateFlow<Boolean> = lockedPhoneAppsFlow
+
+    /** [lockedPhoneApps] as it applies right now, with the experimental switch taken in. */
+    val lockedPhoneAppsActive: Boolean get() = lockedPhoneAppsFlow.value && experimentalFeaturesFlow.value
 
     /**
      * Video bitrate that backs off when the car, or the Wi-Fi to it, falls behind. Takes effect
@@ -599,6 +799,7 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         playerLeftFlow.value = AppSettings.getString(app, KEY_PLAYER_LEFT, "false") == "true"
         navMicFlow.value = AppSettings.getString(app, KEY_NAV_MIC, "true") == "true"
         appColorsFlow.value = AppSettings.getString(app, KEY_APP_COLORS, "true") == "true"
+        seeThroughFlow.value = AppSettings.getString(app, KEY_SEE_THROUGH, "true") == "true"
         pipeAudioFlow.value = AppSettings.getString(app, KEY_PIPE_AUDIO, "true") == "true"
         // Until the driver sets it, on for USB audio and off for Bluetooth, where the map app's
         // own voice already reaches the car.
@@ -608,9 +809,13 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         turnChimeFlow.value = AppSettings.getString(app, KEY_TURN_CHIME, "false") == "true"
         bluetoothWarningFlow.value = AppSettings.getString(app, KEY_BLUETOOTH_WARNING, "true") == "true"
         locationWarningFlow.value = AppSettings.getString(app, KEY_LOCATION_WARNING, "true") == "true"
+        autoSendRepliesFlow.value = AppSettings.getString(app, KEY_AUTO_SEND_REPLIES, "false") == "true"
+        hideMessageTextFlow.value = AppSettings.getString(app, KEY_HIDE_MESSAGE_TEXT, "false") == "true"
+        doNotDisturbFlow.value = AppSettings.getString(app, KEY_DO_NOT_DISTURB, "false") == "true"
         nightFlow.value = runCatching {
             NightMode.valueOf(AppSettings.getString(app, KEY_NIGHT, NightMode.AUTO.name))
         }.getOrDefault(NightMode.AUTO)
+        CarEnvironment.attach(app)
         pinnedFlow.value = AppSettings.getString(app, KEY_PINNED, "")
             .split(",").filter { it.isNotEmpty() }.toSet()
         appOrderFlow.value = AppSettings.getString(app, KEY_APP_ORDER, "")
@@ -626,7 +831,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
             else -> runCatching { android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(app) }.getOrDefault(false)
         }
         carSensorsFlow.value = AppSettings.getString(app, KEY_CAR_SENSORS, "false") == "true"
-        adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "false") == "true"
+        passengerUnlockFlow.value = AppSettings.getString(app, KEY_PASSENGER_UNLOCK, "false") == "true"
+        lockedPhoneAppsFlow.value = AppSettings.getString(app, KEY_LOCKED_PHONE_APPS, "false") == "true"
+        adaptiveVideoFlow.value = AppSettings.getString(app, KEY_ADAPTIVE_VIDEO, "true") == "true"
         clusterVideoFlow.value = AppSettings.getString(app, KEY_CLUSTER_VIDEO, "true") == "true"
         debugBadgeFlow.value = AppSettings.getString(app, KEY_DEBUG_BADGE, "true") == "true"
         seenSafetyWarningFlow.value = AppSettings.getString(app, KEY_SEEN_SAFETY_WARNING, "false") == "true"
@@ -644,9 +851,20 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
         navBarFlow.value = runCatching {
             NavBarMode.valueOf(AppSettings.getString(app, KEY_NAV_BAR, NavBarMode.SHOW.name))
         }.getOrDefault(NavBarMode.SHOW)
+        navBarPositionFlow.value = runCatching {
+            NavBarPosition.valueOf(AppSettings.getString(app, KEY_NAV_BAR_POSITION, NavBarPosition.BOTTOM.name))
+        }.getOrDefault(NavBarPosition.BOTTOM)
+        navBarSizeFlow.value = AppSettings.getString(app, KEY_NAV_BAR_SIZE, "").toFloatOrNull() ?: SIZE_AS_SCREEN
         videoQualityFlow.value = runCatching {
             VideoQuality.valueOf(AppSettings.getString(app, KEY_VIDEO_QUALITY, VideoQuality.STANDARD.name))
         }.getOrDefault(VideoQuality.STANDARD)
+        carSystemFlow.value = runCatching {
+            CarSystem.valueOf(AppSettings.getString(app, KEY_CAR_SYSTEM, CarSystem.ANDROID_AUTO.name))
+        }.getOrDefault(CarSystem.ANDROID_AUTO)
+        videoBitrateFlow.value = runCatching {
+            VideoBitrate.valueOf(AppSettings.getString(app, KEY_VIDEO_BITRATE, VideoBitrate.AUTO.name))
+        }.getOrDefault(VideoBitrate.AUTO)
+        shizukuOnlyFlow.value = AppSettings.getString(app, KEY_SHIZUKU_ONLY, "false") == "true"
         touchScaleFlow.value = runCatching {
             TouchScale.valueOf(AppSettings.getString(app, KEY_TOUCH_SCALE, TouchScale.AUTO.name))
         }.getOrDefault(TouchScale.AUTO)
@@ -660,6 +878,9 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
             AppSettings.getString(app, KEY_AI_SERVER_MODEL, ""),
             AppSettings.getString(app, KEY_AI_SERVER_KEY, ""),
         )
+        // A driver who set up an AI server before there was a choice keeps it.
+        voiceAssistantFlow.value = AssistantChoice.decode(AppSettings.getString(app, KEY_VOICE_ASSISTANT, ""))
+            ?: if (aiServerFlow.value.on) AssistantChoice.Server else AssistantChoice.None
         shizukuAudioFlow.value = AppSettings.getString(app, KEY_SHIZUKU_AUDIO, "false") == "true"
         appCommandsFlow.value = AppSettings.getString(app, KEY_APP_COMMANDS, "false") == "true"
         whatsNewFlow.value = AppSettings.getString(app, KEY_WHATS_NEW, "true") == "true"
@@ -719,6 +940,11 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setAppColors(on: Boolean) {
         appColorsFlow.value = on
         AppSettings.putString(app, KEY_APP_COLORS, on.toString())
+    }
+
+    fun setSeeThrough(on: Boolean) {
+        seeThroughFlow.value = on
+        AppSettings.putString(app, KEY_SEE_THROUGH, on.toString())
     }
 
     fun setNavMic(on: Boolean) {
@@ -802,6 +1028,16 @@ private const val KEY_CLUSTER_VIDEO = "cluster_video_enabled"
     fun setClusterVideoEnabled(on: Boolean) {
         clusterVideoFlow.value = on
         AppSettings.putString(app, KEY_CLUSTER_VIDEO, on.toString())
+    }
+
+    fun setPassengerUnlock(on: Boolean) {
+        passengerUnlockFlow.value = on
+        AppSettings.putString(app, KEY_PASSENGER_UNLOCK, on.toString())
+    }
+
+    fun setLockedPhoneApps(on: Boolean) {
+        lockedPhoneAppsFlow.value = on
+        AppSettings.putString(app, KEY_LOCKED_PHONE_APPS, on.toString())
     }
 
     fun setCarSensorsEnabled(on: Boolean) {

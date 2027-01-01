@@ -1,19 +1,14 @@
 package app.seb3thehacker.gearslip.speech
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import app.seb3thehacker.gearslip.GearslipLog
-import app.seb3thehacker.gearslip.audio.CarMic
 import app.seb3thehacker.gearslip.car.CarSettings
 import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
@@ -50,18 +45,19 @@ object SpeechEngine {
     /** Said when the chosen model hasn't been downloaded yet. */
     const val NOT_DOWNLOADED = "Download a voice model in Gearslip's settings on the phone first."
 
-    private const val RATE = 16_000
-    private const val CHUNK = 1_600 // 100 ms
+    private const val RATE = Microphones.RATE
+    private const val CHUNK = Microphones.CHUNK
     private const val MAX_S = 15f
     /** Quiet before the first word that counts as "nobody spoke". */
     private const val NO_SPEECH_S = 6f
     /** Quiet after the last word that ends the phrase. */
     private const val END_SILENCE_S = 1.0f
+    /** The same three limits for a dictated message, where people stop to think between words. */
+    internal const val LONG_PAUSE_MS = 2_500L
+    private const val LONG_NO_SPEECH_MS = 10_000L
+    private const val LONG_MAX_S = 30f
     private const val CUE_VOLUME = 80
     private const val IDLE_UNLOAD_MS = 5 * 60_000L
-    /** How long the car gets to start sending once asked, before the phone's microphone takes over. */
-    private const val CAR_FIRST_AUDIO_MS = 1_500L
-    private const val CAR_GAP_MS = 1_000L
     private const val CUE_MS = 150
     /** The car plays what the phone sends a moment late; waiting this out keeps the beep off the recording. */
     private const val CUE_TAIL_MS = 250L
@@ -135,11 +131,12 @@ object SpeechEngine {
      * Listens for one phrase. [cue] plays a short tone first, so the driver knows when to talk.
      * [onPartial] gets the words so far as they're recognized, [onSpeaking] fires at the first
      * word, [onHeard] when the driver stops; [onResult] gets the text, [onError] a sentence fit to
-     * show on the car screen.
+     * show on the car screen. [long] gives a dictated message more time: see [LONG_PAUSE_MS].
      */
     fun listen(
         context: Context,
         cue: Boolean = true,
+        long: Boolean = false,
         onSpeaking: () -> Unit = {},
         onPartial: (String) -> Unit = {},
         onListening: () -> Unit = {},
@@ -159,11 +156,12 @@ object SpeechEngine {
             worker.execute {
                 if (id != run) return@execute
                 VoiceFocus.acquire(app)
+                AppMic.voiceStarts(this, wait = true)
                 try {
                     if (cue) cue()
                     if (id != run) return@execute
                     post(onListening)
-                    val wav = record(id, onSpeaking = { post(onSpeaking) }) ?: return@execute post { onError("Didn't catch that.") }
+                    val wav = record(id, long, onSpeaking = { post(onSpeaking) }) ?: return@execute post { onError("Didn't catch that.") }
                     if (id != run) return@execute
                     post(onHeard)
                     val text = ServerSpeech.transcribe(server, wav).let(::clean)
@@ -174,6 +172,7 @@ object SpeechEngine {
                     GearslipLog.e("speech: listening failed", t)
                     post { onError("The microphone isn't available right now.") }
                 } finally {
+                    AppMic.voiceEnds(this)
                     VoiceFocus.release()
                 }
             }
@@ -187,15 +186,17 @@ object SpeechEngine {
             if (!SpeechModels.isReady(app, SpeechModels.selected.value)) return@execute post { onError(NOT_DOWNLOADED) }
             val r = ensureLoaded(app) ?: return@execute post { onError(NOT_LOADED) }
             VoiceFocus.acquire(app)
+            AppMic.voiceStarts(this, wait = true)
             val text = try {
                 if (cue) cue()
                 if (id != run) return@execute
                 post(onListening)
-                stream(app, r, id, onSpeaking = { post(onSpeaking) }, onPartial = { post { onPartial(it) } }, onStopped = { post(onHeard) })
+                stream(app, r, id, long, onSpeaking = { post(onSpeaking) }, onPartial = { post { onPartial(it) } }, onStopped = { post(onHeard) })
             } catch (t: Throwable) {
                 GearslipLog.e("speech: listening failed", t)
                 return@execute post { onError("The microphone isn't available right now.") }
             } finally {
+                AppMic.voiceEnds(this)
                 VoiceFocus.release()
             }
             main.removeCallbacks(idleUnload)
@@ -217,20 +218,23 @@ object SpeechEngine {
         context: Context,
         r: OnlineRecognizer,
         id: Int,
+        long: Boolean,
         onSpeaking: () -> Unit,
         onPartial: (String) -> Unit,
         onStopped: () -> Unit,
     ): String {
-        val mic = carMic() ?: phoneMic()
+        val mic = Microphones.open { id == run } ?: return ""
         val s = r.createStream()
         val frame = ShortArray(CHUNK)
         val samples = FloatArray(CHUNK)
-        // The whole phrase, for the final read; [MAX_S] and a little over is the most it can hold.
-        val phrase = FloatArray((RATE * (MAX_S + 1)).toInt())
+        // The whole phrase, for the final read; the longest one allowed and a little over is all it can hold.
+        val maxS = if (long) LONG_MAX_S else MAX_S
+        val phrase = FloatArray((RATE * (maxS + 1)).toInt())
         var held = 0
         var last = ""
         var spoke = false
         var audioMs = 0L
+        var lastWordMs = 0L
         var decodeMs = 0L
         try {
             while (id == run) {
@@ -249,13 +253,22 @@ object SpeechEngine {
                 val text = clean(r.getResult(s).text)
                 if (text != last) {
                     last = text
+                    lastWordMs = audioMs
                     if (text.isNotEmpty() && !spoke) {
                         spoke = true
                         onSpeaking()
                     }
                     onPartial(text)
                 }
-                if (r.isEndpoint(s)) break
+                // The model's own limits are the short ones, fixed when it loads, so a long phrase
+                // is timed here from its last new word.
+                val ended = when {
+                    !long -> r.isEndpoint(s)
+                    audioMs >= (LONG_MAX_S * 1000).toLong() -> true
+                    spoke -> audioMs - lastWordMs >= LONG_PAUSE_MS
+                    else -> audioMs >= LONG_NO_SPEECH_MS
+                }
+                if (ended) break
             }
             s.inputFinished()
             while (r.isReady(s)) r.decode(s)
@@ -303,10 +316,13 @@ object SpeechEngine {
     /**
      * One phrase for the driver's own server, as 16 kHz mono WAV. With no model on the phone to
      * say when the driver has finished, loudness does: speech is anything well above the first
-     * moments' background noise, and a second under it ends the phrase. Null when nobody spoke.
+     * moments' background noise, and a second under it ends the phrase, or longer when [long]. Null when nobody spoke.
      */
-    private fun record(id: Int, onSpeaking: () -> Unit): ByteArray? {
-        val mic = carMic() ?: phoneMic()
+    private fun record(id: Int, long: Boolean, onSpeaking: () -> Unit): ByteArray? {
+        val pauseMs = if (long) LONG_PAUSE_MS else (END_SILENCE_S * 1000).toLong()
+        val noSpeechMs = if (long) LONG_NO_SPEECH_MS else (NO_SPEECH_S * 1000).toLong()
+        val maxMs = ((if (long) LONG_MAX_S else MAX_S) * 1000).toLong()
+        val mic = Microphones.open { id == run } ?: return null
         val frame = ShortArray(CHUNK)
         val pcm = java.io.ByteArrayOutputStream()
         var floor = -1.0
@@ -336,9 +352,9 @@ object SpeechEngine {
                 } else {
                     quietMs += ms
                 }
-                if (spoke && quietMs >= (END_SILENCE_S * 1000).toLong()) break
-                if (!spoke && heardMs >= (NO_SPEECH_S * 1000).toLong()) break
-                if (heardMs >= (MAX_S * 1000).toLong()) break
+                if (spoke && quietMs >= pauseMs) break
+                if (!spoke && heardMs >= noSpeechMs) break
+                if (heardMs >= maxMs) break
             }
         } finally {
             mic.close()
@@ -451,69 +467,6 @@ object SpeechEngine {
             Thread.sleep(CUE_MS + CUE_TAIL_MS)
         } finally {
             tone.release()
-        }
-    }
-
-    // --- microphones -----------------------------------------------------------------------
-
-    /** Where a phrase is heard from: [read] fills [frame] and returns how many samples it got, -1 at the end. */
-    private interface Mic {
-        fun read(frame: ShortArray): Int
-        fun close()
-    }
-
-    @SuppressLint("MissingPermission") // checked in listen()
-    private fun phoneMic(): Mic {
-        val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
-            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(min, CHUNK * 4),
-        )
-        check(recorder.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord didn't initialize" }
-        recorder.startRecording()
-        GearslipLog.i("speech: listening through the phone's microphone")
-        return object : Mic {
-            override fun read(frame: ShortArray) = recorder.read(frame, 0, frame.size)
-            override fun close() {
-                runCatching { recorder.stop() }
-                recorder.release()
-            }
-        }
-    }
-
-    /**
-     * The car's microphone, which hears the driver better than a phone in a cup holder. The car
-     * sends audio in its own sized pieces; they're cut to [CHUNK]s here. Null when there's no car
-     * microphone, or it sends nothing at first, so the phone's is used instead.
-     */
-    private fun carMic(): Mic? {
-        val car = CarMic.current ?: return null
-        if (!car.start()) return null
-        val first = car.read(CAR_FIRST_AUDIO_MS)
-        if (first == null) {
-            car.stop()
-            GearslipLog.w("speech: the car's microphone sent nothing - using the phone's")
-            return null
-        }
-        GearslipLog.i("speech: listening through the car's microphone")
-        return object : Mic {
-            var pending = first
-            var at = 0
-            override fun read(frame: ShortArray): Int {
-                var filled = 0
-                while (filled < frame.size) {
-                    val chunk = pending ?: car.read(CAR_GAP_MS) ?: break
-                    pending = chunk
-                    val n = minOf(frame.size - filled, chunk.size - at)
-                    System.arraycopy(chunk, at, frame, filled, n)
-                    filled += n
-                    at += n
-                    if (at == chunk.size) { pending = null; at = 0 }
-                }
-                // The car stopped sending mid-phrase: end the phrase rather than wait forever.
-                return if (filled == 0) -1 else filled
-            }
-            override fun close() = car.stop()
         }
     }
 }

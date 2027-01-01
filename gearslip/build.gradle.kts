@@ -63,6 +63,9 @@ layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("gearslip"))
 android {
     namespace = "app.seb3thehacker.gearslip"
     compileSdk = 37
+    // Strips the native libraries and, for F-Droid, builds the speech one. Their build has to match
+    // ours exactly, so it can't be left to the default.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "app.seb3thehacker.gearslip"
@@ -75,6 +78,9 @@ android {
         // Where opted-in phones send their daily usage note: the stats-worker/ Worker's address,
         // set as gearslipStatsUrl in gradle.properties. Left empty, nothing is ever sent.
         buildConfigField("String", "STATS_URL", "\"${project.findProperty("gearslipStatsUrl") ?: ""}\"")
+        // A debug (.dev) build, whether or not it's debuggable. Use this, not BuildConfig.DEBUG,
+        // which follows isDebuggable and so turns false in a normal debug build.
+        buildConfigField("boolean", "DEV_BUILD", "false")
     }
 
     signingConfigs {
@@ -90,12 +96,29 @@ android {
         }
     }
 
+    // "github" updates itself from GitHub releases and can download a certificate. "fdroid" has
+    // neither: F-Droid does its updates.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "FDROID", "false")
+        }
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "FDROID", "true")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Otherwise the APK records the commit, which depends on how the source was fetched.
+            vcsInfo.include = false
         }
         // Its own package, so a debug build installs beside the release one instead of over it.
         // Signed with the release key when it's here: both builds declare the car template
@@ -104,12 +127,17 @@ android {
             applicationIdSuffix = ".dev"
             signingConfigs.findByName("release")?.let { signingConfig = it }
             manifestPlaceholders["appLabel"] = "Gearslip Debug"
+            buildConfigField("boolean", "DEV_BUILD", "true")
+            // Not debuggable, so it runs at release speed: a debuggable app can't use ART's fast
+            // interpreter, and scrolling stalled 70-110 ms on new rows. -Pdebuggable turns it back on
+            // for a debugger or adb run-as. Perfetto and simpleperf still work (profileable).
+            isDebuggable = project.hasProperty("debuggable")
             // English (XA) and Arabic (XB) under the phone's languages: stretched, accented and
             // right-to-left text, which shows what's still hardcoded and what doesn't fit.
             isPseudoLocalesEnabled = true
-            // Shrunk with R8 like a release, so a debug install behaves like what ships (a keep
-            // rule missing for release shows up here first). -PnoR8 skips it for a quicker build.
-            if (!project.hasProperty("noR8")) {
+            // No R8, so builds are quick. -PR8 shrinks it like a release, which is how to catch a
+            // missing keep rule before one ships.
+            if (project.hasProperty("R8")) {
                 isMinifyEnabled = true
                 isShrinkResources = true
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -128,11 +156,12 @@ android {
     // (res/resources.properties).
     //
     // Only languages that are mostly translated ship, so the app never comes up half in English.
-    // Danish and Estonian are still early on Weblate; add them here once they're close to done.
+    // Danish, Estonian, Greek, and Hungarian are still early on Weblate; add them here once
+    // they're close to done.
     androidResources {
         generateLocaleConfig = true
         localeFilters += listOf(
-            "en", "ar", "cs", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-rBR", "ro", "ru",
+            "en", "ar", "ca", "cs", "de", "es", "fi", "fr", "it", "ja", "ko", "nl", "pl", "pt-rBR", "ro", "ru",
             "sv", "tr", "uk", "zh-rCN",
         )
     }
@@ -143,6 +172,9 @@ android {
         // A string dropped from English stays in the languages until Weblate's Cleanup add-on
         // removes it there, and those files are Weblate's alone, so that gap mustn't fail a build.
         warning += "ExtraTranslation"
+        // An API newer than minSdk crashes on the oldest phones Gearslip supports (issue #214).
+        // Fatal stops the release build, which runs lint's vital checks.
+        fatal += "NewApi"
     }
 
     compileOptions {
@@ -151,15 +183,29 @@ android {
     }
 
     defaultConfig {
-        // Speech-to-text (sherpa-onnx 1.13.8, static-link-onnxruntime build, in jniLibs) is the
-        // only native code. One APK for all three, since the updater takes the release's only APK;
-        // 32-bit x86 is left out, nothing that drives a car runs it.
+        // Speech-to-text (sherpa-onnx 1.13.8) is the only native code we add. "github" ships its
+        // prebuilt static-link-onnxruntime libraries, in src/github/jniLibs. "fdroid" may not ship
+        // prebuilt ones: fdroid/build-sherpa.sh builds them from source. One APK for all three,
+        // since the updater takes the release's only APK; 32-bit x86 is left out, nothing that
+        // drives a car runs it.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Compressed, the three copies cost a 33 MB download instead of 75 MB; the phone unpacks
     // only its own at install.
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // ONNX Runtime's own Java bindings. sherpa-onnx calls it from C++.
+            excludes += "**/libonnxruntime4j_jni.so"
+        }
+    }
+
+    // A block of dependency data that only Google Play can read. F-Droid rejects APKs with it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     testOptions {
         // GearslipLog calls android.util.Log, which is a stub on the local JVM.
@@ -168,7 +214,8 @@ android {
 
 }
 
-// Copies the produced APK to the root build/ folder (<root>/build/Gearslip-debug.apk) after the
+// Copies the produced APK to the root build/ folder (<root>/build/Gearslip-debug.apk, or
+// Gearslip-fdroid-debug.apk for the F-Droid flavor) after the
 // fact rather than fighting AGP's variant-output API across versions - simpler and doesn't break
 // when that API moves again. A copy, not a move: AGP packages incrementally into the APK it left
 // last time, and with that file gone a build came out holding nothing but classes.dex.
@@ -179,12 +226,23 @@ tasks.register("renameApk") {
             .filter { it.extension == "apk" }
             .toList()
             .forEach { apk ->
-                val renamed = File(rootBuildDir, "Gearslip-${apk.parentFile.name}.apk")
-                apk.copyTo(renamed, overwrite = true)
+                // outputs/apk/<flavor>/<type>/. Anything else is left over from before the flavors.
+                val name = when (apk.parentFile.parentFile.name) {
+                    "github" -> "Gearslip"
+                    "fdroid" -> "Gearslip-fdroid"
+                    else -> return@forEach
+                }
+                apk.copyTo(File(rootBuildDir, "$name-${apk.parentFile.name}.apk"), overwrite = true)
             }
     }
 }
 tasks.matching { it.name.startsWith("assemble") }.configureEach { finalizedBy("renameApk") }
+
+// Without the speech library the F-Droid build would still succeed, then crash on the first command.
+tasks.matching { it.name == "preFdroidReleaseBuild" }.configureEach {
+    val library = file("src/fdroid/jniLibs/arm64-v8a/libsherpa-onnx-jni.so")
+    doFirst { check(library.exists()) { "Run fdroid/build-sherpa.sh first: no $library" } }
+}
 
 dependencies {
     // Only for the XML window theme (Theme.Material3.DynamicColors); every screen is Compose.
@@ -201,6 +259,8 @@ dependencies {
     // their Bundleables deserialize into.
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)
+    // QR codes on a car app's sign-in screen.
+    implementation(libs.zxing.core)
     implementation(libs.androidx.media)
     // Document-start scripts, so the ad blocker hides ad slots before a page first paints.
     implementation(libs.androidx.webkit)
@@ -211,6 +271,12 @@ dependencies {
     implementation(libs.shizuku.provider)
     // Lottie, Apache 2.0: plays the animated Meteocons weather icons in assets/meteocons (MIT).
     implementation(libs.lottie.compose)
+    // Offline sun position, for dark at dusk when the car has no night sensor.
+    implementation(libs.commons.suncalc)
+    // Wireless CarPlay, phone side (beta): ported from CarDeck (MIT), see NOTICE.md.
+    implementation(project(":carplay"))
+    // What the F-Droid build's sherpa-onnx runs on; the GitHub one has it linked in.
+    "fdroidImplementation"(libs.onnxruntime.android)
     testImplementation(libs.junit)
     // Android's own org.json is a stub in unit tests; the real one parses Gearslip app screens there.
     testImplementation(libs.org.json)

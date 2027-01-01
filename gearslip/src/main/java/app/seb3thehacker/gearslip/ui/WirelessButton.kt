@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,11 +59,13 @@ private val WIRELESS_PERMISSIONS = buildList {
  * it over Bluetooth and Wi-Fi.
  */
 @Composable
-internal fun WirelessButton() {
+internal fun WirelessButton(request: Int = 0, showButton: Boolean = true) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf<List<BluetoothDevice>?>(null) }
     var denied by remember { mutableStateOf(false) }
     var showWifiDialog by remember { mutableStateOf(false) }
+    var needCert by remember { mutableStateOf(false) }
+    if (needCert) NeedCertDialog({ needCert = false })
 
     fun granted() = WIRELESS_PERMISSIONS.all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -71,10 +74,36 @@ internal fun WirelessButton() {
         if (granted()) devices = WirelessLink.pairedDevices(context) else denied = true
     }
 
+    val connect = {
+        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        if (!app.seb3thehacker.gearslip.CertProvider.hasAnyCert(context)) {
+            needCert = true
+        } else if (!wifiManager.isWifiEnabled) {
+            showWifiDialog = true
+        } else {
+            denied = false
+            if (granted()) devices = WirelessLink.pairedDevices(context) else ask.launch(WIRELESS_PERMISSIONS)
+        }
+        Unit
+    }
+    // Home's one Connect button asks for this link by counting up [request].
+    androidx.compose.runtime.LaunchedEffect(request) { if (request > 0) connect() }
+    if (showButton) Button(
+        onClick = connect,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+    ) {
+        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.wireless_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+    // Under the button, in the error colour: above it, the message pushed the button down from
+    // under the finger that had just tapped it.
     if (denied) {
         Text(
             stringResource(R.string.wireless_needs_permission),
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp),
         )
         // Once Android stops asking, the only way back is the app's own permission settings.
         TextButton(
@@ -85,24 +114,8 @@ internal fun WirelessButton() {
                     )
                 }
             },
-            modifier = Modifier.padding(bottom = 4.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { Text(stringResource(R.string.wireless_enable_permission)) }
-    }
-    Button(
-        onClick = {
-            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            if (!wifiManager.isWifiEnabled) {
-                showWifiDialog = true
-            } else {
-                denied = false
-                if (granted()) devices = WirelessLink.pairedDevices(context) else ask.launch(WIRELESS_PERMISSIONS)
-            }
-        },
-        modifier = Modifier.fillMaxWidth().height(64.dp),
-    ) {
-        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.wireless_connect), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 
     devices?.let { list ->
@@ -123,8 +136,8 @@ internal fun WirelessButton() {
                                 .clickable {
                                     devices = null
                                     WirelessLink.start(context, device)
-                                    // Next time this car connects, Gearslip does this by itself.
-                                    app.seb3thehacker.gearslip.wireless.WirelessAuto.connectedByHand(context, device)
+                                    // Asks each time until the driver allows it, as for a CarPlay car.
+                                    app.seb3thehacker.gearslip.wireless.WirelessAuto.askAgain(context, device)
                                 }
                                 .padding(vertical = 14.dp),
                         )
@@ -163,7 +176,8 @@ internal fun WirelessButton() {
                     }
                 }) { Text(stringResource(R.string.bluetooth_settings)) }
             },
-            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(R.string.cancel)) } },
+            // With no car to pick, there is nothing to cancel.
+            confirmButton = { TextButton(onClick = { devices = null }) { Text(stringResource(if (list.isEmpty()) R.string.close else R.string.cancel)) } },
         )
     }
 
@@ -182,4 +196,26 @@ internal fun WirelessButton() {
             dismissButton = { TextButton(onClick = { showWifiDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/**
+ * A VPN kept wireless Android Auto from reaching the car: Android sent the phone's traffic
+ * through it instead of the car's Wi-Fi. Home's card says so too, but the driver is usually
+ * away from the phone by then, so this is still there when they come back.
+ */
+@Composable
+fun VpnDialog(car: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vpn_title)) },
+        text = { Text(stringResource(R.string.vpn_body, car)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+            }) { Text(stringResource(R.string.vpn_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.overlay_ok)) } },
+    )
 }

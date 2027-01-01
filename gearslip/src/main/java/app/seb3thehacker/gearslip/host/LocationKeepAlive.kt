@@ -44,6 +44,8 @@ class LocationKeepAlive : Service() {
         runCatching {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         }.onSuccess {
+            val background = if (allowedInBackground(this)) "allowed all the time" else "not allowed all the time"
+            GearslipLog.i("location keep-alive: running ($background)")
             settle(State.ON)
         }.onFailure {
             val background = if (allowedInBackground(this)) "allowed all the time" else "not allowed all the time"

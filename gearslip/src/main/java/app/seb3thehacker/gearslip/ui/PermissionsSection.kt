@@ -13,9 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -110,10 +111,13 @@ internal fun PermissionsSection(titled: Boolean = true) {
                 stringResource(p.title),
                 Modifier.clickable(onClick = if (on) ({ openAppSettings(context) }) else grant),
                 subtitle = stringResource(p.why),
-                icon = if (on) Icons.Filled.CheckCircle else null,
+                // Every row keeps its icon, so the titles line up: a tick when allowed, an empty
+                // ring when not. "Allowed" is quiet text, and "Allow" a button, so the two read apart.
+                icon = if (on) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 trailing = {
-                    if (on) Text(stringResource(R.string.perm_allowed), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    else TextButton(onClick = grant) { Text(stringResource(R.string.perm_allow)) }
+                    if (on) Text(stringResource(R.string.perm_allowed), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else FilledTonalButton(onClick = grant) { Text(stringResource(R.string.perm_allow)) }
                 },
             )
         }

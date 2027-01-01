@@ -42,9 +42,9 @@ private fun turnCue(): Pair<Int, Float>? {
     if (side == 0) return null
     val meters = turn.distance?.let(NavTurn::toMeters)
     val strength = when {
-        (turn.seconds != null && turn.seconds <= NOW_SECONDS) || (meters != null && meters <= NOW_METERS) -> 0.85f
+        (turn.seconds != null && turn.seconds <= NOW_SECONDS) || (meters != null && meters <= NOW_METERS) -> 0.7f
         meters != null && meters <= NEAR_METERS -> 0.55f
-        meters != null && meters <= SOON_METERS -> 0.3f
+        meters != null && meters <= SOON_METERS -> 0.4f
         else -> 0f
     }
     return side to strength
@@ -59,7 +59,8 @@ private fun turnCue(): Pair<Int, Float>? {
 @Composable
 internal fun TurnGlowOverlay() {
     val on by CarSettings.turnGlow.collectAsState()
-    if (!on) return
+    val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
+    if (!on || !experimental) return
     val cue by produceState<Pair<Int, Float>?>(null) {
         while (true) {
             value = runCatching { turnCue() }.getOrNull()
@@ -80,7 +81,9 @@ internal fun TurnGlowOverlay() {
             val lit = color.copy(alpha = strength)
             drawRect(
                 Brush.horizontalGradient(
-                    if (left) listOf(lit, Color.Transparent) else listOf(Color.Transparent, lit),
+                    // Solid along the edge before it fades, so it reads from the corner of the eye.
+                    *if (left) arrayOf(0f to lit, SOLID to lit, 1f to Color.Transparent)
+                    else arrayOf(0f to Color.Transparent, 1f - SOLID to lit, 1f to lit),
                     startX = x,
                     endX = x + width,
                 ),
@@ -91,7 +94,8 @@ internal fun TurnGlowOverlay() {
     )
 }
 
-private val GLOW_WIDTH = 40.dp
+private val GLOW_WIDTH = 72.dp
+private const val SOLID = 0.15f
 private const val POLL_MS = 500L
 private const val FADE_MS = 600
 private const val SOON_METERS = 400

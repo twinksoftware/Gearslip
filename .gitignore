@@ -13,9 +13,11 @@ keystore.properties
 
 # Native build cache
 .cxx/
+# Built by fdroid/build-sherpa.sh
+gearslip/src/fdroid/jniLibs/
 
 # Testing
-/cloned-repos
+cloned-repos/
 docs-internal/
 
 # Internal

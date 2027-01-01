@@ -15,6 +15,39 @@ object Changelog {
 
     val releases = listOf(
         Release(
+            6011, "0.6.1-alpha",
+            listOf(
+                "The nav bar can sit at the side of the screen, in the size you choose.",
+                "Your favourites sit in the nav bar, and a tap calls them.",
+                "Call someone over Signal from the car's Phone screen.",
+                "Do not disturb stops message popups, and message text can stay hidden.",
+                "Gearslip reads your voice reply back and asks before sending it.",
+                "Other apps can add nav bar cards and answer voice commands.",
+                "A map app can speak its own directions through the car.",
+                "The driving lock holds in tunnels, and a passenger can unlock only typing and parked-only buttons.",
+                "Choose UK units: miles, yards, and °C.",
+                "The app theme can go dark with the sun.",
+                "CarPlay: the car's voice button works, and more cars should connect.",
+                "Fixes for sound, wireless drives, and cars that showed a black or garbled screen.",
+            ),
+        ),
+        Release(
+            6001, "0.6.0-alpha",
+            listOf(
+                "New in alpha: Gearslip can reach a car that shows only CarPlay, over the CarPlay protocol. Choose it on Home. It doesn't work in every car.",
+                "Gearslip is not CarPlay, and Apple doesn't endorse it.",
+                "A driving lock turns off typing, video, and risky apps while the car moves.",
+                "A new message shows its sender and text beside the turn card.",
+                "Map alerts no longer cover the turn card.",
+                "Pin phone apps to the nav bar, and share the whole screen in one tap.",
+                "Music keeps playing on cars and boxes that drop Bluetooth after connecting.",
+                "The volume keys no longer make the phone play the music along with the car.",
+                "Android 12 phones no longer crash when they connect.",
+                "Setting up a certificate is simpler.",
+                "Now in Catalan and Finnish.",
+            ),
+        ),
+        Release(
             5041, "0.5.4-alpha",
             listOf(
                 "Music no longer cuts in and out on cars that wait for a moment of sound before they play.",

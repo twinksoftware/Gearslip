@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip.car
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import app.seb3thehacker.gearslip.R
 import android.os.Handler
@@ -99,6 +100,7 @@ fun WebApp(content: String) {
     var pageUrl by remember { mutableStateOf<String?>(null) }
     val bookmarks by BrowserSettings.bookmarks.collectAsState()
     val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(Unit) {
         AdBlockManager.ensureInitialized(context)
         AdBlockManager.refreshIfDue(context)
@@ -172,7 +174,7 @@ fun WebApp(content: String) {
                     GsIconBox(
                         {
                             if (saved) BrowserSettings.removeBookmark(url) else BrowserSettings.addBookmark(pageTitle, url)
-                            CarToasts.show(BrowserSettings, context.getString(if (saved) R.string.web_bookmark_removed else R.string.web_bookmark_added), CarToast.LENGTH_SHORT)
+                            CarToasts.show(BrowserSettings, resources.getString(if (saved) R.string.web_bookmark_removed else R.string.web_bookmark_added), CarToast.LENGTH_SHORT)
                         },
                         Modifier.size(48.dp),
                         gsColors(if (saved) GsTone.Tonal else GsTone.Neutral),
@@ -259,7 +261,12 @@ fun WebApp(content: String) {
                 }
             },
             // Pages that honour it follow the darkness outside; a first, tweakable use of the signal.
-            update = { it.settings.isAlgorithmicDarkeningAllowed = darkOutside },
+            // Android 12 has no algorithmic darkening, so pages stay as they are there.
+            update = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    it.settings.isAlgorithmicDarkeningAllowed = darkOutside
+                }
+            },
             onRelease = { it.destroy() },
         )
         if (atStart) {
@@ -315,7 +322,7 @@ fun WebApp(content: String) {
                         else -> null
                     }
                     if (url != null && BrowserSettings.addBookmark("", url)) {
-                        CarToasts.show(BrowserSettings, context.getString(R.string.web_bookmark_added), CarToast.LENGTH_SHORT)
+                        CarToasts.show(BrowserSettings, resources.getString(R.string.web_bookmark_added), CarToast.LENGTH_SHORT)
                     }
                     newBookmark = null
                 },

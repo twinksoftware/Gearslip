@@ -410,9 +410,36 @@ class CarMedia(private val context: Context) {
         stopWatchingForSession()
         GearslipLog.i("media: controlling ${app.label} through its session; its library is not shared")
         attach(session)
+        followSession(app)
         _browse.value = BrowseState(loading = false, unavailable = true)
         _phase.value = Phase.READY
         onReady?.invoke(app)
+    }
+
+    /**
+     * Some players, Spotify among them, publish a session when plugged in and then start a new one
+     * when playback begins. Gearslip stayed on the first, so the car showed Play while the music
+     * played and the seek bar never moved until the phone was unplugged and plugged back in
+     * (issue #115). Moves to the app's newest session whenever it changes.
+     */
+    private fun followSession(app: MediaApp) {
+        val watch = MediaSessionManager.OnActiveSessionsChangedListener { sessions ->
+            if (connecting != app) return@OnActiveSessionsChangedListener
+            val current = controller ?: return@OnActiveSessionsChangedListener
+            val fresh = sessions.orEmpty().firstOrNull { it.packageName == app.component.packageName }
+                ?: return@OnActiveSessionsChangedListener
+            if (fresh.sessionToken == current.sessionToken) return@OnActiveSessionsChangedListener
+            GearslipLog.i("media: ${app.label} started a new session - following it")
+            runCatching { compat?.unregisterCallback(compatCallback) }
+            runCatching { current.unregisterCallback(callback) }
+            attach(fresh)
+        }
+        runCatching {
+            context.getSystemService(MediaSessionManager::class.java).addOnActiveSessionsChangedListener(
+                watch, ComponentName(context, GearslipNotificationListener::class.java), main,
+            )
+            sessionWatch = watch
+        }.onFailure { GearslipLog.w("media: can't watch ${app.label} for a new session: ${it.message}") }
     }
 
     private var sessionWatch: MediaSessionManager.OnActiveSessionsChangedListener? = null

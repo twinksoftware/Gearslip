@@ -12,19 +12,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -59,12 +61,13 @@ import app.seb3thehacker.gearslip.car.CarUi
  *
  * Debug affordance only. Nothing in the car session path goes through this screen.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarPreviewScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val frame by remember { CarEnvironment.frame.also { CarEnvironment.applyDensity() } }.collectAsStateWithLifecycle()
     // Tied to how the phone itself is held, not a button: turn it sideways and the preview goes
-    // fullscreen, turn it back and the phone's own chrome (the Back/title above the frame) returns.
+    // fullscreen, turn it back and the phone's own chrome (the title bar above the frame) returns.
     val fullscreen = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val previewSize by app.seb3thehacker.gearslip.car.CarSettings.previewSize.collectAsStateWithLifecycle()
@@ -75,7 +78,7 @@ fun CarPreviewScreen(onBack: () -> Unit) {
     // it. Only here: the flag goes with this screen, and every other screen sleeps as usual.
     val view = androidx.compose.ui.platform.LocalView.current
     // Set during composition, before the car UI below warms the forecast.
-    remember { app.seb3thehacker.gearslip.car.Weather.previewOpen = true }
+    remember { app.seb3thehacker.gearslip.car.Weather.apply { previewOpen = true } }
     DisposableEffect(Unit) {
         onDispose { app.seb3thehacker.gearslip.car.Weather.previewOpen = false }
     }
@@ -110,13 +113,20 @@ fun CarPreviewScreen(onBack: () -> Unit) {
         return
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp)) {
-            Text(
-                "Car preview",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(vertical = 12.dp),
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Car preview") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
             )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp)) {
             Text(
                 "${width}x$height @ ${density}dpi - touches go to the car UI",
                 style = MaterialTheme.typography.bodyMedium,
@@ -124,10 +134,6 @@ fun CarPreviewScreen(onBack: () -> Unit) {
             )
 
             frameContent(Modifier.padding(vertical = 12.dp).fillMaxWidth())
-
-            Row {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            }
         }
     }
 }

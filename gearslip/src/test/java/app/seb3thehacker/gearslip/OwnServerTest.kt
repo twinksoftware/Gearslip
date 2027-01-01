@@ -1,5 +1,6 @@
 package app.seb3thehacker.gearslip
 
+import app.seb3thehacker.gearslip.car.Assistant
 import app.seb3thehacker.gearslip.car.ServerAssistant
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -29,11 +30,11 @@ class OwnServerTest {
     }
 
     @Test fun `a DO line is a command and anything else is said`() {
-        assertEquals(ServerAssistant.Answer.Run("navigate to the beach"), ServerAssistant.parse("DO: navigate to the beach."))
+        assertEquals(Assistant.Answer.Run("navigate to the beach"), ServerAssistant.parse("DO: navigate to the beach."))
         assertEquals(
-            ServerAssistant.Answer.Run("play jazz"),
+            Assistant.Answer.Run("play jazz"),
             ServerAssistant.parse("<think>they want music</think>\nSure.\ndo: play jazz"),
         )
-        assertEquals(ServerAssistant.Answer.Say("Paris is the capital."), ServerAssistant.parse("**Paris** is the capital."))
+        assertEquals(Assistant.Answer.Say("Paris is the capital."), ServerAssistant.parse("**Paris** is the capital."))
     }
 }

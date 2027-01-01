@@ -74,6 +74,9 @@ object ShizukuSetup {
         refresh()
     }
 
+    /** Runs each time Shizuku becomes ready; set by the car's audio while it waits for it. */
+    @Volatile var onReady: (() -> Unit)? = null
+
     fun refresh() {
         val context = appContext ?: return
         _granted.value = hasProjectMedia(context) && hasSecureSettings(context)
@@ -84,17 +87,25 @@ object ShizukuSetup {
                 PackageManager.PERMISSION_GRANTED -> State.NEEDS_PERMISSION
             else -> State.READY
         }
-        if (now != _state.value) log.i("Shizuku is now ${now.name.lowercase().replace('_', ' ')}")
+        val changed = now != _state.value
+        if (changed) log.i("Shizuku is now ${now.name.lowercase().replace('_', ' ')}")
         _state.value = now
+        if (changed && now == State.READY) {
+            onReady?.invoke()
+            app.seb3thehacker.gearslip.car.PhoneAddress.fillIfNeeded(context)
+        }
     }
 
     /** The button: asks Shizuku for permission if needed, then does both steps. */
-    fun setUp() {
+    fun setUp() = whenAllowed(::grant)
+
+    /** Runs [then] once Gearslip may use Shizuku, asking first if it has to. Nothing happens on a no. */
+    fun whenAllowed(then: () -> Unit) {
         refresh()
         when (_state.value) {
-            State.READY -> grant()
+            State.READY -> then()
             State.NEEDS_PERMISSION -> {
-                afterPermission = ::grant
+                afterPermission = then
                 runCatching { Shizuku.requestPermission(REQUEST_CODE) }
                     .onFailure { log.e("could not ask Shizuku for permission", it) }
             }

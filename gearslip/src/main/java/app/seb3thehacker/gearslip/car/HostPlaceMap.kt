@@ -54,6 +54,9 @@ internal fun HostPlaceMap(template: PlaceListMapTemplate, modifier: Modifier = M
     val pinText = MaterialTheme.colorScheme.onPrimary.toArgb()
     val anchorColor = MaterialTheme.colorScheme.tertiary.toArgb()
     val cardsAtEnd = LocalCardsAtEnd.current
+    // What a side bar covers on each edge, in pixels, for the places to be fitted clear of it.
+    val railStart = with(androidx.compose.ui.platform.LocalDensity.current) { LocalNavRailStart.current.roundToPx() }
+    val railEnd = with(androidx.compose.ui.platform.LocalDensity.current) { LocalNavRailEnd.current.roundToPx() }
     val places = remember(template) { placesOf(template) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -99,7 +102,7 @@ internal fun HostPlaceMap(template: PlaceListMapTemplate, modifier: Modifier = M
             style = null
             m.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) { loaded -> style = loaded }
         }
-        LaunchedEffect(style, places, pin, card, cardsAtEnd) {
+        LaunchedEffect(style, places, pin, card, cardsAtEnd, railStart, railEnd) {
             val m = map ?: return@LaunchedEffect
             val s = style ?: return@LaunchedEffect
             showPins(s, places, pin, pinText, anchorColor)
@@ -109,8 +112,8 @@ internal fun HostPlaceMap(template: PlaceListMapTemplate, modifier: Modifier = M
                 points.size == 1 -> m.moveCamera(CameraUpdateFactory.newLatLngZoom(points.first(), SINGLE_PLACE_ZOOM))
                 else -> {
                     val bounds = LatLngBounds.Builder().includes(points).build()
-                    val left = if (cardsAtEnd) margin else card + margin
-                    val right = if (cardsAtEnd) card + margin else margin
+                    val left = railStart + if (cardsAtEnd) margin else card + margin
+                    val right = railEnd + if (cardsAtEnd) card + margin else margin
                     runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, left, margin, right, margin)) }
                         .onFailure { GearslipLog.w("host map: couldn't fit ${points.size} places: ${it.message}") }
                 }

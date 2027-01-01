@@ -26,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.Changelog
 import app.seb3thehacker.gearslip.car.theme.GsButton
 import app.seb3thehacker.gearslip.car.theme.GsSwitch
-import app.seb3thehacker.gearslip.notify.CarMotion
 
 /**
  * What's new in this build, once, the first time the car screen shows after an update - or any
@@ -49,16 +51,13 @@ fun CarWhatsNew() {
     val afterUpdates by CarSettings.whatsNewAfterUpdates.collectAsState()
     val seen by CarSettings.whatsNewSeen.collectAsState()
     val open by CarSettings.whatsNewOpen.collectAsState()
-    // Polled: CarMotion is a plain value, and the card should appear once the car stops.
-    val moving by produceState(CarMotion.moving) {
-        while (true) {
-            value = CarMotion.moving
-            delay(5_000)
-        }
-    }
-    val due = afterUpdates && seen < release.versionCode && !moving
+    val driving by DrivingState.state.collectAsState()
+    val due = afterUpdates && seen < release.versionCode && !driving.moving
     if (!open && !due) return
     val close = { CarSettings.closeWhatsNew(release.versionCode) }
+    // A knob or D-pad car has no touch to pick a control, so "Got it" takes focus as the card opens.
+    val gotItFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { gotItFocus.requestFocus() } }
 
     Box(
         Modifier
@@ -105,7 +104,7 @@ fun CarWhatsNew() {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    GsButton(onClick = close, modifier = Modifier.height(56.dp)) {
+                    GsButton(onClick = close, modifier = Modifier.height(56.dp).focusRequester(gotItFocus)) {
                         Text(stringResource(R.string.whatsnew_got_it), style = MaterialTheme.typography.titleMedium)
                     }
                 }

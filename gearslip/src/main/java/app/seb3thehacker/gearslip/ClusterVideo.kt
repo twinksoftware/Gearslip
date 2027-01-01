@@ -195,14 +195,8 @@ internal class ClusterVideo(
         if (++frames <= 2) log.i("-> Data frame #$frames (${data.size} bytes)")
     }
 
-    /** VideoInsets { top = 1; bottom = 2; left = 3; right = 4 }, or null when the car sent none. */
-    private fun insetsFrom(body: ByteArray): Insets? {
-        val config = Wire.bytes(Wire.fields(body), 1) ?: return null
-        val insets = Wire.fields(Wire.bytes(Wire.fields(config), 1) ?: return null)
-        fun side(n: Int) = Wire.varint(insets, n)?.toInt() ?: 0
-        return Insets(top = side(1), bottom = side(2), left = side(3), right = side(4))
-            .also { log.i("the car keeps clear: $it") }
-    }
+    private fun insetsFrom(body: ByteArray): Insets? =
+        GearslipRunner.uiConfigInsets(body)?.also { log.i("the car keeps clear: $it") }
 
     fun stop() {
         running = false

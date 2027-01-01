@@ -22,9 +22,10 @@ interface Projection {
      * [action] is an Android MotionEvent action - Android Auto's PointerAction enum uses
      * identical values (DOWN=0, UP=1, MOVED=2, POINTER_DOWN=5, POINTER_UP=6). [points] is every
      * finger currently down, and [actionIndex] says which of them [action] is about, so a pinch
-     * arrives as it would on the phone's own screen.
+     * arrives as it would on the phone's own screen. [eventTime] is when the car saw it, on the
+     * phone's uptime clock: see [app.seb3thehacker.gearslip.protocol.TouchClock].
      */
-    fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>)
+    fun onTouch(action: Int, actionIndex: Int, points: List<TouchPoint>, eventTime: Long = android.os.SystemClock.uptimeMillis())
 
     fun onProjectionStopped()
 
