@@ -1122,4 +1122,19 @@
     <string name="make_app_sdk_title">Lisää SDK</string>
     <string name="make_app_title">Tee sovellus Gearslipille</string>
     <string name="help_carplay_connect">Yhdistä langattomasti.</string>
+    <string name="terms_title">Ennen kuin aloitat</string>
+    <string name="terms_driver">Olet vastuussa turvallisesta ajamisesta ja lain noudattamisesta.</string>
+    <string name="terms_translation">Jos käännös poikkeaa, sovelletaan englanninkielistä versiota.</string>
+    <string name="terms_license">Lisenssi</string>
+    <string name="terms_agree">Hyväksyn</string>
+    <string name="drive_lock_unsure">Ei voida päätellä, oletko pysäköinyt</string>
+    <string name="drive_lock_no_speed">Gearslip ei saa nopeutta autosta eikä GPS:stä. Jos olet pysäköinyt, vahvista se puhelimessasi.</string>
+    <string name="drive_lock_no_location">Salli sijainti puhelimessasi, niin Gearslip voi päätellä sen itse. Jos olet pysäköinyt, vahvista se puhelimessasi.</string>
+    <string name="drive_lock_no_notifications">Salli Gearslipin ilmoitukset puhelimessasi, jotta se voi kysyä sinulta siellä.</string>
+    <string name="drive_lock_im_parked">Olen pysäköinyt</string>
+    <string name="drive_lock_tap_phone">Napauta puhelimessasi ”Olen pysäköinyt”.</string>
+    <string name="drive_lock_channel_name">Ajolukitus</string>
+    <string name="drive_lock_ask_title">Oletko pysäköinyt?</string>
+    <string name="drive_lock_ask_body">Vahvista vain, jos auto on pysäköity.</string>
+    <string name="car_passenger_unlock_typing">Auton liikkuessa matkustaja voi avata viideksi minuutiksi kirjoittamisen ja vain pysäköitynä toimivien painikkeiden lukituksen. Selain, näytön jakaminen ja video pysyvät lukittuina.</string>
 </resources>
