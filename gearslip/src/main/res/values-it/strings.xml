@@ -1360,9 +1360,9 @@
     <string name="drive_lock_no_location">Consenti l\'accesso alla posizione sul tuo telefono e Gearslip sarà in grado di rilevarla autonomamente. Se sei parcheggiato, confermalo dal tuo telefono.</string>
     <string name="drive_lock_no_notifications">Consenti le notifiche di Gearslip sul tuo telefono, così potrà chiedertelo lì.</string>
     <string name="drive_lock_im_parked">Sono parcheggiato</string>
-    <string name="drive_lock_tap_phone">Tocca \"Sono fermo\" sul tuo telefono.</string>
-    <string name="drive_lock_ask_title">Sei fermo?</string>
-    <string name="drive_lock_ask_body">Conferma solo se l\'auto è ferma.</string>
+    <string name="drive_lock_tap_phone">Tocca «Sono parcheggiato» sul telefono.</string>
+    <string name="drive_lock_ask_title">Sei parcheggiato?</string>
+    <string name="drive_lock_ask_body">Conferma solo se l\'auto è parcheggiata.</string>
     <string name="car_passenger_unlock_typing">Mentre l\'auto è in movimento, un passeggero può sbloccare per cinque minuti le funzioni di digitazione e i pulsanti altrimenti utilizzabili solo quando parcheggiati. Il browser, la condivisione schermo e i video rimangono bloccati.</string>
     <string name="car_locked_phone_apps">Apri le app del telefono mentre è bloccato</string>
     <string name="car_locked_phone_apps_note">Chiunque dallo schermo dell\'auto può aprire le app del tuo telefono senza sbloccare il dispositivo. È richiesto Shizuku.</string>
