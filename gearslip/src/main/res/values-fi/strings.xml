@@ -1115,4 +1115,11 @@
     <string name="apple_setup_pair_open">Avaa Bluetooth asetukset</string>
     <string name="status_not_working">Eikö toimi?</string>
     <string name="vpn_settings">VPN asetukset</string>
+    <string name="mic_keep_alive_channel">Puhe autossa</string>
+    <string name="make_app_sdk_link">Gearslip SDK</string>
+    <string name="make_app_links">Lue lisää</string>
+    <string name="make_app_badge_description">Toimii Gearslipin kanssa</string>
+    <string name="make_app_sdk_title">Lisää SDK</string>
+    <string name="make_app_title">Tee sovellus Gearslipille</string>
+    <string name="help_carplay_connect">Yhdistä langattomasti.</string>
 </resources>
