@@ -63,4 +63,23 @@ class InputProtocolTest {
         assertEquals(1900 to 200, InputProtocol.extent(pointer(0) + far))
         assertNull(InputProtocol.extent(Protobuf.varintField(3, 0)))
     }
+
+    private fun at(x: Long, y: Long, id: Long = 0) = Protobuf.bytesField(1,
+        Protobuf.varintField(1, x) + Protobuf.varintField(2, y) + Protobuf.varintField(3, id))
+
+    @Test fun `a position far off the screen is marked unknown, a slight overshoot is not`() {
+        // The 2024 Buick's lift: y=6206557 on a 2000x810 panel over a 1920x1080 frame.
+        val lift = requireNotNull(InputProtocol.touch(at(1139, 6206557) + Protobuf.varintField(3, 1),
+            1920 to 1080, limit = 2000 to 1080))
+        assertEquals(setOf(0), lift.unknown)
+        val edge = requireNotNull(InputProtocol.touch(at(2010, 1085), 1920 to 1080, limit = 2000 to 1080))
+        assertEquals(emptySet<Int>(), edge.unknown)
+        assertEquals(1919f, edge.points.single().x)
+    }
+
+    @Test fun `extent leaves out positions far off the screen`() {
+        assertEquals(1046 to 346, InputProtocol.extent(at(1046, 346) + at(1139, 6206557, 1), 2000 to 1080))
+        assertNull(InputProtocol.extent(at(1139, 6206557), 2000 to 1080))
+        assertEquals(1139 to 6206557, InputProtocol.extent(at(1139, 6206557)))
+    }
 }
