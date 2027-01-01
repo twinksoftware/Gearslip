@@ -1145,4 +1145,19 @@
     <string name="cert_generate_failed">Nu s-a putut genera un certificat. %1$s</string>
     <string name="cert_remove_generated">Elimină certificatul generat</string>
     <string name="cert_removed_generated">S-a șters certificatul generat.</string>
+    <string name="terms_title">Înainte de a începe</string>
+    <string name="terms_driver">Ești responsabil să conduci în siguranță și să respecți legea.</string>
+    <string name="terms_translation">Dacă o traducere diferă, se aplică versiunea în limba engleză.</string>
+    <string name="terms_license">Licență</string>
+    <string name="terms_agree">Sunt de acord</string>
+    <string name="drive_lock_unsure">Nu se poate stabili dacă ai parcat</string>
+    <string name="drive_lock_no_speed">Gearslip nu primește viteza de la mașină sau de la GPS. Dacă ai parcat, confirmă pe telefon.</string>
+    <string name="drive_lock_no_location">Permite accesul la locație pe telefon, iar Gearslip își va putea da seama singur. Dacă ai parcat, confirmă pe telefon.</string>
+    <string name="drive_lock_no_notifications">Permite notificările Gearslip pe telefon, ca să te poată întreba acolo.</string>
+    <string name="drive_lock_im_parked">Am parcat</string>
+    <string name="drive_lock_tap_phone">Atinge „Am parcat” pe telefon.</string>
+    <string name="drive_lock_channel_name">Blocare în timpul conducerii</string>
+    <string name="drive_lock_ask_title">Ai parcat?</string>
+    <string name="drive_lock_ask_body">Confirmă numai dacă mașina este parcată.</string>
+    <string name="car_passenger_unlock_typing">Cât timp mașina este în mișcare, un pasager poate debloca timp de cinci minute tastarea și butoanele disponibile numai în staționare. Browserul, partajarea ecranului și conținutul video rămân blocate.</string>
 </resources>
