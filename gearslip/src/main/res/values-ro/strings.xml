@@ -204,7 +204,6 @@
     <string name="car_audio_bt">Bluetooth (recomandat)</string>
     <string name="car_audio_bt_sub">Nu mai primești nicio indicație la fiecare schimbare de direcție, iar vocea aplicației de hărți se aude direct în mașină</string>
     <string name="car_audio_usb_sub">Un sunet mai clar, fără întârziere, dar indicațiile vocale ale aplicațiilor de navigație se aud pe telefon, nu în mașină. La fiecare călătorie, Android îți cere să partajezi ecranul, ceea ce permite aplicației Gearslip să transmită sunetul</string>
-    <string name="car_audio_usb_footer">Execută o singură dată comanda din secțiunea „Ajutor”, iar Android nu va mai afișa mesajul respectiv.</string>
     <string name="car_audio_bt_footer">În ambele cazuri, apelurile se efectuează prin Bluetooth.</string>
     <string name="screen_car_size">Dimensiunea ecranului mașinii</string>
     <string name="screen_use_cars">Ca în automobil</string>
@@ -299,8 +298,6 @@
     <string name="certsetup_retry">Reîncearcă</string>
     <string name="certsetup_import_sub">Un fișier .p12 împreună cu cheia sa privată. Folosește-l pe al tău atunci când mașina ta respinge certificatul aasdk.</string>
     <string name="certsetup_skip">Omite deocamdată</string>
-    <string name="certsetup_loaded">Mașinile acceptă doar certificate emise de Google, iar tu ai unul încărcat.</string>
-    <string name="certsetup_choose">Mașinile acceptă doar certificate emise de Google. Gearslip nu include unul, așa că alege de unde provine al tău.</string>
     <string name="certsetup_aasdk_sub">Proiectul open-source aasdk publică acest certificat la adresa github.com/opencardev/aasdk. Unele mașini fabricate începând cu anul 2020 îl resping.</string>
     <string name="storage_title">Stocarea Gearslip</string>
     <string name="storage_measuring">Măsurare…</string>
@@ -344,7 +341,6 @@
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Descărcat. %1$s</string>
     <string name="voice_downloading">Se descarcă, %1$d%%</string>
-    <string name="home_help">Ajutor</string>
     <string name="home_preview">Previzualizare</string>
     <string name="home_logs">Jurnale</string>
     <string name="home_disconnect">Deconectează</string>
@@ -366,7 +362,6 @@
     <string name="typing_search">Căutare pe ecranul mașinii</string>
     <string name="command_tap_copy">Atinge pentru a copia</string>
     <string name="command_copied">Comanda a fost copiată</string>
-    <string name="whats_new_this_version">%1$s (această versiune)</string>
     <string name="carset_theme">Temă</string>
     <string name="carset_imperial">Imperiale (mi, ft, °F)</string>
     <string name="carset_metric">Metrice (km, m, °C)</string>
@@ -773,7 +768,6 @@
     <string name="car_cluster_video">Afișează cardul pe ecranul tabloului de bord</string>
     <string name="car_cluster_video_note">Pentru un autoturism dotat cu un al doilea ecran în tabloul de bord: Gearslip afișează acolo următoarea cotitură. Se aplică la următoarea conexiune.</string>
     <string name="status_idle">Nu este conectat</string>
-    <string name="status_idle_detail">Conectează prin portul USB al mașinii sau fără fir. Aplicația Gearslip se deschide automat când mașina răspunde.</string>
     <string name="status_connecting">Se conectează</string>
     <string name="status_projecting">Proiectare</string>
     <string name="status_projecting_detail">Redare în flux către unitatea principală.</string>
@@ -842,8 +836,6 @@
     <string name="car_apps_as_messaging_note">Notificările ei, citite cu voce tare, cu răspunsuri.</string>
     <string name="car_apps_added_by_you">Adăugată de tine</string>
     <string name="car_apps_remove">Elimină %1$s</string>
-    <string name="cert_link">Descarcă dintr-un link</string>
-    <string name="cert_link_sub">Un fișier de certificat de încredere, de la o adresă pe care o lipești</string>
     <string name="cert_link_title">Certificat dintr-un link</string>
     <string name="cert_link_note">Lipește adresa unui fișier .p12 sau a unui certificat și a cheii lui în PEM ori DER. Gearslip îl convertește în forma de care are nevoie mașina.</string>
     <string name="cert_link_label">Linkul certificatului sau al .p12</string>
@@ -908,11 +900,7 @@
     <string name="car_wallpaper_same">O fotografie pentru zi și noapte</string>
     <string name="car_wallpaper_same_note">Dezactivează această opțiune pentru a alege o a doua fotografie care să apară atunci când ecranul mașinii este întunecat.</string>
     <string name="car_wallpaper_single">Fotografie</string>
-    <string name="home_intro_title">Noutăți în versiunea 0.5</string>
-    <string name="home_intro_sub">O scurtă prezentare a modificărilor, cu setările care merită luate în considerare</string>
     <string name="home_intro_hide">Ascunde</string>
-    <string name="settings_intro">Tur de bun venit</string>
-    <string name="settings_intro_sub">Vizionează din nou prezentarea noilor funcții și a setărilor acestora</string>
     <string name="media_item_actions">Mai multe pentru %1$s</string>
     <string name="wireless_wifi_off_title">Wi-Fi este oprit</string>
     <string name="wireless_wifi_off_body">Mașina se conectează prin propria rețea Wi-Fi, așa că activează Wi-Fi-ul pentru a te conecta fără fir.</string>
@@ -933,7 +921,6 @@
     <string name="home_preview_sub">Vizualizează ecranul mașinii pe telefonul tău</string>
     <string name="home_general">General</string>
     <string name="home_general_sub">Limba, actualizări, certificat, note de utilizare, despre</string>
-    <string name="home_help_sub">Cum te conectezi și ce mașini sunt compatibile</string>
     <string name="home_logs_sub">Vezi ce s-a întâmplat și trimite un jurnal împreună cu un raport de eroare</string>
     <string name="home_location_title">Păstrează harta mașinii pe GPS</string>
     <string name="home_location_body">Când telefonul este blocat, Android nu mai transmite locația ta către harta mașinii. Selectează opțiunea „Permite întotdeauna”, iar Gearslip va continua să funcționeze. Aplicația citește locația ta în fundal doar atunci când o mașină este conectată.</string>
@@ -979,19 +966,14 @@
     <string name="gsapp_not_answering">%1$s nu răspunde.</string>
     <string name="gsapp_bad_screen">%1$s a trimis o captură de ecran pe care Gearslip nu o poate afișa.</string>
     <string name="setup_title">Configurarea Gearslip</string>
-    <string name="setup_sub">Câteva atingeri înainte de prima ta călătorie.</string>
     <string name="setup_to_connect">Pentru conectare</string>
     <string name="setup_for_drive">Pentru călătorie</string>
-    <string name="setup_more">Mai multe (%1$d)</string>
     <string name="setup_more_note">Tot ce se întâmplă aici va funcționa și mai târziu.</string>
     <string name="setup_cert_title">Certificatul mașinii</string>
     <string name="setup_cert_body">Mașinile comunică doar cu telefoanele care dețin un certificat pe care îl consideră de încredere. Gearslip nu include unul, așa că tu alegi de unde îl obții.</string>
     <string name="setup_cert_done">Gata.</string>
     <string name="setup_cert_action">Obține un certificat</string>
     <string name="setup_aa_done">Android Auto este dezactivat.</string>
-    <string name="setup_basics_title">Apeluri, hartă și muzică</string>
-    <string name="setup_basics_body">Mașina afișează cine te sună și poate apela contactele tale, harta știe unde te afli, mașina se poate conecta pentru apeluri, iar Gearslip te poate auzi când îi ceri ceva. Android îți va cere permisiunea de câteva ori. Atinge „Permite” de fiecare dată. Ceea ce spui rămâne pe telefon.</string>
-    <string name="setup_basics_action">Permite apeluri, hărți și muzică</string>
     <string name="setup_allowed">Este permis.</string>
     <string name="setup_done">Finalizat.</string>
     <string name="setup_answered">Răspuns. Poți modifica această setare oricând din secțiunea „Note privind utilizarea” de pe ecranul principal.</string>
@@ -1025,7 +1007,6 @@
     <string name="update_mode_ask">Spune-mi mai întâi</string>
     <string name="update_mode_ask_sub">O notificare indică faptul că o nouă versiune este disponibilă.</string>
     <string name="update_mode_auto">Instalare automată</string>
-    <string name="update_mode_auto_sub">La trei zile după lansare, prin Wi-Fi, fără nicio mașină conectată.</string>
     <string name="perm_section">Permisiunile aplicației</string>
     <string name="perm_footer">Fiecare permisiune este opțională. Fiecare dintre ele activează doar funcția pe care o specifică.</string>
     <string name="perm_allowed">Permis</string>
@@ -1080,9 +1061,6 @@
     <string name="about_licenses_sub">Codul pe care Gearslip îl folosește din alte proiecte</string>
     <string name="apple_connect">Protocolul CarPlay</string>
     <string name="apple_address_title">Adresa Bluetooth a telefonului</string>
-    <string name="apple_address_body">Telefonul verifică această adresă, iar sistemul Android o ascunde de aplicații. O găsești în Setări, Despre telefon, Stare, apoi o introduci aici.</string>
-    <string name="apple_address_label">Adresă Bluetooth</string>
-    <string name="apple_address_bad">Introdu șase perechi, de exemplu 12:34:56:AB:CD:EF.</string>
     <string name="screen_share_hint">Telefonul te va întreba ce dorești să partajezi. Alege „Ecranul întreg”.</string>
     <string name="bt_play_through_gearslip">Redă prin Gearslip</string>
     <string name="status_route_android_auto_usb">Android Auto prin USB</string>
@@ -1095,18 +1073,12 @@
     <string name="drive_lock_passenger">Sunt pasager</string>
     <string name="drive_lock_prompt_title">Numai pentru pasageri</string>
     <string name="drive_lock_prompt_body">Șoferul nu trebuie să deblocheze niciodată această funcție. Ține apăsat butonul timp de două secunde.</string>
-    <string name="drive_lock_prompt_phone">Atinge „Deblocare” pe telefon pentru a finaliza operațiunea.</string>
     <string name="drive_lock_hold">Ține apăsat pentru a debloca</string>
     <string name="drive_lock_cancel">Anulează</string>
     <string name="drive_lock_close">Închide</string>
     <string name="drive_lock_keyboard">Funcția de tastare este dezactivată în timp ce mașina este în mișcare.</string>
     <string name="drive_lock_parked_only">Disponibil numai în timpul staționării</string>
-    <string name="drive_lock_channel">Deblocare pasager</string>
-    <string name="drive_lock_phone_title">Se poate debloca pentru pasager?</string>
-    <string name="drive_lock_phone_body">Un pasager a cerut să folosească această funcție pe ecranul mașinii în timp ce aceasta se deplasează.</string>
-    <string name="drive_lock_phone_action">Deblochează</string>
     <string name="car_passenger_unlock">Deblocare pasager</string>
-    <string name="car_passenger_unlock_note">În timp ce mașina este în mișcare, un pasager poate activa ecranele de tastare și cele disponibile doar când mașina este parcată pentru o perioadă de cinci minute. Pentru a accesa browserul web, este necesar să atingi ecranul acestui telefon. Funcția video nu se activează niciodată.</string>
     <string name="passenger_unlock_warning_title">Numai pentru pasageri</string>
     <string name="passenger_unlock_warning_body">Șoferul nu trebuie să îl folosească niciodată. Utilizarea ecranului în timpul conducerii este periculoasă și interzisă de lege în multe locuri. Activează această funcție pe propria răspundere.</string>
     <string name="passenger_unlock_warning_confirm">Activare</string>
@@ -1143,8 +1115,6 @@
     <string name="setup_system_aa">Android Auto</string>
     <string name="setup_system_aa_body">Se conectează prin cablu sau fără fir și necesită un certificat auto.</string>
     <string name="setup_system_carplay_body">Este o versiune experimentală și neterminată, așa că este de așteptat să nu funcționeze. Se conectează doar wireless și nu necesită certificat. Conectarea prin cablu se face ca în cazul Android Auto, dar numai după ce s-a configurat un certificat.</string>
-    <string name="car_system_hint_aa">Android Auto se conectează prin cablu sau fără fir și necesită un certificat.</string>
-    <string name="car_system_hint_carplay">Protocolul CarPlay este experimental. Se conectează exclusiv fără fir și nu necesită certificat. Conectarea prin cablu se face în continuare la fel ca în cazul Android Auto, care necesită un certificat.</string>
     <string name="setup_system_carplay_cert">Configurează un certificat pentru cablu</string>
     <string name="alpha_badge">Alfa</string>
     <string name="home_cable_cert_title">Un cablu necesită un certificat</string>
@@ -1175,4 +1145,19 @@
     <string name="cert_generate_failed">Nu s-a putut genera un certificat. %1$s</string>
     <string name="cert_remove_generated">Elimină certificatul generat</string>
     <string name="cert_removed_generated">S-a șters certificatul generat.</string>
+    <string name="terms_title">Înainte de a începe</string>
+    <string name="terms_driver">Ești responsabil să conduci în siguranță și să respecți legea.</string>
+    <string name="terms_translation">Dacă o traducere diferă, se aplică versiunea în limba engleză.</string>
+    <string name="terms_license">Licență</string>
+    <string name="terms_agree">Sunt de acord</string>
+    <string name="drive_lock_unsure">Nu se poate stabili dacă ai parcat</string>
+    <string name="drive_lock_no_speed">Gearslip nu primește viteza de la mașină sau de la GPS. Dacă ai parcat, confirmă pe telefon.</string>
+    <string name="drive_lock_no_location">Permite accesul la locație pe telefon, iar Gearslip își va putea da seama singur. Dacă ai parcat, confirmă pe telefon.</string>
+    <string name="drive_lock_no_notifications">Permite notificările Gearslip pe telefon, ca să te poată întreba acolo.</string>
+    <string name="drive_lock_im_parked">Am parcat</string>
+    <string name="drive_lock_tap_phone">Atinge „Am parcat” pe telefon.</string>
+    <string name="drive_lock_channel_name">Blocare în timpul conducerii</string>
+    <string name="drive_lock_ask_title">Ai parcat?</string>
+    <string name="drive_lock_ask_body">Confirmă numai dacă mașina este parcată.</string>
+    <string name="car_passenger_unlock_typing">Cât timp mașina este în mișcare, un pasager poate debloca timp de cinci minute tastarea și butoanele disponibile numai în staționare. Browserul, partajarea ecranului și conținutul video rămân blocate.</string>
 </resources>

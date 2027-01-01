@@ -210,7 +210,6 @@
     <string name="car_audio_bt">Bluetooth (recommandé)</string>
     <string name="car_audio_bt_sub">Aucune demande à chaque trajet, et la voix de votre appli de navigation arrive dans la voiture</string>
     <string name="car_audio_usb_sub">Un son plus net, sans décalage. À chaque trajet, Android vous demande de partager votre écran, ce qui permet à Gearslip d’envoyer le son</string>
-    <string name="car_audio_usb_footer">Lancez une fois la commande de l’Aide, et Android cesse de demander.</string>
     <string name="car_audio_bt_footer">Les appels passent par Bluetooth dans tous les cas.</string>
     <!-- Car screen size -->
     <string name="screen_car_size">Taille de l’écran de la voiture</string>
@@ -310,8 +309,6 @@
     <string name="certsetup_retry">Réessayer</string>
     <string name="certsetup_import_sub">Un fichier .p12 avec sa clé privée. Utilisez le vôtre si votre voiture refuse le certificat aasdk.</string>
     <string name="certsetup_skip">Passer la configuration de la connexion à la voiture</string>
-    <string name="certsetup_loaded">Les voitures n’acceptent que les certificats émis par Google, et vous en avez un de chargé.</string>
-    <string name="certsetup_choose">Les voitures n’acceptent que les certificats émis par Google. Gearslip n’en contient aucun, alors choisissez d’où vient le vôtre.</string>
     <string name="certsetup_aasdk_sub">Le projet libre aasdk publie ce certificat sur github.com/opencardev/aasdk. La plupart des voitures l’acceptent. Certaines à partir de 2020 environ le refusent, et il faut alors importer le vôtre.</string>
     <!-- Storage -->
     <string name="storage_title">Stockage de Gearslip</string>
@@ -361,8 +358,6 @@
     <string name="voice_model_size">%1$s · %2$d Mo</string>
     <string name="voice_downloaded">Téléchargé. %1$s</string>
     <string name="voice_downloading">Téléchargement, %1$d %%</string>
-    <!-- Home -->
-    <string name="home_help">Aide</string>
     <string name="home_preview">Aperçu</string>
     <string name="home_logs">Journaux</string>
     <string name="home_disconnect">Déconnecter</string>
@@ -387,7 +382,6 @@
     <!-- Copyable command -->
     <string name="command_tap_copy">Touchez pour copier</string>
     <string name="command_copied">Commande copiée</string>
-    <string name="whats_new_this_version">%1$s (cette version)</string>
     <!-- Car settings screen -->
     <string name="carset_theme">Thème</string>
     <string name="carset_imperial">Impériales (mi, ft, °F)</string>
@@ -745,7 +739,6 @@
     <string name="car_cluster_video_note">Pour une voiture avec un second écran dans le combiné d’instruments : Gearslip y affiche le prochain changement de direction. S’applique à la prochaine connexion.</string>
     <!-- Connection status on Home -->
     <string name="status_idle">Non connecté</string>
-    <string name="status_idle_detail">Branchez le téléphone au port USB de la voiture, ou connectez-vous sans fil. Gearslip s’ouvre tout seul quand la voiture répond.</string>
     <string name="status_connecting">Connexion</string>
     <string name="status_projecting">Projection</string>
     <string name="status_projecting_detail">Diffusion vers l’autoradio.</string>
@@ -891,8 +884,6 @@
     <string name="car_apps_as_messaging_note">Ses notifications, lues à voix haute, avec réponses.</string>
     <string name="car_apps_added_by_you">Ajoutée par vous</string>
     <string name="car_apps_remove">Retirer %1$s</string>
-    <string name="cert_link">Télécharger depuis un lien</string>
-    <string name="cert_link_sub">Un fichier de certificat de confiance, à une adresse que vous collez</string>
     <string name="cert_link_title">Certificat depuis un lien</string>
     <string name="cert_link_note">Collez l’adresse d’un fichier .p12, ou d’un certificat et de sa clé en PEM ou DER. Gearslip le convertit au format dont la voiture a besoin.</string>
     <string name="cert_link_label">Lien du certificat ou du .p12</string>
@@ -908,4 +899,36 @@
     <string name="works_with_gearslip">Fonctionne avec Gearslip</string>
     <string name="app_page_on_car">Gearslip l\'affiche sur l’écran de la voiture.</string>
     <string name="app_page_get_hint">Installez-le, et Gearslip l\'affiche sur l’écran de la voiture.</string>
+    <string name="terms_title">Avant de commencer</string>
+    <string name="terms_driver">Vous êtes responsable de conduire prudemment et de respecter la loi.</string>
+    <string name="terms_translation">Si une traduction diffère, la version anglaise fait foi.</string>
+    <string name="terms_license">Licence</string>
+    <string name="terms_agree">J’accepte</string>
+    <string name="setup_disclaimer">Gearslip est fourni tel quel, sans garantie d’aucune sorte. Vous l’utilisez à vos propres risques. Twink Software LLC n’est responsable d’aucun accident, d’aucune blessure, d’aucun dommage, d’aucune amende ni d’aucune autre perte résultant de son utilisation.</string>
+    <string name="drive_lock_title">En pause pendant la conduite</string>
+    <string name="drive_lock_body">De retour quand vous serez garé.</string>
+    <string name="drive_lock_body_video">La vidéo reste désactivée tant que la voiture roule.</string>
+    <string name="drive_lock_back">Retour aux applis</string>
+    <string name="drive_lock_passenger">Je suis passager</string>
+    <string name="drive_lock_prompt_title">Réservé aux passagers</string>
+    <string name="drive_lock_prompt_body">Le conducteur ne doit jamais déverrouiller ceci. Maintenez le bouton appuyé pendant deux secondes.</string>
+    <string name="drive_lock_hold">Maintenir pour déverrouiller</string>
+    <string name="drive_lock_cancel">Annuler</string>
+    <string name="drive_lock_close">Fermer</string>
+    <string name="drive_lock_keyboard">La saisie est désactivée tant que la voiture roule.</string>
+    <string name="drive_lock_parked_only">Disponible uniquement une fois garé</string>
+    <string name="drive_lock_unsure">Impossible de savoir si vous êtes garé</string>
+    <string name="drive_lock_no_speed">Gearslip ne reçoit la vitesse ni de la voiture ni du GPS. Si vous êtes garé, confirmez-le sur votre téléphone.</string>
+    <string name="drive_lock_no_location">Autorisez la localisation sur votre téléphone, et Gearslip pourra le savoir tout seul. Si vous êtes garé, confirmez-le sur votre téléphone.</string>
+    <string name="drive_lock_no_notifications">Autorisez les notifications de Gearslip sur votre téléphone, pour qu’il puisse vous y poser la question.</string>
+    <string name="drive_lock_im_parked">Je suis garé</string>
+    <string name="drive_lock_tap_phone">Touchez « Je suis garé » sur votre téléphone.</string>
+    <string name="drive_lock_channel_name">Verrouillage en conduite</string>
+    <string name="drive_lock_ask_title">Êtes-vous garé ?</string>
+    <string name="drive_lock_ask_body">Confirmez uniquement si la voiture est garée.</string>
+    <string name="car_passenger_unlock">Déverrouillage passager</string>
+    <string name="car_passenger_unlock_typing">Quand la voiture roule, un passager peut déverrouiller pendant cinq minutes la saisie et les boutons réservés au stationnement. Le navigateur, le partage d’écran et la vidéo restent verrouillés.</string>
+    <string name="passenger_unlock_warning_title">Réservé aux passagers</string>
+    <string name="passenger_unlock_warning_body">Le conducteur ne doit jamais l’utiliser. Utiliser un écran en conduisant est dangereux et interdit par la loi dans de nombreux endroits. Vous l’activez à vos propres risques.</string>
+    <string name="passenger_unlock_warning_confirm">Activer</string>
 </resources>

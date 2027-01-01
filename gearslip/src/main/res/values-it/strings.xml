@@ -141,7 +141,7 @@
     <string name="cert_kind_self">Autofirmato: %1$s</string>
     <!-- Car settings on the phone -->
     <string name="car_group_screen">Schermo</string>
-    <string name="car_group_nav_bar">Barra di navigazione e lettore</string>
+    <string name="car_group_nav_bar">Barra di navigazione e lettore musicale</string>
     <string name="car_group_sound">Suono e voce</string>
     <string name="car_group_warnings">Avvisi</string>
     <string name="car_group_more">Altro</string>
@@ -178,7 +178,7 @@
     <string name="summary_experimental_shown">Funzioni sperimentali visibili</string>
     <string name="summary_experimental_hidden">Funzioni sperimentali nascoste</string>
     <string name="home_car">Auto</string>
-    <string name="car_group_same">Sono le stesse impostazioni di Impostazioni nell’auto. Una modifica qui si vede anche lì.</string>
+    <string name="car_group_same">Sono le stesse impostazioni di quelle nell’auto. Una modifica qui avrà effetto anche lì.</string>
     <string name="car_open_on_connect">Apri alla connessione</string>
     <string name="car_size">Dimensione</string>
     <string name="car_app_theme">Tema dell’app</string>
@@ -209,8 +209,7 @@
     <string name="car_audio">Audio dell’auto</string>
     <string name="car_audio_bt">Bluetooth (consigliato)</string>
     <string name="car_audio_bt_sub">Nessuna richiesta a ogni viaggio, e la voce dell’app di navigazione arriva all’auto</string>
-    <string name="car_audio_usb_sub">Audio più nitido e senza ritardi, ma le indicazioni vocali delle app di navigazione vengono riprodotte sul telefono anziché nell\'auto.\nA ogni utilizzo, Android richiede l\'autorizzazione alla condivisione dello schermo, passaggio necessario affinché Gearslip possa trasmettere l\'audio.</string>
-    <string name="car_audio_usb_footer">Esegui una volta il comando nella Guida, e Android smette di chiedere.</string>
+    <string name="car_audio_usb_sub">Audio più nitido e senza ritardi, ma le indicazioni vocali delle app di navigazione vengono riprodotte sul telefono anziché nell\'auto. A ogni utilizzo, Android richiede l\'autorizzazione alla condivisione dello schermo, passaggio necessario affinché Gearslip possa trasmettere l\'audio.</string>
     <string name="car_audio_bt_footer">Le chiamate passano comunque dal Bluetooth.</string>
     <!-- Car screen size -->
     <string name="screen_car_size">Dimensione dello schermo dell’auto</string>
@@ -218,7 +217,7 @@
     <string name="screen_preview_size">Dimensione dell’anteprima</string>
     <string name="screen_preview_note">La dimensione con cui viene disegnata l’anteprima dell’auto, ad esempio 1920x720.</string>
     <string name="screen_car_screen">Schermo dell’auto</string>
-    <string name="screen_footer">Gearslip usa la dimensione indicata dall’auto, a meno che tu non ne imposti una.</string>
+    <string name="screen_footer">Gearslip usa la dimensione indicata dall’auto, a meno che tu non ne imposti una diversa.</string>
     <string name="screen_size">Dimensione dello schermo</string>
     <string name="screen_from_car">Dall’auto</string>
     <string name="screen_crop">Ritaglia i bordi</string>
@@ -227,7 +226,7 @@
     <string name="screen_squash_sub">Per un’auto che schiaccia tutta l’immagine, così i cerchi sembrano ovali</string>
     <string name="screen_preview_title">Dimensione dell’anteprima auto</string>
     <string name="screen_last_car">Ultima auto</string>
-    <string name="screen_last_car_sub">La dimensione dell’ultima auto a cui ti sei connesso</string>
+    <string name="screen_last_car_sub">La dimensione dello schermo dell’ultima auto a cui ti sei connesso</string>
     <string name="screen_this_screen">Questo schermo</string>
     <string name="screen_this_screen_sub">Riempie lo schermo di questo dispositivo, per un’autoradio che esegue Gearslip direttamente</string>
     <string name="screen_custom">Personalizzata</string>
@@ -246,7 +245,7 @@
     <string name="help_in_car">In auto</string>
     <string name="help_usb_audio">Audio tramite Gearslip</string>
     <string name="help_aa_off">Disattiva Android Auto.</string>
-    <string name="help_aa_off_detail">Disattivala o rimuovila</string>
+    <string name="help_aa_off_detail">Disattivala o rimuovila.</string>
     <string name="help_cert">Carica un certificato.</string>
     <string name="help_cert_detail">In Connessione, scarica, usa un link, importa o genera un elemento. Le auto rifiutano quelli generati, che sono destinati a LIVI.</string>
     <string name="help_mic">Consenti il microfono.</string>
@@ -310,8 +309,6 @@
     <string name="certsetup_retry">Riprova</string>
     <string name="certsetup_import_sub">Un file .p12 con la sua chiave privata. Usa il tuo quando l’auto rifiuta il certificato aasdk.</string>
     <string name="certsetup_skip">Salta per ora</string>
-    <string name="certsetup_loaded">Le auto accettano solo certificati emessi da Google, e ne hai uno caricato.</string>
-    <string name="certsetup_choose">Le auto accettano solo certificati emessi da Google. Gearslip non ne include uno, quindi scegli da dove arriva il tuo.</string>
     <string name="certsetup_aasdk_sub">Il progetto open source aasdk pubblica questo certificato su github.com/opencardev/aasdk. Alcune auto dal 2020 circa in poi lo rifiutano.</string>
     <!-- Storage -->
     <string name="storage_title">Spazio di Gearslip</string>
@@ -329,7 +326,7 @@
         <item quantity="many">%1$d brani · %2$s. I testi cancellati si riscaricano quando li apri.</item>
         <item quantity="other">%1$d brani · %2$s. I testi cancellati si riscaricano quando li apri.</item>
     </plurals>
-    <string name="storage_voice_detail">%1$s. Servono ai comandi vocali; puoi riscaricarli in \"Suono e voce\"</string>
+    <string name="storage_voice_detail">%1$s. Servono ai comandi vocali; puoi riscaricarli in \"Suono e voce\".</string>
     <string name="storage_logs_detail">%1$s. Log degli avvii precedenti; il log di questo avvio resta.</string>
     <string name="storage_other_detail">%1$s. Aggiornamenti scaricati e altri file che Gearslip può ricreare.</string>
     <string name="storage_delete_armed">Tocca di nuovo Elimina per cancellare impostazioni, certificati, modelli vocali e log. Gearslip si chiude e la prossima volta riparte dalla configurazione.</string>
@@ -361,8 +358,6 @@
     <string name="voice_model_size">%1$s · %2$d MB</string>
     <string name="voice_downloaded">Scaricato. %1$s</string>
     <string name="voice_downloading">Download, %1$d%%</string>
-    <!-- Home -->
-    <string name="home_help">Guida</string>
     <string name="home_preview">Anteprima</string>
     <string name="home_logs">Log</string>
     <string name="home_disconnect">Disconnetti</string>
@@ -377,7 +372,7 @@
     <string name="audio_keep_asking">Continua a chiedere</string>
     <string name="audio_mic_title">L’audio dell’auto richiede il permesso del microfono</string>
     <string name="audio_open_settings">Apri le impostazioni dell’app</string>
-    <string name="audio_bt_body">Android tratta la musica che Gearslip manda all’auto come una condivisione dello schermo, quindi chiede a ogni viaggio, via cavo o senza fili. Via Bluetooth non chiede mai. Puoi cambiarlo più tardi in \"Suono e voce\"</string>
+    <string name="audio_bt_body">Android tratta la musica che Gearslip manda all’auto come una condivisione dello schermo, quindi chiede a ogni viaggio, via cavo o senza fili. Via Bluetooth non chiede mai. Puoi cambiarlo più tardi in \"Suono e voce\".</string>
     <string name="audio_keep_usb">Oppure mantieni il suono tramite Gearslip ed elimina la domanda per sempre: collega il telefono a un computer con il debug USB attivo ed esegui questo comando una volta.</string>
     <string name="audio_mic_body">Android permette a un’app di inviare all’auto il suono di altre app solo se ha il permesso del microfono. Per Gearslip è disattivato, quindi la musica suona sul telefono. Attivalo in Autorizzazioni, poi Microfono.</string>
     <!-- Phone keyboard -->
@@ -387,7 +382,6 @@
     <!-- Copyable command -->
     <string name="command_tap_copy">Tocca per copiare</string>
     <string name="command_copied">Comando copiato</string>
-    <string name="whats_new_this_version">%1$s (questa versione)</string>
     <!-- Car settings screen -->
     <string name="carset_theme">Tema</string>
     <string name="carset_imperial">Imperiali (mi, ft, °F)</string>
@@ -404,7 +398,7 @@
     <string name="carset_version">Versione</string>
     <string name="carset_build">Build</string>
     <string name="carset_whats_new_after">Novità dopo gli aggiornamenti</string>
-    <string name="carset_whats_new_after_sub">Mostra l’elenco delle modifiche una volta, la prima volta che l’auto si connette dopo un aggiornamento.</string>
+    <string name="carset_whats_new_after_sub">Mostra l’elenco delle modifiche, la prima volta che l’auto si connette dopo un aggiornamento.</string>
     <string name="carset_web_default">Pagina iniziale (predefinita): tocca per impostare una pagina</string>
     <string name="carset_web_note">Mostrata dall’app Browser nel launcher. Vale dalla prossima connessione.</string>
     <string name="carset_screen_fit">Adattamento schermo</string>
@@ -412,7 +406,7 @@
     <string name="carset_bottom">Basso</string>
     <string name="carset_save_vehicle">Salva per questo veicolo</string>
     <string name="carset_no_profile">Nessun profilo veicolo corrispondente</string>
-    <string name="carset_audio_note">Tramite Gearslip manda il suono del telefono attraverso la connessione con l’auto, via cavo o senza fili. Android chiede di condividere lo schermo a ogni viaggio, e alcune app lo bloccano. Il Bluetooth suona come farebbe normalmente il telefono, e Android non chiede mai.</string>
+    <string name="carset_audio_note">\"Tramite Gearslip\" manda il suono del telefono all’auto, via cavo o senza fili. Android chiede di condividere lo schermo ad ogni viaggio, e alcune app lo bloccano. Il Bluetooth funziona come farebbe normalmente dal telefono, e Android non chiederà ulteriormente.</string>
     <string name="carset_directions_note">Gearslip legge ad alta voce ogni svolta dagli altoparlanti dell’auto, e la musica si abbassa mentre parla. Disattivalo se la voce della tua app di navigazione si sente già in auto.</string>
     <string name="carset_phone_speech_note">Gearslip attiva questa funzione quando il telefono è in grado di comprendere il parlato offline, in modo che la tua voce rimanga all\'interno del dispositivo. In caso contrario, il servizio del telefono potrebbe inviare la tua voce al suo creatore, ad esempio Google.</string>
     <string name="carset_vehicle_data_note">Aggiunge un riquadro Dati del veicolo: un elenco grezzo e in diretta del canale sensori dell’autoradio. Le etichette dei campi (velocità, giri, carburante...) vengono da altri progetti di reverse engineering e non sono verificate su questa auto: considerale un’ipotesi, non un fatto, finché non ne vedi cambiare una con i tuoi occhi.</string>
@@ -432,7 +426,7 @@
     <string name="media_keeps_library">%1$s tiene la sua libreria per sé.</string>
     <string name="media_needs_access">Gearslip può comunque riprodurlo appena ha l\'accesso alle notifiche. Consentilo sul telefono quando sei parcheggiato.</string>
     <string name="media_not_running">%1$s non è in esecuzione.</string>
-    <string name="media_not_running_body">%1$s suona tramite il lettore di Gearslip, ma solo mentre è aperta sul telefono. Aprila una volta e continua a suonare qui in auto.</string>
+    <string name="media_not_running_body">%1$s riproduce tramite il lettore di Gearslip, ma solo mentre è aperta sul telefono. Aprila una volta e continuerà a riprodurre qui in auto.</string>
     <string name="media_open_app">Apri %1$s</string>
     <string name="media_refused">%1$s non ha permesso a Gearslip di sfogliarla.</string>
     <string name="media_refused_body">Alcune app multimediali accettano solo l’host di Google.</string>
@@ -635,7 +629,7 @@
     <string name="phoneapps_touch_off">Il tocco è disattivato. Attiva Gearslip in Impostazioni &gt; Accessibilità sul telefono.</string>
     <!-- What's new in the car -->
     <string name="whatsnew_show_after">Mostra dopo gli aggiornamenti</string>
-    <string name="whatsnew_got_it">Ho capito</string>
+    <string name="whatsnew_got_it">Ok</string>
     <string name="whatsnew_title">Novità della versione %1$s</string>
     <!-- Car keyboard -->
     <string name="keyboard_space">spazio</string>
@@ -745,7 +739,6 @@
     <string name="car_cluster_video_note">Per un’auto con un secondo schermo nel quadro strumenti: Gearslip vi mostra la prossima svolta. Vale dalla prossima connessione.</string>
     <!-- Connection status on Home -->
     <string name="status_idle">Non connesso</string>
-    <string name="status_idle_detail">Collega il telefono alla porta USB dell’auto, o connettiti senza fili. Gearslip si apre da solo quando l’auto risponde.</string>
     <string name="status_connecting">Connessione</string>
     <string name="status_projecting">Proiezione</string>
     <string name="status_projecting_detail">Streaming verso l’autoradio.</string>
@@ -788,7 +781,7 @@
     <string name="car_directions_over_music">Indicazioni sul canale musica</string>
     <string name="car_directions_over_music_note">Per un\'auto che si disconnette o si riavvia dopo un\'indicazione vocale. Gearslip mescola ogni indicazione nella musica invece di usare il canale di navigazione dell\'auto.</string>
     <string name="car_experimental_note">Funzioni ancora in prova. Potrebbero non funzionare su tutte le auto.</string>
-    <string name="car_player_beside_map_note">Il lato della mappa a cui si aggancia il player quando tocchi il suo pulsante di aggancio.</string>
+    <string name="car_player_beside_map_note">Il lato della mappa su cui si trova il player.</string>
     <string name="carset_advanced">Avanzate</string>
     <string name="carset_experimental_heading">Sperimentale</string>
     <string name="carset_fit_needs_car">Collega un\'auto per salvare questa regolazione per lei.</string>
@@ -891,8 +884,6 @@
     <string name="car_apps_as_messaging_note">Le sue notifiche, lette ad alta voce, con risposte.</string>
     <string name="car_apps_added_by_you">Aggiunta da te</string>
     <string name="car_apps_remove">Rimuovi %1$s</string>
-    <string name="cert_link">Scarica da un link</string>
-    <string name="cert_link_sub">Un file di certificato di cui ti fidi, a un indirizzo che incolli</string>
     <string name="cert_link_title">Certificato da un link</string>
     <string name="cert_link_note">Incolla l’indirizzo di un file .p12, o di un certificato e della sua chiave in PEM o DER. Gearslip lo converte nel formato che serve all’auto.</string>
     <string name="cert_link_label">Link del certificato o del .p12</string>
@@ -922,7 +913,7 @@
     <string name="choice_map_size_auto">Automatico</string>
     <string name="car_map_size">Dimensioni app mappe</string>
     <string name="car_video_quality">Qualità video</string>
-    <string name="car_video_quality_note">La modalità Light è più adatta a un telefono che si surriscalda o che chiude le app. Si attiva alla prossima connessione.</string>
+    <string name="car_video_quality_note">La modalità Bassa è più adatta a un telefono che si surriscalda o che chiude le app. Si attiva alla prossima connessione.</string>
     <string name="choice_video_light">Bassa (720p)</string>
     <string name="choice_video_standard">Standard (fino a 1080p)</string>
     <string name="choice_video_high">Alta (massima, 60 fps)</string>
@@ -943,7 +934,7 @@
     <string name="choice_map_size_percent">%1$d%%</string>
     <string name="car_video_bitrate">Dettagli video</string>
     <string name="car_nav_bar_position">Posizione della barra di navigazione</string>
-    <string name="car_nav_bar_position_note">Con la barra posizionata lateralmente, il lettore rimane accanto alla mappa mentre viene riprodotto un contenuto.</string>
+    <string name="car_nav_bar_position_note">Con la barra posizionata lateralmente, il lettore rimane accanto alla mappa mentre viene riprodotto un contenuto. Tocca le mappe per nasconderlo o mostrarlo.</string>
     <string name="car_nav_bar_size">Dimensioni della barra di navigazione</string>
     <string name="car_video_bitrate_note">Una maggiore quantità di dati per immagine evita che le mappe su tema scuro appaiano frammentate in blocchi. Sotto rete Wi-Fi, un\'impostazione più elevata può causare blocchi nella visualizzazione; in tal caso, il sistema riduce automaticamente la qualità se la connessione non è sufficientemente veloce. La modifica diventa effettiva dalla prossima connessione.</string>
     <string name="choice_bitrate_auto">Automatico</string>
@@ -955,7 +946,7 @@
     <string name="choice_touch_auto">Auto</string>
     <string name="choice_touch_as_sent">Come li invia l\'auto</string>
     <string name="choice_touch_scaled">Adattato allo schermo</string>
-    <string name="audio_shizuku">Attraverso Gearslip con Shizuku</string>
+    <string name="audio_shizuku">Tramite Gearslip con Shizuku</string>
     <string name="audio_shizuku_sub">Tutte le app si collegano all\'impianto audio dell\'auto, Spotify incluso, senza bisogno di alcun input a ogni avvio. Anche la voce dell\'app di navigazione viene riprodotta. È necessario che l\'app gratuita Shizuku sia in esecuzione.</string>
     <string name="audio_shizuku_missing">Installa l\'app gratuita Shizuku e avviala per prima. Fino a quel momento, Gearslip richiederà, come di consueto, di condividere lo schermo.</string>
     <string name="car_voice_assistant">Assistente vocale</string>
@@ -978,7 +969,7 @@
     <string name="bar_item_music_note">Con questa opzione disattivata, puoi comunque aprire il lettore dalla barra.</string>
     <string name="bar_item_music_note_side">Viene visualizzato solo quando la barra si trova in basso.</string>
     <string name="bar_item_others">Tasker e altre app di automazione</string>
-    <string name="bar_item_contacts">Preferiti</string>
+    <string name="bar_item_contacts">Contatti preferiti</string>
     <string name="bar_item_contacts_note">Le loro foto nella barra. Toccane una per chiamare.</string>
     <string name="card_ask_yes">Consenti</string>
     <string name="card_ask_no">Non Consentire</string>
@@ -1098,10 +1089,10 @@
     <string name="notif_hidden">Messaggio nascosto</string>
     <string name="notif_dnd">Non disturbare</string>
     <string name="notif_dnd_on">Non disturbare attiva</string>
-    <string name="notif_dnd_note">Nessun messaggio pop up. Le notifiche finiranno comunque nell\'elenco.</string>
+    <string name="notif_dnd_note">Nessun messaggio pop-up. Le notifiche finiranno comunque nell\'elenco.</string>
     <string name="car_auto_send">Invia risposte automaticamente</string>
     <string name="hot_phone_toast">Il telefono si sta surriscaldando, quindi la risoluzione si abbassa finché non si raffredda.</string>
-    <string name="status_idle_cable">Collega un cavo USB e Gearslip si avvia da solo.</string>
+    <string name="status_idle_cable">Collega un cavo USB e Gearslip si avvierà da solo.</string>
     <string name="status_idle_wireless">Abbina il telefono all\'auto, quindi effettua la connessione.</string>
     <string name="status_almost_ready">Quasi pronto</string>
     <string name="status_almost_ready_detail">Android Auto richiede un certificato, tramite cavo o in modalità wireless.</string>
@@ -1111,11 +1102,11 @@
     <string name="connect_set_up_cert">Configura un certificato</string>
     <string name="connect_wireless_instead">Connettiti in modalità senza fili</string>
     <string name="connect_cable_is_aa">Un cavo utilizza Android Auto.</string>
-    <string name="connect_wireless_uses">Wireless usa: %1$s</string>
+    <string name="connect_wireless_uses">Wireless sta usando: %1$s</string>
     <string name="connect_uses_aa_note">È necessario un certificato</string>
     <string name="connect_uses_carplay_note">Sperimentale, non è richiesto alcun certificato</string>
     <string name="connect_uses_chosen">Scelto</string>
-    <string name="connection_wireless_uses">Wireless usa</string>
+    <string name="connection_wireless_uses">Wireless sta usando</string>
     <string name="wireless_uses_hint_carplay">Sperimentale. Non richiede un certificato, ma un cavo utilizza sempre Android Auto, che invece lo richiede.</string>
     <string name="status_not_working">Non funziona?</string>
     <string name="status_tips">Utilizza un cavo che trasmetta dati, non solo alimentazione. Scollegalo, attendi qualche secondo e ricollegalo.</string>
@@ -1161,7 +1152,7 @@
     <string name="car_voice_assistant_note">Risponde a ciò per cui Gearslip non ha alcun comando.</string>
     <string name="certsetup_loaded_aasdk">Caricato: download aasdk</string>
     <string name="certsetup_loaded_adb">Caricato: certificato trasferito tramite adb</string>
-    <string name="certsetup_keep">Mantieni questo</string>
+    <string name="certsetup_keep">Tieni questo</string>
     <string name="apple_setup_reach">Lascia che Gearslip raggiunga la tua auto</string>
     <string name="apple_setup_auto">La prossima volta si collegherà da solo</string>
     <string name="home_general">Generale</string>
@@ -1231,8 +1222,8 @@
     <string name="setup_group_voice">Comandi vocali</string>
     <string name="setup_updates_body">Gearslip può controllare su GitHub la presenza di nuove versioni. Scegli cosa deve fare quando ne viene rilasciata una.</string>
     <string name="setup_update_off_sub">Controlla in qualsiasi momento nella sezione Aggiornamenti, sulla schermata iniziale.</string>
-    <string name="setup_disclaimer">Gearslip viene fornito così com\'è, senza alcuna garanzia. L\'utilizzo avviene a proprio rischio e pericolo. Twink Software LLC non è responsabile per eventuali crash, lesioni, danni, multe o altri danni derivanti dal suo utilizzo.</string>
-    <string name="favourites_title">Preferiti</string>
+    <string name="setup_disclaimer">Gearslip viene fornito così com\'è, senza alcuna garanzia. L\'utilizzo avviene a proprio rischio e pericolo. Twink Software LLC non è responsabile per eventuali incidenti, lesioni, danni, multe o altri danni derivanti dal suo utilizzo.</string>
+    <string name="favourites_title">Contatti preferiti</string>
     <string name="favourites_sub">Persone da chiamare dall\'auto con un solo tocco</string>
     <string name="favourites_add">Aggiungi qualcuno</string>
     <string name="favourites_add_note">Scegli un numero dai tuoi contatti. C\'è spazio per altri %1$d.</string>
@@ -1317,18 +1308,12 @@
     <string name="drive_lock_passenger">Sono un passeggero</string>
     <string name="drive_lock_prompt_title">Solo per passeggeri</string>
     <string name="drive_lock_prompt_body">Al conducente non è permesso sbloccarlo. Tenere premuto il pulsante per due secondi.</string>
-    <string name="drive_lock_prompt_phone">Tocca Sblocca sul telefono per terminare.</string>
     <string name="drive_lock_hold">Tieni premuto per sbloccare</string>
     <string name="drive_lock_cancel">Annulla</string>
     <string name="drive_lock_close">Chiudi</string>
     <string name="drive_lock_keyboard">La digitazione è disabilitata mentre l\'auto è in movimento.</string>
     <string name="drive_lock_parked_only">Disponibile solo da fermo</string>
-    <string name="drive_lock_channel">Sblocco passeggero</string>
-    <string name="drive_lock_phone_title">Sbloccare per il passeggero?</string>
-    <string name="drive_lock_phone_body">Un passeggero ha chiesto di poterlo utilizzare sullo schermo dell\'auto mentre il veicolo è in movimento.</string>
-    <string name="drive_lock_phone_action">Sblocca</string>
     <string name="car_passenger_unlock">Sblocco passeggero</string>
-    <string name="car_passenger_unlock_note">Mentre l\'auto è in movimento, un passeggero può sbloccare per cinque minuti le schermate che normalmente richiedono la digitazione o che sono accessibili solo a veicolo fermo. Anche il browser web richiede un tocco sullo smartphone. La riproduzione di video non viene mai sbloccata.</string>
     <string name="passenger_unlock_warning_title">Solo per passeggeri</string>
     <string name="passenger_unlock_warning_body">Il conducente non deve mai utilizzarlo. L\'uso di uno schermo durante la guida è pericoloso e, in molti paesi, è vietato dalla legge. L\'attivazione di questa funzione è a proprio rischio e pericolo.</string>
     <string name="passenger_unlock_warning_confirm">Attiva</string>
@@ -1364,5 +1349,23 @@
     <string name="mic_keep_alive_channel">Voce in auto</string>
     <string name="make_app_badge_wide_note">Ampio, per un sito web o per la parte superiore del file README.</string>
     <string name="make_app_badge_flat_note">Piatto, per una serie di badge README.</string>
-    <string name="choice_size_same">Uguale a Dimensione</string>
+    <string name="choice_size_same">Adatta</string>
+    <string name="native_app_unlock">Sblocca il telefono per aprire questa app. Gearslip lo chiederà una volta per ogni viaggio.</string>
+    <string name="terms_title">Prima di partire</string>
+    <string name="terms_driver">Sei tenuto a guidare in modo sicuro e a rispettare la legge.</string>
+    <string name="terms_license">Licenza</string>
+    <string name="terms_agree">Accetto</string>
+    <string name="drive_lock_unsure">Non è possibile rilevare se si è fermi</string>
+    <string name="drive_lock_no_speed">Gearslip non sta ricevendo dati sulla velocità né dall\'auto né dal GPS. Se il veicolo è fermo, confermalo sul tuo telefono.</string>
+    <string name="drive_lock_no_location">Consenti l\'accesso alla posizione sul tuo telefono e Gearslip sarà in grado di rilevarla autonomamente. Se si è fermi, confermalo dal tuo telefono.</string>
+    <string name="drive_lock_no_notifications">Consenti le notifiche di Gearslip sul tuo telefono, così potrà chiedertelo lì.</string>
+    <string name="drive_lock_im_parked">Sono fermo</string>
+    <string name="drive_lock_tap_phone">Tocca \"Sono fermo\" sul tuo telefono.</string>
+    <string name="drive_lock_ask_title">Sei fermo?</string>
+    <string name="drive_lock_ask_body">Conferma solo se l\'auto è ferma.</string>
+    <string name="car_passenger_unlock_typing">Mentre l\'auto è in movimento, un passeggero può sbloccare per cinque minuti le funzioni di digitazione e i pulsanti altrimenti utilizzabili solo a veicolo fermo. Il browser, la condivisione dello schermo e i video rimangono bloccati.</string>
+    <string name="car_locked_phone_apps">Apri le app del telefono mentre è bloccato</string>
+    <string name="car_locked_phone_apps_note">Chiunque dallo schermo dell\'auto può aprire le app del tuo telefono senza sbloccare il dispositivo. È richiesto Shizuku.</string>
+    <string name="drive_lock_channel_name">Blocco durante la guida</string>
+    <string name="terms_translation">In caso di discrepanza tra le traduzioni, prevale la versione in inglese.</string>
 </resources>
