@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.seb3thehacker.gearslip.BuildConfig
 import app.seb3thehacker.gearslip.R
 
 /** What a row asks Android for: runtime permissions, or a page of Android's own settings. */
@@ -63,7 +64,8 @@ private fun perms(): List<Perm> {
         Perm("phone", R.string.perm_phone, R.string.perm_phone_why, rt(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)),
         Perm("log", R.string.perm_calllog, R.string.perm_calllog_why, rt(Manifest.permission.READ_CALL_LOG)),
         Perm("contacts", R.string.perm_contacts, R.string.perm_contacts_why, rt(Manifest.permission.READ_CONTACTS)),
-        Perm("install", R.string.perm_install, R.string.perm_install_why, Ask.InstallApps),
+        // Only the GitHub build declares this one, and Android throws if an app asks about it undeclared.
+        if (!BuildConfig.FDROID) Perm("install", R.string.perm_install, R.string.perm_install_why, Ask.InstallApps) else null,
         Perm("listener", R.string.perm_listener, R.string.perm_listener_why, Ask.NotificationAccess),
     )
 }
