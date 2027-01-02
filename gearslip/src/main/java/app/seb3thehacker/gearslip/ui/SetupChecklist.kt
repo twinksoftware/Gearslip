@@ -485,7 +485,6 @@ private fun PermissionsPage(
     val nearby = remember(tick) { allowed(context, *NEARBY) }
     val messages = remember(tick) { hasNotificationAccess(context) }
     val calendar = remember(tick) { allowed(context, Manifest.permission.READ_CALENDAR) }
-    val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
     val screening = remember(tick) { hasCallScreeningRole(context) }
     val allowedLine = stringResource(R.string.setup_allowed)
     val done = stringResource(R.string.setup_done)
@@ -529,11 +528,15 @@ private fun PermissionsPage(
         stringResource(R.string.guide_calendar_body),
         allow to { ask(arrayOf(Manifest.permission.READ_CALENDAR)) },
     )
-    Step(
-        c, notifications, false, stringResource(R.string.guide_notifications_title).removeSuffix("."), done,
-        stringResource(R.string.guide_notifications_body),
-        allow to { ask(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
-    )
+    // Android 12 has no such permission, so there's nothing to ask.
+    if (Build.VERSION.SDK_INT >= 33) {
+        val notifications = remember(tick) { allowed(context, Manifest.permission.POST_NOTIFICATIONS) }
+        Step(
+            c, notifications, false, stringResource(R.string.guide_notifications_title).removeSuffix("."), done,
+            stringResource(R.string.guide_notifications_body),
+            allow to { ask(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
+        )
+    }
     Step(
         c, screening, false, stringResource(R.string.guide_answer_title).removeSuffix("."), done,
         stringResource(R.string.guide_answer_body),
