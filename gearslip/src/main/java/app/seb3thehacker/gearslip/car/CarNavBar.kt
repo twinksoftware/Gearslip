@@ -69,6 +69,7 @@ import android.media.session.PlaybackState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -956,7 +957,7 @@ private fun NavNowPlaying(navigator: CarNavigator, selected: Boolean, modifier: 
 private fun DockedPill(navigator: CarNavigator, now: app.seb3thehacker.gearslip.media.NowPlaying, selected: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val playerLeft by CarSettings.playerLeft.collectAsState()
-    Box(modifier.fillMaxWidth(), contentAlignment = if (playerLeft) Alignment.CenterStart else Alignment.CenterEnd) {
+    Box(modifier.fillMaxWidth(), contentAlignment = if (playerLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight) {
         Surface(
             modifier = Modifier.height(44.dp),
             shape = RoundedCornerShape(14.dp),

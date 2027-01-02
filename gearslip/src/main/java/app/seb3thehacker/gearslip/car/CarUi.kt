@@ -67,6 +67,7 @@ import android.media.session.PlaybackState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,8 +95,10 @@ import app.seb3thehacker.gearslip.media.CarMedia
 import app.seb3thehacker.gearslip.media.MediaArt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.notify.CarNotifications
 import androidx.core.graphics.drawable.toBitmap
@@ -309,8 +312,10 @@ fun CarUi() {
                 val vertical = position != NavBarPosition.BOTTOM
                 val barHeight = if (vertical) 0.dp else NAV_BAR_HEIGHT * barRatio
                 val railWidth = if (vertical) NAV_RAIL_WIDTH * barRatio else 0.dp
-                val railStart = if (position == NavBarPosition.LEFT) railWidth else 0.dp
-                val railEnd = if (position == NavBarPosition.RIGHT) railWidth else 0.dp
+                // Left and right are the screen's own sides; start and end swap in a language read from the right.
+                val startSide = if (LocalLayoutDirection.current == LayoutDirection.Rtl) NavBarPosition.RIGHT else NavBarPosition.LEFT
+                val railStart = if (position == startSide) railWidth else 0.dp
+                val railEnd = if (position == startSide) 0.dp else railWidth
                 // Up to the bar's top edge, so the map's cards and the player end above it.
                 val homeInset = if (barShown) barHeight else 0.dp
                 // Only the screen that asked: going Home or anywhere else ends it.
@@ -452,7 +457,7 @@ fun CarUi() {
                             val left = position == NavBarPosition.LEFT
                             androidx.compose.animation.AnimatedVisibility(
                                 railShown,
-                                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd),
+                                Modifier.align(if (left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight),
                                 enter = androidx.compose.animation.slideInHorizontally { if (left) -it else it },
                                 exit = androidx.compose.animation.slideOutHorizontally { if (left) -it else it },
                             ) { CompositionLocalProvider(LocalDensity provides barDensity) { CarNavRail(navigator) } }

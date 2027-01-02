@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import android.media.session.PlaybackState
 import app.seb3thehacker.gearslip.media.MediaArt
 import kotlinx.coroutines.delay
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.seb3thehacker.gearslip.host.CarAppConnection
@@ -107,6 +109,8 @@ fun CarHome() {
     val splitScreen = phase == CarMedia.Phase.READY && now.isActive &&
         (if (sideBar) !navigator.sidePlayerHidden else panel != SidePanel.NONE)
     val playerLeft by CarSettings.playerLeft.collectAsStateWithLifecycle()
+    // Left is the screen's own left, which is the end side in a language read from the right.
+    val playerAtStart = playerLeft == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     val railStart = LocalNavRailStart.current
     val railEnd = LocalNavRailEnd.current
     // What the card showed last, so it still has something to show while it slides away.
@@ -120,7 +124,7 @@ fun CarHome() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val column = ((maxWidth - railStart - railEnd) / PLAYER_SHARE).coerceIn(PLAYER_MIN_WIDTH, PLAYER_MAX_WIDTH)
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalCardsAtEnd provides (splitScreen && playerLeft),
+            LocalCardsAtEnd provides (splitScreen && playerAtStart),
             LocalSidePanelInset provides if (splitScreen) column else 0.dp,
         ) {
             MapPane(navStatus, frame)
@@ -128,7 +132,7 @@ fun CarHome() {
         androidx.compose.animation.AnimatedVisibility(
             splitScreen,
             // At the bottom: the tall player is only as tall as it needs, and the map shows above it.
-            Modifier.align(if (playerLeft) Alignment.BottomStart else Alignment.BottomEnd),
+            Modifier.align(if (playerAtStart) Alignment.BottomStart else Alignment.BottomEnd),
             enter = androidx.compose.animation.slideInHorizontally(tween(220)) { if (playerLeft) -it / 3 else it / 3 } +
                 androidx.compose.animation.fadeIn(tween(180)),
             exit = androidx.compose.animation.slideOutHorizontally(tween(180)) { if (playerLeft) -it / 3 else it / 3 } +
@@ -138,8 +142,8 @@ fun CarHome() {
                 .padding(start = railStart, end = railEnd)
                 .width(column)
                 .padding(
-                    start = if (playerLeft) CARD_GAP else 0.dp,
-                    end = if (playerLeft) 0.dp else CARD_GAP,
+                    start = if (playerAtStart) CARD_GAP else 0.dp,
+                    end = if (playerAtStart) 0.dp else CARD_GAP,
                     top = CARD_GAP,
                     bottom = LocalNavBarInset.current + CARD_GAP,
                 )
