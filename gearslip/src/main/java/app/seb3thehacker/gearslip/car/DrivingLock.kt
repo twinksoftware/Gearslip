@@ -208,7 +208,8 @@ object DrivingLock {
         val ctx = context ?: return
         if (DrivingState.state.value.canConfirmParked) {
             askPhone()
-            CarToasts.show(this, ctx.getString(R.string.drive_lock_tap_phone), androidx.car.app.CarToast.LENGTH_LONG)
+            val hint = if (phoneCanAsk(ctx)) R.string.drive_lock_tap_phone else R.string.drive_lock_no_notifications
+            CarToasts.show(this, ctx.getString(hint), androidx.car.app.CarToast.LENGTH_LONG)
             return
         }
         if (tier == Tier.PASSENGER && CarSettings.passengerUnlockActive) {
@@ -246,6 +247,8 @@ object DrivingLock {
     /** Asks on the phone whether the car is parked. The phone has to be unlocked to answer. */
     internal fun askPhone() {
         val ctx = context ?: return
+        // Nothing would show on the phone, so there's no answer to wait for.
+        if (!phoneCanAsk(ctx)) return
         val manager = ctx.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, ctx.getString(R.string.drive_lock_channel_name), NotificationManager.IMPORTANCE_HIGH),
@@ -499,6 +502,7 @@ fun KeyboardLockedBar(modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = 
     val experimental by CarSettings.experimentalFeaturesEnabled.collectAsState()
     val unsure = DrivingState.state.collectAsState().value.canConfirmParked
     val waiting by DrivingLock.waitingForPhone.collectAsState()
+    val context = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -509,6 +513,7 @@ fun KeyboardLockedBar(modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = 
                 stringResource(
                     when {
                         unsure && waiting -> R.string.drive_lock_tap_phone
+                        unsure && !DrivingLock.phoneCanAsk(context) -> R.string.drive_lock_no_notifications
                         unsure -> R.string.drive_lock_unsure
                         else -> R.string.drive_lock_keyboard
                     },
