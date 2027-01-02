@@ -47,6 +47,8 @@ class LocationKeepAlive : Service() {
             val background = if (allowedInBackground(this)) "allowed all the time" else "not allowed all the time"
             GearslipLog.i("location keep-alive: running ($background)")
             settle(State.ON)
+            // Everyone may have let go while it was starting; see [stop].
+            main.post { if (holders == 0) stop(this) }
         }.onFailure {
             val background = if (allowedInBackground(this)) "allowed all the time" else "not allowed all the time"
             GearslipLog.w("location keep-alive: could not start the foreground service ($background) - ${it.message}")
@@ -123,9 +125,7 @@ class LocationKeepAlive : Service() {
         fun release(context: Context) {
             main.post {
                 holders = (holders - 1).coerceAtLeast(0)
-                if (holders > 0) return@post
-                context.stopService(Intent(context, LocationKeepAlive::class.java))
-                state = State.OFF
+                if (holders == 0) stop(context)
             }
         }
 
@@ -140,9 +140,18 @@ class LocationKeepAlive : Service() {
                 if (holders > 0) GearslipLog.w("location keep-alive: $holders hold(s) left at car shutdown, stopping it")
                 holders = 0
                 waiting.clear()
-                app.stopService(Intent(app, LocationKeepAlive::class.java))
-                state = State.OFF
+                stop(app)
             }
+        }
+
+        /**
+         * A service still starting is left to stop itself once it runs: Android crashes the app if
+         * one started with startForegroundService is stopped before it calls startForeground.
+         */
+        private fun stop(context: Context) {
+            if (state == State.STARTING) return
+            context.stopService(Intent(context, LocationKeepAlive::class.java))
+            state = State.OFF
         }
 
         private fun begin(context: Context) {
@@ -154,7 +163,12 @@ class LocationKeepAlive : Service() {
                 return
             }
             state = State.STARTING
-            runCatching { context.startForegroundService(Intent(context, LocationKeepAlive::class.java)) }
+            val intent = Intent(context, LocationKeepAlive::class.java)
+            // startForegroundService crashes the app if the main thread is too busy to get to
+            // startForeground in time: 10 seconds on Android 12, 30 from 13. A plain start has no
+            // such limit, but can be refused in the background.
+            runCatching { context.startService(intent) }
+                .recoverCatching { context.startForegroundService(intent) }
                 .onFailure {
                     GearslipLog.w("location keep-alive: start refused - ${it.message}")
                     settle(State.FAILED)
