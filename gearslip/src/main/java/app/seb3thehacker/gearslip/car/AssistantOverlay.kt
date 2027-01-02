@@ -53,7 +53,8 @@ import androidx.compose.ui.unit.dp
 fun AssistantOverlay(modifier: Modifier = Modifier) {
     val state by CarAssistant.state.collectAsState()
     if (state.phase == CarAssistant.Phase.IDLE) return
-    val context = LocalContext.current
+    // Not the car display's own context: Android refuses to open the phone's settings there.
+    val context = LocalContext.current.applicationContext
     val listening = state.phase == CarAssistant.Phase.LISTENING && state.ready
     val glow = MaterialTheme.colorScheme.primary
     val glow2 = MaterialTheme.colorScheme.tertiary
@@ -124,7 +125,8 @@ fun AssistantOverlay(modifier: Modifier = Modifier) {
             if (state.missingPermission) {
                 GsButton(tone = GsTone.Tonal, onClick = {
                     context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }) { Text(stringResource(R.string.assist_grant)) }
             }
