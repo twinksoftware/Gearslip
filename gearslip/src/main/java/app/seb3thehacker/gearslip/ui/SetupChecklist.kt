@@ -132,7 +132,14 @@ private enum class Page(val title: Int) {
  * The page setup was on. Kept here rather than in saved state: getting a certificate swaps setup
  * out for its own screen, and coming back should land on the same page.
  */
-private var lastPage = Page.CERT
+private var lastPage: Page? = null
+
+private const val KEY_PAGE = "setup_page"
+
+/** Where a first setup stopped when Android or the driver closed Gearslip partway. */
+private fun savedPage(context: Context): Page =
+    if (AppSettings.hasSeenPermissionsSetup(context)) Page.CERT
+    else Page.entries.firstOrNull { it.name == AppSettings.getString(context, KEY_PAGE, "") } ?: Page.CERT
 
 /**
  * First-run setup over four pages: the certificate, permissions, audio, and app settings.
@@ -179,10 +186,11 @@ fun SetupChecklistScreen(onOpenCertSetup: () -> Unit, onRequestCallScreening: ()
     }
 
     var needCert by remember { mutableStateOf(false) }
-    var page by remember { mutableStateOf(lastPage) }
+    var page by remember { mutableStateOf(lastPage ?: savedPage(context)) }
     fun go(to: Page) {
         page = to
         lastPage = to
+        AppSettings.putString(context, KEY_PAGE, to.name)
     }
 
     val usbAudio by CarSettings.pipeAudio.collectAsState()
