@@ -1047,4 +1047,19 @@
     <string name="passenger_unlock_warning_title">Nur für Mitfahrer</string>
     <string name="passenger_unlock_warning_body">Der Fahrer darf es niemals benutzen. Einen Bildschirm während der Fahrt zu benutzen ist gefährlich und vielerorts gesetzlich verboten. Du schaltest das auf eigene Gefahr ein.</string>
     <string name="passenger_unlock_warning_confirm">Einschalten</string>
+    <string name="choice_units_uk">UK</string>
+    <string name="car_nav_bar_position">Position der Navigationsbar</string>
+    <string name="car_nav_bar_position_note">Wenn die Leiste an der Seite angezeigt wird, bleibt der Player neben der Karte, während etwas abgespielt wird. Tippe auf „Maps“, um die Leiste auszublenden oder wieder einzublenden.</string>
+    <string name="choice_nav_bottom">Unten</string>
+    <string name="car_nav_bar_size">Navigationsbar Größe</string>
+    <string name="choice_size_same">Die Gleiche wie die Bildschirmgrößeneinstellung</string>
+    <string name="car_app_cards">Karten von anderen Apps</string>
+    <string name="car_app_cards_note">Ermöglicht Apps auf deinem Smartphone, kleine Karten in der Navigationsleiste abzulegen. Die App fragt dich zu jeder App, sobald diese ihre erste Karte sendet.</string>
+    <string name="bar_items">Reihenfolge in der Navigationsbar</string>
+    <string name="bar_items_note">Wenn in der Leiste der Platz knapp wird, weicht das unterste Element zuerst. Ein Anruf geht immer vor.</string>
+    <string name="bar_item_turn">Nächste Abzweigung</string>
+    <string name="bar_item_music">Musik</string>
+    <string name="bar_item_music_note">Wenn dies ausgeschaltet ist, kannst du den Player weiterhin über die Leiste öffnen.</string>
+    <string name="bar_item_music_note_side">Wird nur angezeigt wenn die Navigationsleiste unten ist.</string>
+    <string name="bar_item_others">Tasker und andere Automations Apps</string>
 </resources>
