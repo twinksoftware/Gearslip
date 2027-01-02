@@ -1,11 +1,13 @@
 package app.seb3thehacker.gearslip.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,11 +76,40 @@ private fun allowed(context: Context, ask: Ask): Boolean = when (ask) {
     Ask.NotificationAccess -> context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 }
 
-private fun openAppSettings(context: Context) {
+internal fun openAppSettings(context: Context) {
     runCatching {
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
+
+/**
+ * One request for [permissions], made just before asking. After two refusals Android says no
+ * without showing its dialog, and only the app's settings can still allow them.
+ */
+internal class PermissionAsk(private val activity: Activity, private val permissions: List<String>) {
+    private val askedAt = SystemClock.elapsedRealtime()
+    private val refusedOnce = refusedOnce()
+
+    private fun refusedOnce() = permissions.any(activity::shouldShowRequestPermissionRationale)
+
+    /**
+     * Whether Android gave these [answers] itself, so the person saw no dialog. Answers to another
+     * request don't count: a tap on a second row can come before the first row's dialog.
+     */
+    fun refusedUnseen(answers: Map<String, Boolean>): Boolean = answers.keys == permissions.toSet() &&
+        refusedUnseen(answers.values, refusedOnce || refusedOnce(), SystemClock.elapsedRealtime() - askedAt)
+}
+
+/** Android refuses by itself faster than this: in 1 to 2 seconds on a slow emulator. */
+private const val UNSEEN_MS = 2_000L
+
+/**
+ * [refusedOnce]: Android reports a single refusal before or after the request, so it still had a
+ * dialog to show. Closing the dialog without an answer looks just like Android's own refusal,
+ * except that a person takes longer.
+ */
+internal fun refusedUnseen(answers: Collection<Boolean>, refusedOnce: Boolean, tookMs: Long): Boolean =
+    answers.isNotEmpty() && answers.none { it } && !refusedOnce && tookMs < UNSEEN_MS
 
 /** Every permission a person can choose to give, with what it's for and whether it's on. */
 @Composable
@@ -88,7 +119,11 @@ internal fun PermissionsSection(titled: Boolean = true) {
     // Android's own pages hand back to Gearslip, so read the answers again whenever it returns.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     var asked by remember { mutableStateOf(emptySet<String>()) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    var asking by remember { mutableStateOf<PermissionAsk?>(null) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        if (asking?.refusedUnseen(answers) == true) openAppSettings(context)
+        tick++
+    }
     val list = remember { perms() }
     SettingsSection(if (titled) stringResource(R.string.perm_section) else null, footer = stringResource(R.string.perm_footer)) {
         list.forEachIndexed { i, p ->
@@ -99,7 +134,12 @@ internal fun PermissionsSection(titled: Boolean = true) {
                     is Ask.Runtime ->
                         // Android stops asking after a refusal, so the second try opens its settings.
                         if (p.key in asked || p.key == "bgloc") openAppSettings(context)
-                        else { asked = asked + p.key; request.launch(ask.permissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()) }
+                        else {
+                            asked = asked + p.key
+                            val missing = ask.permissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                            asking = (context as? Activity)?.let { PermissionAsk(it, missing) }
+                            request.launch(missing.toTypedArray())
+                        }
                     Ask.InstallApps -> runCatching {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
                     }
