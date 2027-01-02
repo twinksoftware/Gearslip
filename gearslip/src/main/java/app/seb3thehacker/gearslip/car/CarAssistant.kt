@@ -12,6 +12,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
+import app.seb3thehacker.gearslip.GearslipLog
 import app.seb3thehacker.gearslip.call.CallUiState
 import app.seb3thehacker.gearslip.call.CarCalls
 import app.seb3thehacker.gearslip.speech.AppMic
@@ -85,6 +86,13 @@ object CarAssistant {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Marks the wait for the phone's recognizer among [mainHandler]'s messages. */
+    private val WAIT_TOKEN = Any()
+    /** How long the phone's recognizer gets to open the microphone. */
+    private const val START_WAIT_MS = 10_000L
+    /** How long it gets to work out the words once the driver has stopped talking. */
+    private const val RESULT_WAIT_MS = 30_000L
 
     /**
      * Starts listening, or does nothing if the assistant is already busy with the last request.
@@ -262,13 +270,24 @@ object CarAssistant {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = r
+        // For a recognizer that never calls back. Only while waiting on it: once it listens, the
+        // driver may take as long as they like, and the recognizer decides when they've finished.
+        fun giveUpIn(ms: Long) {
+            stopWaiting()
+            mainHandler.postDelayed({
+                if (recognizer !== r) return@postDelayed
+                GearslipLog.w("speech: the phone's recognizer didn't answer in $ms ms")
+                releaseRecognizer()
+                onError(errorMessage(SpeechRecognizer.ERROR_SERVER))
+            }, WAIT_TOKEN, ms)
+        }
         AppMic.voiceStarts(this, wait = false)
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = onListening()
-            override fun onBeginningOfSpeech() {}
+            override fun onReadyForSpeech(params: Bundle?) { stopWaiting(); onListening() }
+            override fun onBeginningOfSpeech() = stopWaiting()
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() = onHeard()
+            override fun onEndOfSpeech() { giveUpIn(RESULT_WAIT_MS); onHeard() }
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onError(error: Int) {
@@ -283,9 +302,11 @@ object CarAssistant {
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
+                stopWaiting()
                 partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onPartial)
             }
         })
+        giveUpIn(START_WAIT_MS)
         r.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -302,7 +323,10 @@ object CarAssistant {
 
     fun stopListening() = releaseRecognizer()
 
+    private fun stopWaiting() = mainHandler.removeCallbacksAndMessages(WAIT_TOKEN)
+
     private fun releaseRecognizer() {
+        stopWaiting()
         SpeechEngine.cancel()
         recognizer?.let { runCatching { it.cancel() }; it.destroy() }
         recognizer = null
