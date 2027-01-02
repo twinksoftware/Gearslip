@@ -89,6 +89,7 @@ fun WebApp(content: String) {
     val fullscreen = CarFullscreen.active
     // What the header shows and what its buttons can do, refreshed as pages load.
     var pageTitle by remember { mutableStateOf("") }
+    var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     // The address being typed, or null while the header shows the page title.
     var address by remember { mutableStateOf<String?>(null) }
@@ -167,7 +168,7 @@ fun WebApp(content: String) {
                     .let { if (it.length > 40) "…" + it.takeLast(39) else it } + "|"
                 else -> pageTitle.takeUnless { atStart }.orEmpty().ifEmpty { stringResource(R.string.app_browser) }
             }
-            ScreenHeader(heading, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            ScreenHeader(heading, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), canGoBack = canGoBack && !atStart) {
                 val url = pageUrl
                 if (!atStart && url != null && url.startsWith("http")) {
                     val saved = remember(bookmarks, url) { BrowserSettings.isBookmarked(url) }
@@ -223,8 +224,12 @@ fun WebApp(content: String) {
                     settings.mediaPlaybackRequiresUserGesture = false
                     // Draws the page before it's on screen, so the first frame is ready sooner.
                     settings.offscreenPreRaster = true
-                    webViewClient = LoggingClient(ring, documentUrl, onStarted = { pageUrl = it }) { view ->
+                    val onHistory: (WebView) -> Unit = { view ->
+                        canGoBack = view.canGoBack()
                         canGoForward = view.canGoForward()
+                    }
+                    webViewClient = LoggingClient(ring, documentUrl, onStarted = { pageUrl = it }, onHistory) { view ->
+                        onHistory(view)
                         pageUrl = view.url
                         pageTitle = view.title.orEmpty().takeUnless { it.startsWith("http") || it == "about:blank" }.orEmpty()
                     }
@@ -400,6 +405,7 @@ private class LoggingClient(
     private val ring: String,
     private val documentUrl: AtomicReference<String?>,
     private val onStarted: (String?) -> Unit,
+    private val onHistory: (WebView) -> Unit,
     private val onLoaded: (WebView) -> Unit,
 ) : WebViewClient() {
     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
@@ -413,6 +419,11 @@ private class LoggingClient(
             view?.evaluateJavascript(CosmeticFilterBridge.INJECTION_JS, null)
             view?.evaluateJavascript(YouTubeAdBlock.INJECTION_JS, null)
         }
+    }
+
+    // Also for a link that changes the address without loading a page, as YouTube's do.
+    override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+        view?.let(onHistory)
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
