@@ -21,17 +21,18 @@ import app.seb3thehacker.gearslip.car.theme.GsIconButton
 /**
  * The top of every screen reached from Home: the title, room on the right for the screen's own
  * controls, and a back button when the screen under this one is more than Home or the app grid -
- * those the nav bar already reaches, so a back button there only repeated it.
+ * those the nav bar already reaches, so a back button there only repeated it. [canGoBack] shows it
+ * anyway, for a screen with steps of its own to go back through.
  */
 @Composable
-fun ScreenHeader(title: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+fun ScreenHeader(title: String, modifier: Modifier = Modifier, canGoBack: Boolean = false, trailing: @Composable RowScope.() -> Unit = {}) {
     val navigator = LocalCarNavigator.current
     Row(
         modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (navigator.backLeadsSomewhere) GsIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), navigator::back)
+        if (canGoBack || navigator.backLeadsSomewhere) GsIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), navigator::back)
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
