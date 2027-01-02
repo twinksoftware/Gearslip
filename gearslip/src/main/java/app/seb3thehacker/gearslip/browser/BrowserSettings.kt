@@ -108,6 +108,15 @@ object BrowserSettings {
         }
     }
 
+    /**
+     * http or https, then a host: a name, a number or an IPv6 address in brackets, and maybe a port.
+     * Loose about the name, so a home server's "http://nas:8096" and names in any script pass.
+     */
+    private val WEB_ADDRESS = Regex("""https?://([^\s/?#@]*@)?([^\s/?#@:%<>|^\[\]\\.]+(\.[^\s/?#@:%<>|^\[\]\\.]+)*\.?|\[[0-9a-fA-F:.]+\])(:\d*)?([/?#].*)?""")
+
+    /** Whether [url] is a web address with a host to go to, rather than only the start of one. */
+    internal fun isWebAddress(url: String): Boolean = WEB_ADDRESS.matches(url)
+
     // Bookmarks
 
     fun isBookmarked(url: String?): Boolean = url != null && bookmarksFlow.value.any { same(it.url, url) }
@@ -115,7 +124,7 @@ object BrowserSettings {
     /** Adds [url], or renames it when it's already saved. Returns false for something that isn't a web address. */
     fun addBookmark(title: String, url: String): Boolean {
         val clean = url.trim()
-        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return false
+        if (!isWebAddress(clean)) return false
         val name = title.trim().ifEmpty { Bookmark("", clean).host.ifEmpty { clean } }
         val list = bookmarksFlow.value
         val existing = list.indexOfFirst { same(it.url, clean) }
@@ -181,8 +190,8 @@ object BrowserSettings {
     /** Saves the driver's own search address and switches to it. Returns false for something that isn't one. */
     fun setCustomSearch(url: String): Boolean {
         val clean = url.trim()
-        if (!clean.startsWith("https://") && !clean.startsWith("http://")) return false
-        if (clean.substringAfter("://").isEmpty()) return false
+        // The terms may go anywhere, the host included.
+        if (!isWebAddress(clean.replace("%s", "x"))) return false
         customSearchFlow.value = clean
         prefs?.edit()?.putString(KEY_CUSTOM_SEARCH, clean)?.apply()
         setSearchEngine(SearchEngine.CUSTOM)
