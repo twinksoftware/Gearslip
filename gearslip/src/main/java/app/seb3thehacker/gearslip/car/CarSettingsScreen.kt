@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,8 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.seb3thehacker.gearslip.car.theme.GsColors
 import app.seb3thehacker.gearslip.car.theme.GsIconBox
@@ -422,35 +426,66 @@ private fun Group(title: String) {
     )
 }
 
+/** One row of buttons of the same width, or more rows of them when a label wouldn't fit its button. */
 @Composable
 private fun <T> ChoiceButtons(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    run {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            options.forEach { (value, label) ->
-                val on = value == selected
-                val scheme = MaterialTheme.colorScheme
-                GsIconBox(
-                    onClick = { onSelect(value) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp),
-                    colors = if (on) GsColors(scheme.primaryContainer, scheme.onPrimaryContainer)
-                    else GsColors(scheme.surfaceContainerHigh, scheme.onSurface),
-                    latched = on,
-                ) {
-                    // Centred however many lines it takes: "Black and colour" wrapped to the left.
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = constraints.maxWidth
+        val perRow = remember(options, width, style, density) {
+            // Measured in bold, as the chosen one is, so choosing another never moves the buttons.
+            val bold = style.copy(fontWeight = FontWeight.Bold)
+            fun fits(columns: Int): Boolean = with(density) {
+                val room = (width - CHOICE_GAP.roundToPx() * (columns - 1)) / columns - CHOICE_PADDING.roundToPx() * 2
+                room > 0 && options.all { (_, label) ->
+                    val text = measurer.measure(label, bold, constraints = Constraints(maxWidth = room, maxHeight = CHOICE_HEIGHT.roundToPx()))
+                    // Two lines at most, and no word broken in the middle.
+                    text.lineCount <= 2 && !text.hasVisualOverflow && text.multiParagraph.intrinsics.minIntrinsicWidth <= room
+                }
+            }
+            val most = (options.size downTo 2).firstOrNull(::fits) ?: 1
+            // As even as the rows can be: eight choices read better as four and four than five and three.
+            val rows = (options.size + most - 1) / most
+            (options.size + rows - 1) / rows
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(CHOICE_GAP)) {
+            options.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHOICE_GAP)) {
+                    row.forEach { (value, label) -> ChoiceButton(label, value == selected, Modifier.weight(1f)) { onSelect(value) } }
+                    // A short last row keeps its buttons as wide as the ones above.
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+    }
+}
+
+private val CHOICE_GAP = 12.dp
+private val CHOICE_HEIGHT = 64.dp
+private val CHOICE_PADDING = 8.dp
+
+@Composable
+private fun ChoiceButton(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    GsIconBox(
+        onClick = onClick,
+        modifier = modifier.height(CHOICE_HEIGHT),
+        colors = if (on) GsColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+        else GsColors(scheme.surfaceContainerHigh, scheme.onSurface),
+        latched = on,
+    ) {
+        // Centred however many lines it takes: "Black and colour" wrapped to the left.
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = CHOICE_PADDING),
+        )
     }
 }
 
